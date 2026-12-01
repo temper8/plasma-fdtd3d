@@ -11,9 +11,12 @@
 | Объект | Описание |
 | --- | --- |
 | `CONFIG_DIR` | `Path` к каталогу `configs/` в корне репозитория. |
+| `MACHINE_DIR` | `Path` к каталогу `configs/machines/`. |
 | `DEFAULT_CONFIG` | Имя конфига по умолчанию (`"default"`). |
 | `resolve_config_path(name) -> Path` | Имя конфига → путь в `configs/`; добавляет `.toml`, если расширения нет. |
 | `load_config(name=DEFAULT_CONFIG) -> dict` | Читает TOML через `tomllib`. Если файла нет — `FileNotFoundError` с полным путём. |
+| `load_machine(name) -> dict` | Читает параметры установки `configs/machines/<name>.toml`. Если файла нет — `FileNotFoundError`. |
+| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом необязательной `[tokamak]`: без неё — как есть; с `machine` — добавляет `b0 = B0`, `b0_grad = 1/R0` (явные ключи `[physics]` переопределяют). Пустая `[tokamak]` → `ValueError`. |
 | `parse_args(argv=None) -> Namespace` | `argparse` с одним позиционным аргументом `config` (необязательный, по умолчанию `default`). |
 
 Пример:

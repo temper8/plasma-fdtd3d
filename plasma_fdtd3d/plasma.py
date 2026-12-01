@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .config import resolve_physics
+
 # Физические константы (СИ)
 C = 2.99792458e8        # скорость света, м/с
 EPS0 = 8.85418781e-12   # электрическая постоянная, Ф/м
@@ -51,7 +53,7 @@ def prepare(cfg):
     """
     grid = cfg["grid"]
     time_cfg = cfg["time"]
-    physics = cfg["physics"]
+    physics = resolve_physics(cfg)
     source = cfg["source"]
     absorber = cfg["absorber"]
     compute = cfg["compute"]

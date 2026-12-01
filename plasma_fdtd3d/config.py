@@ -6,6 +6,7 @@ from pathlib import Path
 
 # Каталог конфигураций (в корне репозитория) и имя конфига по умолчанию
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
+MACHINE_DIR = CONFIG_DIR / "machines"
 DEFAULT_CONFIG = "default"
 
 
@@ -22,6 +23,35 @@ def load_config(name=DEFAULT_CONFIG):
         raise FileNotFoundError(f"Не найден файл конфигурации: {path}")
     with path.open("rb") as f:
         return tomllib.load(f)
+
+
+def load_machine(name):
+    """Читает параметры установки из ``configs/machines/<name>.toml``."""
+    path = MACHINE_DIR / f"{name}.toml"
+    if not path.is_file():
+        raise FileNotFoundError(f"Не найден файл установки: {path}")
+    with path.open("rb") as f:
+        return tomllib.load(f)
+
+
+def resolve_physics(cfg):
+    """Возвращает низкоуровневые параметры ``[physics]`` с учётом ``[tokamak]``.
+
+    Без секции ``[tokamak]`` возвращает ``[physics]`` без изменений. Если задана
+    ``[tokamak].machine``, из параметров установки выводятся ``b0`` и ``b0_grad``
+    (``b0 = B0``, ``b0_grad = 1/R0``), а явно заданные ключи ``[physics]`` их
+    переопределяют.
+    """
+    physics = dict(cfg.get("physics", {}))
+    tokamak = cfg.get("tokamak")
+    if tokamak is None:
+        return physics
+    if "machine" not in tokamak:
+        raise ValueError("Секция [tokamak] должна содержать ключ 'machine'")
+
+    machine = load_machine(tokamak["machine"])
+    derived = {"b0": machine["B0"], "b0_grad": 1.0 / machine["R0"]}
+    return {**derived, **physics}
 
 
 def parse_args(argv=None):

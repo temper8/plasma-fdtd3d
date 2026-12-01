@@ -66,6 +66,18 @@ simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
    └─► visualization.plot_final()     final_ey.png  (+ окно при show_plot)
 ```
 
+## Слои параметров
+
+Физические параметры можно задавать двумя способами:
+
+- напрямую в `[physics]` (конфиги `default` / `smoke` / `nano`);
+- через необязательную секцию `[tokamak].machine` — тогда `config.resolve_physics()`
+  выводит `b0 = B0` и `b0_grad = 1/R0` из `configs/machines/<machine>.toml`, а
+  явные ключи `[physics]` их переопределяют.
+
+`prepare()` всегда вызывает `resolve_physics()`, поэтому оба режима сходятся в
+единый набор низкоуровневых параметров, и ядра о выборе режима не знают.
+
 ## Логирование
 
 Настраивается в `log.setup_logging()` из секции `[logging]`:

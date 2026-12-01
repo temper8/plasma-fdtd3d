@@ -133,12 +133,19 @@ uv sync
 Помимо `default.toml` в репозитории есть два вспомогательных конфига:
 
 - `smoke.toml` — то же, что `default.toml`, но `Nz = 16` (тонкий срез по Z);
-- `nano.toml` — минимальная сетка (`40×32×16`, 30 шагов) для быстрой проверки.
+- `nano.toml` — минимальная сетка (`40×32×16`, 30 шагов) для быстрой проверки;
+- `t15md.toml` — привязка к установке Т-15МД через секцию `[tokamak]`.
 
 ```powershell
 uv run python -m plasma_fdtd3d smoke
 uv run python -m plasma_fdtd3d nano
+uv run python -m plasma_fdtd3d t15md
 ```
+
+Секция `[tokamak]` (`machine = "t15md" | "globus_m2" | "ft2"`) необязательна:
+без неё `[physics]` используется как есть, а с ней `b0` и `b0_grad` берутся из
+установки (`configs/machines/<machine>.toml`, поля `R0, a, B0, kappa, delta`)
+как `b0 = B0`, `b0_grad = 1/R0` и могут быть переопределены в `[physics]`.
 
 Секция `[output]` управляет сохранением: `save_fields` — список компонент для
 `fields.npz` (`[]` — не сохранять поля), `save_frames` — кадры центрального
@@ -203,7 +210,9 @@ end-to-end расчёт на `nano`. Проверка пайплайна тре�
 ├── configs/
 │   ├── default.toml   # конфигурация по умолчанию (обязательная)
 │   ├── smoke.toml     # default с Nz = 16 (тонкий срез по Z)
-│   └── nano.toml      # минимальная сетка для быстрой проверки
+│   ├── nano.toml      # минимальная сетка для быстрой проверки
+│   ├── t15md.toml     # привязка к установке через [tokamak]
+│   └── machines/      # библиотека установок (R0, a, B0, kappa, delta)
 ├── pyproject.toml     # метаданные проекта и зависимости
 ├── uv.lock            # зафиксированные версии зависимостей
 ├── .python-version    # версия интерпретатора (3.14)

@@ -1,9 +1,12 @@
 import math
+import os
 import time
+from datetime import datetime
 import numpy as np
 import cupy as cp
 from numba import cuda
 import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation
 
 # =====================================================================
 # 1. ЯДРА CUDA (NUMBA) — ОБНОВЛЕНИЕ ПОЛЕЙ НА СЕТКЕ ЙИ В FP32
@@ -129,6 +132,11 @@ def run_simulation():
     Nx, Ny, Nz = 300, 200, 200
     n_steps = 900
 
+    # Параметры сохранения анимации
+    frame_every = 5
+    fps = 30
+    output_root = 'output'
+
     print(f"Сетка: {Nx}x{Ny}x{Nz} = {Nx*Ny*Nz/1e6:.2f} млн ячеек")
     print(f"dx = {dx*1e3:.3f} мм, dt = {dt*1e15:.3f} фс")
 
@@ -209,6 +217,7 @@ def run_simulation():
     cuda.synchronize()
 
     # --- Основной цикл по времени ---
+    frames = []  # центральные срезы Ey для анимации
     t0 = time.perf_counter()
     for step in range(n_steps):
         # Плавное включение источника (ramp-up)
@@ -229,6 +238,10 @@ def run_simulation():
             Nx, Ny, Nz
         )
 
+        # Сохраняем центральный срез для анимации
+        if step % frame_every == 0:
+            frames.append(cp.asnumpy(Ey[:, :, Nz // 2]))
+
     cuda.synchronize()
     elapsed = time.perf_counter() - t0
     mcells_per_sec = (Nx * Ny * Nz * n_steps) / elapsed / 1e6
@@ -238,14 +251,46 @@ def run_simulation():
     Ey_slice = cp.asnumpy(Ey[:, :, Nz // 2])
     ne_slice = ne[:, :, Nz // 2]
 
-    plt.figure(figsize=(10, 4.5))
+    # Папка с таймштампом для результатов
+    timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+    out_dir = os.path.join(output_root, timestamp)
+    os.makedirs(out_dir, exist_ok=True)
+    mp4_path = os.path.join(out_dir, 'ey_animation.mp4')
+
     extent = [0, Nx * dx * 100, -Ny * dx * 50, Ny * dx * 50]
+    contour_x = np.linspace(0, Nx * dx * 100, Nx)
+    contour_y = np.linspace(-Ny * dx * 50, Ny * dx * 50, Ny)
+
+    # --- Анимация поля Ey ---
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    im = ax.imshow(frames[0].T, origin='lower', extent=extent, cmap='RdBu_r',
+                   vmin=-0.3, vmax=0.3, aspect='auto')
+    fig.colorbar(im, ax=ax, label='Поле Ey (безразм.)')
+    # Контуры плотности статичны — рисуем один раз
+    ax.contour(
+        contour_x, contour_y, ne_slice.T,
+        levels=[1.5e19, 3.0e19, 4.46e19],  # Контуры плотности (включая отсечки)
+        colors='black', linestyles='--'
+    )
+    ax.set_xlabel('X (см) — направление вглубь плазмы')
+    ax.set_ylabel('Y (см)')
+
+    def update(idx):
+        im.set_array(frames[idx].T)
+        ax.set_title(f'3D FDTD в FP32: Отражение X-моды (60 ГГц), шаг {idx * frame_every}')
+        return (im,)
+
+    anim = FuncAnimation(fig, update, frames=len(frames), interval=1000.0 / fps, blit=False)
+    fig.tight_layout()
+    anim.save(mp4_path, fps=fps)
+    print(f"Анимация сохранена: {mp4_path}")
+
+    # --- Финальный статичный кадр ---
+    plt.figure(figsize=(10, 4.5))
     plt.imshow(Ey_slice.T, origin='lower', extent=extent, cmap='RdBu_r', vmin=-0.3, vmax=0.3, aspect='auto')
     plt.colorbar(label='Поле Ey (безразм.)')
     plt.contour(
-        np.linspace(0, Nx * dx * 100, Nx),
-        np.linspace(-Ny * dx * 50, Ny * dx * 50, Ny),
-        ne_slice.T,
+        contour_x, contour_y, ne_slice.T,
         levels=[1.5e19, 3.0e19, 4.46e19],  # Контуры плотности (включая отсечки)
         colors='black', linestyles='--'
     )

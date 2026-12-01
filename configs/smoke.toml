@@ -1,0 +1,44 @@
+# Smoke-конфиг: маленькая сетка для быстрой проверки работоспособности.
+# Запуск: uv run plasma_fdtd3d.py smoke
+# Физика та же, что в default.toml; уменьшены сетка, число шагов и PML.
+
+[grid]
+Nx = 40
+Ny = 32
+Nz = 16
+
+[time]
+n_steps = 30
+courant = 0.5
+
+[physics]
+freq = 60.0e9
+cells_per_wavelength = 20.0
+density_x_start = 0.015
+density_gradient = 1.5e21
+b0 = 1.8
+b0_grad = 0.3
+nu = 1.0e8
+
+[source]
+offset_from_pml = 5
+waist_lambda = 2.0
+amplitude = 0.05
+ramp_steps = 5
+
+[absorber]
+pml_width = 5
+damping = 0.015
+
+[output]
+dir = "output"
+frame_every = 2
+fps = 10
+
+[visualization]
+vmin = -0.3
+vmax = 0.3
+contour_levels = [1.5e19, 3.0e19, 4.46e19]
+
+[compute]
+threads_per_block = [8, 8, 8]

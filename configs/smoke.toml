@@ -1,44 +1,45 @@
-# Smoke-конфиг: маленькая сетка для быстрой проверки работоспособности.
+# Smoke-конфиг: как default.toml, но с тонким срезом по Z (Nz = 16).
 # Запуск: uv run plasma_fdtd3d.py smoke
-# Физика та же, что в default.toml; уменьшены сетка, число шагов и PML.
+# Остальные параметры совпадают с default.toml.
 
 [grid]
-Nx = 40
-Ny = 32
+# Размеры 3D расчётного бокса в ячейках (7.5 x 5.0 x 0.4 см)
+Nx = 300
+Ny = 200
 Nz = 16
 
 [time]
-n_steps = 30
-courant = 0.5
+n_steps = 900      # число временных шагов
+courant = 0.5      # число Куранта S
 
 [physics]
-freq = 60.0e9
+freq = 60.0e9              # частота зондирования, Гц (lambda_0 = 5 мм)
 cells_per_wavelength = 20.0
-density_x_start = 0.015
-density_gradient = 1.5e21
-b0 = 1.8
-b0_grad = 0.3
-nu = 1.0e8
+density_x_start = 0.015    # начало роста плотности, м
+density_gradient = 1.5e21  # градиент плотности, м^-4
+b0 = 1.8                   # Тл; B0_z = b0 / (1 + b0_grad * X)
+b0_grad = 0.3              # 1/м
+nu = 1.0e8                 # частота столкновений, с^-1
 
 [source]
-offset_from_pml = 5
-waist_lambda = 2.0
-amplitude = 0.05
-ramp_steps = 5
+offset_from_pml = 5        # src_x = pml_width + offset
+waist_lambda = 2.0         # перетяжка пучка w0 = waist_lambda * lambda0
+amplitude = 0.05           # амплитуда источника
+ramp_steps = 60            # длительность плавного включения, шагов
 
 [absorber]
-pml_width = 5
-damping = 0.015
+pml_width = 20             # толщина поглощающего слоя, ячеек
+damping = 0.015            # коэффициент квадратичного затухания
 
 [output]
-dir = "output"
-frame_every = 2
-fps = 10
+dir = "output"             # корневая папка результатов
+frame_every = 5            # сохранять кадр анимации каждые N шагов
+fps = 30                   # частота кадров MP4
 
 [visualization]
 vmin = -0.3
 vmax = 0.3
-contour_levels = [1.5e19, 3.0e19, 4.46e19]
+contour_levels = [1.5e19, 3.0e19, 4.46e19]  # контуры плотности, включая отсечки
 
 [compute]
 threads_per_block = [8, 8, 8]

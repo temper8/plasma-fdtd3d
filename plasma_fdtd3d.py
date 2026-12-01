@@ -1,7 +1,9 @@
 import math
 import os
 import time
+import tomllib
 from datetime import datetime
+from pathlib import Path
 import numpy as np
 import cupy as cp
 from numba import cuda
@@ -113,29 +115,51 @@ def apply_damping_and_source_kernel(
 # 2. ПОДГОТОВКА ПАРАМЕТРОВ ПЛАЗМЫ И ЗАПУСК СИМУЛЯЦИИ
 # =====================================================================
 
+# Путь к конфигурации по умолчанию (обязательный файл)
+CONFIG_PATH = Path(__file__).resolve().parent / "configs" / "default.toml"
+
+
+def load_config(path=CONFIG_PATH):
+    """Читает TOML-конфигурацию симуляции. Файл обязателен."""
+    if not path.is_file():
+        raise FileNotFoundError(f"Не найден обязательный файл конфигурации: {path}")
+    with path.open("rb") as f:
+        return tomllib.load(f)
+
+
 def run_simulation():
+    cfg = load_config()
+    grid = cfg["grid"]
+    time_cfg = cfg["time"]
+    physics = cfg["physics"]
+    source = cfg["source"]
+    absorber = cfg["absorber"]
+    output = cfg["output"]
+    vis = cfg["visualization"]
+    compute = cfg["compute"]
+
     # Физические параметры (близкие к диагностике Т-15МД)
-    freq = 60.0e9          # Частота зондирования: 60 ГГц (lambda_0 = 5 мм)
+    freq = physics["freq"]  # Частота зондирования: 60 ГГц (lambda_0 = 5 мм)
     c = 2.99792458e8
     eps0 = 8.85418781e-12
     e_charge = 1.60217663e-19
     m_e = 9.1093837e-31
 
     lambda0 = c / freq     # 5 мм
-    dx = lambda0 / 20.0    # 0.25 мм (20 ячеек на длину волны)
-    S = 0.5                # Число Куранта
+    dx = lambda0 / physics["cells_per_wavelength"]  # 0.25 мм (20 ячеек на длину волны)
+    S = time_cfg["courant"]  # Число Куранта
     dt = S * dx / c        # Шаг по времени (~0.417 фс)
     omega0 = 2.0 * math.pi * freq
 
     # Размеры 3D расчетного бокса (в ячейках): 7.5 x 5.0 x 5.0 см
     # (Для быстрого 2D-теста можно просто поставить Nz = 16)
-    Nx, Ny, Nz = 300, 200, 200
-    n_steps = 900
+    Nx, Ny, Nz = grid["Nx"], grid["Ny"], grid["Nz"]
+    n_steps = time_cfg["n_steps"]
 
     # Параметры сохранения анимации
-    frame_every = 5
-    fps = 30
-    output_root = 'output'
+    frame_every = output["frame_every"]
+    fps = output["fps"]
+    output_root = output["dir"]
 
     print(f"Сетка: {Nx}x{Ny}x{Nz} = {Nx*Ny*Nz/1e6:.2f} млн ячеек")
     print(f"dx = {dx*1e3:.3f} мм, dt = {dt*1e15:.3f} фс")
@@ -147,13 +171,13 @@ def run_simulation():
     X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
 
     # Линейно нарастающий профиль электронной плотности ne(x) от x = 1.5 см
-    x_start = 0.015
-    grad_n = 1.5e21  # м^-4
+    x_start = physics["density_x_start"]
+    grad_n = physics["density_gradient"]  # м^-4
     ne = np.maximum(0.0, (X - x_start) * grad_n)
 
     # Магнитное поле B0 вдоль оси Z (например, 1.8 Тл с градиентом 1/R)
-    B0_z = 1.8 / (1.0 + 0.3 * X)
-    nu = np.full_like(ne, 1e8)  # Частота столкновений (с^-1)
+    B0_z = physics["b0"] / (1.0 + physics["b0_grad"] * X)
+    nu = np.full_like(ne, physics["nu"])  # Частота столкновений (с^-1)
 
     # Переход к безразмерным коэффициентам (как в FluidX3D — заранее на CPU в FP64)
     wpe2_dt2 = (ne * e_charge**2 / (eps0 * m_e)) * (dt**2)
@@ -167,20 +191,20 @@ def run_simulation():
     wp2_eff_cpu = gamma * wpe2_dt2
 
     # --- Поглощающий слой на границах (CPML-заменитель для прототипа) ---
-    pml_width = 20
+    pml_width = absorber["pml_width"]
     mask = np.ones((Nx, Ny, Nz), dtype=np.float64)
     for axis, N in enumerate([Nx, Ny, Nz]):
         idx = np.arange(N)
         dist = np.minimum(idx, N - 1 - idx)
         # Плавное квадратичное затухание в приграничных pml_width ячейках
-        layer = np.where(dist < pml_width, 1.0 - 0.015 * ((pml_width - dist) / pml_width)**2, 1.0)
+        layer = np.where(dist < pml_width, 1.0 - absorber["damping"] * ((pml_width - dist) / pml_width)**2, 1.0)
         shape = [1, 1, 1]
         shape[axis] = N
         mask *= layer.reshape(shape)
 
     # --- Профиль гауссова пучка в плоскости источника (x = src_x) ---
-    src_x = pml_width + 5
-    w0 = 2.0 * lambda0  # Перетяжка пучка 10 мм
+    src_x = pml_width + source["offset_from_pml"]
+    w0 = source["waist_lambda"] * lambda0  # Перетяжка пучка 10 мм
     Y_2d, Z_2d = np.meshgrid(y, z, indexing='ij')
     src_prof_cpu = np.exp(-(Y_2d**2 + Z_2d**2) / (w0**2))
 
@@ -205,7 +229,7 @@ def run_simulation():
     src_profile = cp.asarray(src_prof_cpu, dtype=cp.float32)
 
     # Настройка сетки потоков CUDA
-    threads_per_block = (8, 8, 8)
+    threads_per_block = tuple(compute["threads_per_block"])
     blocks_per_grid = (
         math.ceil(Nx / threads_per_block[0]),
         math.ceil(Ny / threads_per_block[1]),
@@ -221,8 +245,8 @@ def run_simulation():
     t0 = time.perf_counter()
     for step in range(n_steps):
         # Плавное включение источника (ramp-up)
-        ramp = min(1.0, step / 60.0)
-        amp = np.float32(0.05 * ramp * math.sin(omega0 * step * dt))
+        ramp = min(1.0, step / source["ramp_steps"])
+        amp = np.float32(source["amplitude"] * ramp * math.sin(omega0 * step * dt))
 
         update_B_kernel[blocks_per_grid, threads_per_block](
             Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz
@@ -260,16 +284,19 @@ def run_simulation():
     extent = [0, Nx * dx * 100, -Ny * dx * 50, Ny * dx * 50]
     contour_x = np.linspace(0, Nx * dx * 100, Nx)
     contour_y = np.linspace(-Ny * dx * 50, Ny * dx * 50, Ny)
+    vmin = vis["vmin"]
+    vmax = vis["vmax"]
+    levels = vis["contour_levels"]
 
     # --- Анимация поля Ey ---
     fig, ax = plt.subplots(figsize=(10, 4.5))
     im = ax.imshow(frames[0].T, origin='lower', extent=extent, cmap='RdBu_r',
-                   vmin=-0.3, vmax=0.3, aspect='auto')
+                   vmin=vmin, vmax=vmax, aspect='auto')
     fig.colorbar(im, ax=ax, label='Поле Ey (безразм.)')
     # Контуры плотности статичны — рисуем один раз
     ax.contour(
         contour_x, contour_y, ne_slice.T,
-        levels=[1.5e19, 3.0e19, 4.46e19],  # Контуры плотности (включая отсечки)
+        levels=levels,  # Контуры плотности (включая отсечки)
         colors='black', linestyles='--'
     )
     ax.set_xlabel('X (см) — направление вглубь плазмы')
@@ -287,11 +314,11 @@ def run_simulation():
 
     # --- Финальный статичный кадр ---
     plt.figure(figsize=(10, 4.5))
-    plt.imshow(Ey_slice.T, origin='lower', extent=extent, cmap='RdBu_r', vmin=-0.3, vmax=0.3, aspect='auto')
+    plt.imshow(Ey_slice.T, origin='lower', extent=extent, cmap='RdBu_r', vmin=vmin, vmax=vmax, aspect='auto')
     plt.colorbar(label='Поле Ey (безразм.)')
     plt.contour(
         contour_x, contour_y, ne_slice.T,
-        levels=[1.5e19, 3.0e19, 4.46e19],  # Контуры плотности (включая отсечки)
+        levels=levels,  # Контуры плотности (включая отсечки)
         colors='black', linestyles='--'
     )
     plt.xlabel('X (см) — направление вглубь плазмы')

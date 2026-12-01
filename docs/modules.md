@@ -1,0 +1,120 @@
+# Модули
+
+Описание публичного API и ключевых деталей каждого модуля пакета.
+
+---
+
+## `config.py`
+
+Загрузка TOML-конфигурации и разбор аргументов командной строки.
+
+| Объект | Описание |
+| --- | --- |
+| `CONFIG_DIR` | `Path` к каталогу `configs/` в корне репозитория. |
+| `DEFAULT_CONFIG` | Имя конфига по умолчанию (`"default"`). |
+| `resolve_config_path(name) -> Path` | Имя конфига → путь в `configs/`; добавляет `.toml`, если расширения нет. |
+| `load_config(name=DEFAULT_CONFIG) -> dict` | Читает TOML через `tomllib`. Если файла нет — `FileNotFoundError` с полным путём. |
+| `parse_args(argv=None) -> Namespace` | `argparse` с одним позиционным аргументом `config` (необязательный, по умолчанию `default`). |
+
+Пример:
+
+```python
+from plasma_fdtd3d.config import load_config
+cfg = load_config("smoke")
+```
+
+---
+
+## `kernels.py`
+
+Ядра Numba CUDA. Все массивы — трёхмерные, форма `(Nx, Ny, Nz)`, тип `float32`.
+Сетка потоков задаётся как `cuda.grid(3)`.
+
+| Ядро | Назначение |
+| --- | --- |
+| `update_B_kernel(Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz)` | Обновление `B` по закону Фарадея `∂B/∂t = -∇×E`. Внутренняя область `i<Nx-1, j<Ny-1, k<Nz-1`. |
+| `update_EJ_kernel(Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz, wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2, S, Nx, Ny, Nz)` | Слитое ядро: ротор `B`, обновление тока `J` (полушаг ускорения + точный поворот) и `E`. Область `1 ≤ i,j,k ≤ N-1`. |
+| `apply_damping_and_source_kernel(Ex, Ey, Ez, Bx, By, Bz, damping_mask, src_profile, src_x, amp, Nx, Ny, Nz)` | Мягкий источник гауссова пучка (`i == src_x`) и поглощение у границ. |
+
+Подробнее о численной схеме — в [numerics.md](numerics.md).
+
+---
+
+## `plasma.py`
+
+Подготовка сетки и профилей плазмы на CPU в FP64.
+
+### Константы
+
+`C` (скорость света), `EPS0`, `E_CHARGE`, `M_E` — фундаментальные константы в СИ.
+
+### `SimParams`
+
+`@dataclass` с полями: `Nx, Ny, Nz, n_steps, dx, dt, S, omega0, freq, src_x,
+threads_per_block` и массивами `ne, wp2_eff, Oz, alpha, inv_1_O2, damping_mask,
+src_profile`.
+
+### `prepare(cfg) -> SimParams`
+
+Строит:
+
+1. производные величины (`lambda0, dx, dt, omega0`);
+2. профили `ne(x)`, `B0_z(x)`, `nu`;
+3. безразмерные коэффициенты (`gamma, alpha, Oz, inv_1_O2, wp2_eff`);
+4. маску поглощающего слоя `damping_mask`;
+5. профиль гауссова пучка `src_profile` в плоскости `x = src_x`.
+
+---
+
+## `simulation.py`
+
+Запуск расчёта на GPU. Визуализацией не занимается.
+
+### `SimResult`
+
+`@dataclass`: `params`, `fields` (словарь компонент → numpy-массив), `frames`,
+`elapsed`, `mcells_per_sec`.
+
+### `run(params, cfg) -> SimResult`
+
+1. Вычисляет сетку блоков по `threads_per_block`.
+2. Аллоцирует поля и коэффициенты в VRAM (`cupy.zeros` / `cupy.asarray`, FP32).
+3. Прогревает JIT (`update_B_kernel` + `cuda.synchronize()`).
+4. Выполняет временной цикл из `n_steps` шагов (три ядра на шаг), собирает
+   центральные срезы `Ey[:, :, Nz//2]` каждые `frame_every` шагов.
+5. Возвращает `SimResult` (поля скопированы на хост через `cupy.asnumpy`).
+
+Нужны секции `source` (амплитуда, ramp-up) и `output` (`frame_every`).
+
+---
+
+## `output.py`
+
+Сохранение результатов.
+
+| Функция | Описание |
+| --- | --- |
+| `make_run_dir(output_root) -> str` | Создаёт `output/<YYYY-MM-DD_HH-MM-SS>/`. |
+| `copy_config(config_path, run_dir) -> str` | Копирует использованный конфиг в `config.toml`. |
+| `save_fields(run_dir, fields, frames, meta, components) -> str` | Пишет `fields.npz` (`np.savez_compressed`) с выбранными компонентами, кадрами и метаданными. Неизвестная компонента → `ValueError`. |
+
+---
+
+## `visualization.py`
+
+Изолированная визуализация (принимает готовые массивы).
+
+| Функция | Описание |
+| --- | --- |
+| `save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps) -> str` | Собирает `FuncAnimation` и сохраняет `ey_animation.mp4`. |
+| `plot_final(ey_slice, ne_slice, params, vis, show=False, save_path=None) -> str` | Финальный срез `Ey` с контурами плотности; сохраняет PNG и/или показывает окно. |
+
+Вспомогательная `_axes(params)` возвращает `extent` и координаты для контуров
+(в сантиметрах).
+
+---
+
+## `__main__.py`
+
+Точка входа `python -m plasma_fdtd3d [config]`. Функция `main(argv=None)`
+связывает модули: `parse_args → load_config → prepare → run → output/visualization`.

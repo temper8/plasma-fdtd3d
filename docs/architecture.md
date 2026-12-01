@@ -1,0 +1,97 @@
+# Архитектура
+
+## Назначение
+
+`plasma_fdtd3d` — прототип 3D FDTD-решателя для моделирования распространения и
+отражения X-моды в замагниченной плазме. Код организован так, чтобы разделить
+три ответственности:
+
+1. **Подготовка** — физические параметры и профили (CPU, FP64).
+2. **Расчёт** — обновление полей на GPU (FP32).
+3. **Сохранение и визуализация** — независимые от расчёта модули.
+
+## Структура пакета
+
+```text
+plasma_fdtd3d/
+├── __init__.py        # реэкспорт prepare / run
+├── __main__.py        # точка входа: CLI → расчёт → сохранение
+├── config.py          # загрузка TOML и разбор аргументов
+├── kernels.py         # ядра Numba CUDA
+├── plasma.py          # SimParams + prepare() (CPU, FP64)
+├── simulation.py      # SimResult + run() (GPU, FP32)
+├── output.py          # папка запуска, копия конфига, fields.npz
+└── visualization.py   # MP4-анимация и финальный график
+```
+
+## Граф зависимостей
+
+```text
+__main__
+ ├── config            (stdlib: argparse, tomllib)
+ ├── plasma            (numpy)
+ ├── simulation ──┬── kernels   (numba.cuda)
+ │               └── plasma    (SimParams)
+ ├── output            (numpy, shutil)
+ └── visualization     (matplotlib)
+```
+
+Зависимости направлены «вниз»: `kernels`/`plasma` не знают о `simulation`, а
+`simulation` не знает о `output`/`visualization`. Благодаря этому визуализацию
+можно не запускать, а расчёт — использовать как библиотеку
+(`from plasma_fdtd3d import prepare, run`).
+
+## Поток данных
+
+```text
+argv[config]
+   │
+   ▼
+config.load_config(name) ──► cfg: dict
+   │
+   ▼
+plasma.prepare(cfg) ───────► SimParams  (CPU, FP64)
+   │
+   ▼
+simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
+   │
+   ├─► output.make_run_dir()          output/<timestamp>/
+   ├─► output.copy_config()           config.toml
+   ├─► output.save_fields()           fields.npz
+   ├─► visualization.save_animation() ey_animation.mp4
+   └─► visualization.plot_final()     final_ey.png  (+ окно при show_plot)
+```
+
+## Контракты данных
+
+### `SimParams` (`plasma.py`)
+
+Неизменяемый набор подготовленных величин и CPU-массивов (FP64):
+
+- геометрия и шаги: `Nx, Ny, Nz, n_steps, dx, dt, S, omega0, freq, src_x`,
+  `threads_per_block`;
+- безразмерные профили: `ne`, `wp2_eff`, `Oz`, `alpha`, `inv_1_O2`,
+  `damping_mask`, `src_profile`.
+
+### `SimResult` (`simulation.py`)
+
+Результат расчёта:
+
+- `params` — исходный `SimParams`;
+- `fields` — словарь `{"Ex", ..., "Jz"} → numpy.ndarray (Nx, Ny, Nz) float32`;
+- `frames` — массив `(n_frames, Nx, Ny)` центральных срезов `Ey` (или `None`);
+- `elapsed` — время расчёта, с;
+- `mcells_per_sec` — производительность, млн ячеек/с.
+
+## Соглашения
+
+- **Единицы.** Входные параметры — в СИ (Гц, метры, Тл, с⁻¹). Внутри расчёта
+  используются безразмерные коэффициенты.
+- **Точность.** Профили и коэффициенты считаются на CPU в FP64, на GPU
+  передаются массивы FP32 (как в FluidX3D).
+- **Именование.** Компоненты полей — `Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz`;
+  индексы сетки — `i, j, k`.
+- **Артефакты.** Все результаты пишутся в `output/<YYYY-MM-DD_HH-MM-SS>/` и
+  не коммитятся (см. `.gitignore`).
+- **Расширение.** Новые физические эффекты добавляются в `plasma.py` (профили) и
+  `kernels.py` (ядра), не затрагивая ввод-вывод.

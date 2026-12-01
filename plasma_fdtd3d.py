@@ -1,3 +1,4 @@
+import argparse
 import math
 import os
 import time
@@ -115,20 +116,42 @@ def apply_damping_and_source_kernel(
 # 2. ПОДГОТОВКА ПАРАМЕТРОВ ПЛАЗМЫ И ЗАПУСК СИМУЛЯЦИИ
 # =====================================================================
 
-# Путь к конфигурации по умолчанию (обязательный файл)
-CONFIG_PATH = Path(__file__).resolve().parent / "configs" / "default.toml"
+# Каталог конфигураций и имя конфига по умолчанию
+CONFIG_DIR = Path(__file__).resolve().parent / "configs"
+DEFAULT_CONFIG = "default"
 
 
-def load_config(path=CONFIG_PATH):
+def resolve_config_path(name):
+    """Преобразует имя конфига в путь внутри configs/ (с расширением .toml)."""
+    filename = name if name.endswith(".toml") else f"{name}.toml"
+    return CONFIG_DIR / filename
+
+
+def load_config(name=DEFAULT_CONFIG):
     """Читает TOML-конфигурацию симуляции. Файл обязателен."""
+    path = resolve_config_path(name)
     if not path.is_file():
-        raise FileNotFoundError(f"Не найден обязательный файл конфигурации: {path}")
+        raise FileNotFoundError(f"Не найден файл конфигурации: {path}")
     with path.open("rb") as f:
         return tomllib.load(f)
 
 
-def run_simulation():
-    cfg = load_config()
+def parse_args(argv=None):
+    """Разбирает аргументы командной строки."""
+    parser = argparse.ArgumentParser(
+        description="3D FDTD: распространение и отражение X-моды в замагниченной плазме"
+    )
+    parser.add_argument(
+        "config",
+        nargs="?",
+        default=DEFAULT_CONFIG,
+        help=f"имя файла конфигурации в configs/ (по умолчанию: {DEFAULT_CONFIG})",
+    )
+    return parser.parse_args(argv)
+
+
+def run_simulation(config_name=DEFAULT_CONFIG):
+    cfg = load_config(config_name)
     grid = cfg["grid"]
     time_cfg = cfg["time"]
     physics = cfg["physics"]
@@ -329,4 +352,5 @@ def run_simulation():
 
 
 if __name__ == '__main__':
-    run_simulation()
+    args = parse_args()
+    run_simulation(args.config)

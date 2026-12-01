@@ -119,16 +119,21 @@ uv sync
 ## Конфигурация
 
 Все параметры симуляции вынесены в `configs/default.toml` (секции `grid`, `time`,
-`physics`, `source`, `absorber`, `output`, `visualization`, `compute`). Файл
-**обязателен**: если он отсутствует, расчёт завершается с ошибкой
-`FileNotFoundError`. Фундаментальные константы (`c`, `eps0`, `e`, `m_e`)
-остаются в коде, производные величины (`lambda0`, `dx`, `dt`, `omega0`)
-считаются из конфига.
+`physics`, `source`, `absorber`, `output`, `visualization`, `compute`). Имя конфига
+задаётся первым позиционным аргументом CLI (по умолчанию `default`); файл
+ищется в `configs/`, расширение `.toml` можно опускать. Файл **обязателен**:
+если он отсутствует, расчёт завершается с ошибкой `FileNotFoundError`.
+Фундаментальные константы (`c`, `eps0`, `e`, `m_e`) остаются в коде, производные
+величины (`lambda0`, `dx`, `dt`, `omega0`) считаются из конфига.
 
 ## Запуск
 
 ```powershell
+# конфиг по умолчанию: configs/default.toml
 uv run plasma_fdtd3d.py
+
+# другой конфиг: configs/my_config.toml
+uv run plasma_fdtd3d.py my_config
 ```
 
 Откроется окно с графиком центрального сечения `z = Nz // 2` (поле $E_y$ и

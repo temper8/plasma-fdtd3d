@@ -42,6 +42,14 @@ def x_mode_cutoff_densities(freq, B0):
     return coef * omega * (omega - omega_ce), coef * omega * (omega + omega_ce)
 
 
+def _pml_width(cfg):
+    """Толщина PML по осям (x, y, z) в ячейках."""
+    pml = cfg["absorber"]["pml_width"]
+    if isinstance(pml, (int, float)):
+        pml = [pml, pml, pml]
+    return list(pml)
+
+
 def _crossings(x, curve, level):
     """Точки пересечения ``curve(x)`` с ``level`` (по смене знака, с интерполяцией)."""
     d = curve - level
@@ -62,7 +70,8 @@ def _summary_text(cfg, params, config_label):
     dx, Nx, Ny, Nz = params.dx, params.Nx, params.Ny, params.Nz
     n_cells = Nx * Ny * Nz
     lam0 = C / params.freq
-    pml = cfg["absorber"]["pml_width"]
+    pml = _pml_width(cfg)
+    px, py, pz = pml
     ne = params.ne[:, 0, 0]
     x = np.arange(Nx) * dx
     B0x = physics["b0"] / (1.0 + physics["b0_grad"] * x)
@@ -80,7 +89,8 @@ def _summary_text(cfg, params, config_label):
         f"Max ne       : {ne.max() / 1e19:.2f} e19 м^-3",
         f"Отсечки O/X  : {o_mode_cutoff_density(params.freq) / 1e19:.2f} / "
         f"{neR0 / 1e19:.2f} (R), {neL0 / 1e19:.2f} (L) e19",
-        f"PML          : {pml} ячеек ({pml * dx * 1e3:.2f} мм)",
+        f"PML          : {px}/{py}/{pz} ячеек ({px * dx * 1e3:.2f}/{py * dx * 1e3:.2f}/"
+        f"{pz * dx * 1e3:.2f} мм)",
         f"Источник     : x = {params.src_x} яч. ({params.src_x * dx * 1e2:.2f} см)",
         f"Оценка VRAM  : ~{n_cells * 64 / 1e6:.0f} МБ",
         f"Оценка счёта : ~{n_cells * params.n_steps / 105e6:.1f} с при 105 млн яч./с",
@@ -112,10 +122,15 @@ def draw_config(fig, cfg, config_label=""):
     ax = fig.add_subplot(gs[0, 0])
     Lx, Lz = Nx * dx, Nz * dx
     Lx_cm, Lz_cm = Lx * 1e2, Lz * 1e2
-    pw = cfg["absorber"]["pml_width"] * dx * 1e2
+    px, py, pz = _pml_width(cfg)
+    pwx, pwz = px * dx * 1e2, pz * dx * 1e2
     ax.add_patch(Rectangle((0, -Lz_cm / 2), Lx_cm, Lz_cm, fill=False, ec="k", lw=1.5))
-    for rx, ry, rw, rh in ((0, -Lz_cm / 2, pw, Lz_cm), (Lx_cm - pw, -Lz_cm / 2, pw, Lz_cm),
-                           (0, -Lz_cm / 2, Lx_cm, pw), (0, Lz_cm / 2 - pw, Lx_cm, pw)):
+    bands = []
+    if pwx > 0:
+        bands += [(0, -Lz_cm / 2, pwx, Lz_cm), (Lx_cm - pwx, -Lz_cm / 2, pwx, Lz_cm)]
+    if pwz > 0:
+        bands += [(0, -Lz_cm / 2, Lx_cm, pwz), (0, Lz_cm / 2 - pwz, Lx_cm, pwz)]
+    for rx, ry, rw, rh in bands:
         ax.add_patch(Rectangle((rx, ry), rw, rh, facecolor="0.88", edgecolor="0.5",
                                hatch="///", lw=0.4, zorder=1))
     ax.axvline(params.src_x * dx * 1e2, color="tab:red", ls="--", lw=1.5,

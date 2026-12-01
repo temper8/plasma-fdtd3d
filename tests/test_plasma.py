@@ -47,6 +47,19 @@ class TestPrepare(unittest.TestCase):
         self.assertGreater(mask.min(), 0.0)
         self.assertLessEqual(mask.max(), 1.0)
 
+    def test_per_axis_pml_z_disabled(self):
+        base = config.load_config("nano")
+        cfg = {**base, "absorber": {**base["absorber"], "pml_width": [5, 5, 0]}}
+        mask = prepare(cfg).damping_mask
+        # по Z поглощения нет — маска не зависит от z
+        self.assertTrue(np.allclose(mask, mask[:, :, :1]))
+
+    def test_pml_width_bad_length(self):
+        base = config.load_config("nano")
+        cfg = {**base, "absorber": {**base["absorber"], "pml_width": [5, 5]}}
+        with self.assertRaises(ValueError):
+            prepare(cfg)
+
     def test_prepare_with_tokamak(self):
         base = config.load_config("nano")
         # убираем b0/b0_grad, чтобы они вывелись из установки

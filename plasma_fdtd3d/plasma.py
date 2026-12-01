@@ -93,15 +93,23 @@ def prepare(cfg):
     wp2_eff = gamma * wpe2_dt2
 
     # --- Поглощающий слой на границах (CPML-заменитель для прототипа) ---
+    # pml_width — число (одинаково по осям) или список [px, py, pz].
+    # 0 по оси отключает поглощение (удобно для тонкого среза по Z).
     pml_width = absorber["pml_width"]
+    if isinstance(pml_width, (int, float)):
+        pml_width = [pml_width, pml_width, pml_width]
+    if len(pml_width) != 3:
+        raise ValueError("absorber.pml_width должен быть числом или списком из 3 чисел")
     mask = np.ones((Nx, Ny, Nz), dtype=np.float64)
-    for axis, N in enumerate([Nx, Ny, Nz]):
+    for axis, (N, pw) in enumerate(zip([Nx, Ny, Nz], pml_width)):
+        if pw <= 0:
+            continue
         idx = np.arange(N)
         dist = np.minimum(idx, N - 1 - idx)
-        # Плавное квадратичное затухание в приграничных pml_width ячейках
+        # Плавное квадратичное затухание в приграничных pw ячейках
         layer = np.where(
-            dist < pml_width,
-            1.0 - absorber["damping"] * ((pml_width - dist) / pml_width) ** 2,
+            dist < pw,
+            1.0 - absorber["damping"] * ((pw - dist) / pw) ** 2,
             1.0,
         )
         shape = [1, 1, 1]
@@ -109,7 +117,7 @@ def prepare(cfg):
         mask *= layer.reshape(shape)
 
     # --- Профиль гауссова пучка в плоскости источника (x = src_x) ---
-    src_x = pml_width + source["offset_from_pml"]
+    src_x = int(pml_width[0] + source["offset_from_pml"])
     w0 = source["waist_lambda"] * lambda0
     Y_2d, Z_2d = np.meshgrid(y, z, indexing='ij')
     src_profile = np.exp(-(Y_2d**2 + Z_2d**2) / (w0**2))

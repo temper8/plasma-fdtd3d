@@ -1,3 +1,10 @@
 .venv/
 __pycache__/
 *.py[cod]
+
+# Артефакты расчётов и вывода
+*.npy
+*.npz
+*.log
+/output/
+/results/

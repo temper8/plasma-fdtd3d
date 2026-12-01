@@ -1,0 +1,134 @@
+"""Подготовка сетки и профилей плазмы на CPU в FP64.
+
+Все физические константы сворачиваются в безразмерные коэффициенты порядка
+0.01–1.0 заранее (как в FluidX3D), поэтому в VRAM хранятся только float32-массивы.
+"""
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+# Физические константы (СИ)
+C = 2.99792458e8        # скорость света, м/с
+EPS0 = 8.85418781e-12   # электрическая постоянная, Ф/м
+E_CHARGE = 1.60217663e-19  # элементарный заряд, Кл
+M_E = 9.1093837e-31     # масса электрона, кг
+
+
+@dataclass
+class SimParams:
+    """Параметры расчёта и подготовленные CPU-массивы (FP64)."""
+
+    # Сетка и шаги
+    Nx: int
+    Ny: int
+    Nz: int
+    n_steps: int
+    dx: float
+    dt: float
+    S: float
+    omega0: float
+    freq: float
+    src_x: int
+    threads_per_block: tuple
+
+    # Безразмерные профили и коэффициенты
+    ne: np.ndarray
+    wp2_eff: np.ndarray
+    Oz: np.ndarray
+    alpha: np.ndarray
+    inv_1_O2: np.ndarray
+    damping_mask: np.ndarray
+    src_profile: np.ndarray
+
+
+def prepare(cfg):
+    """Строит профили плазмы и безразмерные коэффициенты (CPU, FP64).
+
+    :param cfg: словарь конфигурации (см. ``configs/default.toml``).
+    :returns: заполненный :class:`SimParams`.
+    """
+    grid = cfg["grid"]
+    time_cfg = cfg["time"]
+    physics = cfg["physics"]
+    source = cfg["source"]
+    absorber = cfg["absorber"]
+    compute = cfg["compute"]
+
+    freq = physics["freq"]  # частота зондирования, Гц
+    lambda0 = C / freq
+    dx = lambda0 / physics["cells_per_wavelength"]
+    S = time_cfg["courant"]  # число Куранта
+    dt = S * dx / C
+    omega0 = 2.0 * math.pi * freq
+
+    Nx, Ny, Nz = grid["Nx"], grid["Ny"], grid["Nz"]
+    n_steps = time_cfg["n_steps"]
+
+    # --- Создание профилей плазмы на CPU в FP64 ---
+    x = np.arange(Nx, dtype=np.float64) * dx
+    y = (np.arange(Ny, dtype=np.float64) - Ny / 2.0) * dx
+    z = (np.arange(Nz, dtype=np.float64) - Nz / 2.0) * dx
+    X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
+
+    # Линейно нарастающий профиль электронной плотности ne(x)
+    ne = np.maximum(0.0, (X - physics["density_x_start"]) * physics["density_gradient"])
+
+    # Магнитное поле B0 вдоль оси Z (например, 1.8 Тл с градиентом 1/R)
+    B0_z = physics["b0"] / (1.0 + physics["b0_grad"] * X)
+    nu = np.full_like(ne, physics["nu"])  # частота столкновений, с^-1
+
+    # Переход к безразмерным коэффициентам (как в FluidX3D — заранее на CPU в FP64)
+    wpe2_dt2 = (ne * E_CHARGE**2 / (EPS0 * M_E)) * (dt**2)
+    wce_z_dt = (E_CHARGE * B0_z / M_E) * dt
+    nu_dt = nu * dt
+
+    gamma = 2.0 / (2.0 + nu_dt)
+    alpha = (2.0 - nu_dt) / (2.0 + nu_dt)
+    Oz = wce_z_dt / (2.0 + nu_dt)
+    inv_1_O2 = 1.0 / (1.0 + Oz**2)
+    wp2_eff = gamma * wpe2_dt2
+
+    # --- Поглощающий слой на границах (CPML-заменитель для прототипа) ---
+    pml_width = absorber["pml_width"]
+    mask = np.ones((Nx, Ny, Nz), dtype=np.float64)
+    for axis, N in enumerate([Nx, Ny, Nz]):
+        idx = np.arange(N)
+        dist = np.minimum(idx, N - 1 - idx)
+        # Плавное квадратичное затухание в приграничных pml_width ячейках
+        layer = np.where(
+            dist < pml_width,
+            1.0 - absorber["damping"] * ((pml_width - dist) / pml_width) ** 2,
+            1.0,
+        )
+        shape = [1, 1, 1]
+        shape[axis] = N
+        mask *= layer.reshape(shape)
+
+    # --- Профиль гауссова пучка в плоскости источника (x = src_x) ---
+    src_x = pml_width + source["offset_from_pml"]
+    w0 = source["waist_lambda"] * lambda0
+    Y_2d, Z_2d = np.meshgrid(y, z, indexing='ij')
+    src_profile = np.exp(-(Y_2d**2 + Z_2d**2) / (w0**2))
+
+    return SimParams(
+        Nx=Nx,
+        Ny=Ny,
+        Nz=Nz,
+        n_steps=n_steps,
+        dx=dx,
+        dt=dt,
+        S=S,
+        omega0=omega0,
+        freq=freq,
+        src_x=src_x,
+        threads_per_block=tuple(compute["threads_per_block"]),
+        ne=ne,
+        wp2_eff=wp2_eff,
+        Oz=Oz,
+        alpha=alpha,
+        inv_1_O2=inv_1_O2,
+        damping_mask=mask,
+        src_profile=src_profile,
+    )

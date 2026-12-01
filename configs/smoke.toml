@@ -1,5 +1,5 @@
 # Smoke-конфиг: как default.toml, но с тонким срезом по Z (Nz = 16).
-# Запуск: uv run plasma_fdtd3d.py smoke
+# Запуск: uv run python -m plasma_fdtd3d smoke
 # Остальные параметры совпадают с default.toml.
 
 [grid]
@@ -35,6 +35,11 @@ damping = 0.015            # коэффициент квадратичного �
 dir = "output"             # корневая папка результатов
 frame_every = 5            # сохранять кадр анимации каждые N шагов
 fps = 30                   # частота кадров MP4
+# Компоненты, сохраняемые в fields.npz ([] — не сохранять поля):
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true         # сохранять кадры центрального среза в fields.npz
+save_animation = true      # сохранять MP4
+show_plot = false          # открывать окно matplotlib в конце
 
 [visualization]
 vmin = -0.3

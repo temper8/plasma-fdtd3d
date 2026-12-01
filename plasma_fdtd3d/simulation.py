@@ -1,0 +1,124 @@
+"""Запуск 3D FDTD на GPU: аллокация полей и временной цикл.
+
+Модуль не занимается визуализацией — он возвращает поля и кадры вызывающей
+стороне (см. ``__main__``).
+"""
+
+import math
+import time
+from dataclasses import dataclass
+
+import cupy as cp
+import numpy as np
+from numba import cuda
+
+from .kernels import (
+    apply_damping_and_source_kernel,
+    update_B_kernel,
+    update_EJ_kernel,
+)
+from .plasma import SimParams
+
+
+@dataclass
+class SimResult:
+    """Результат расчёта: финальные поля, кадры и метрики производительности."""
+
+    params: SimParams
+    fields: dict        # имя компоненты -> numpy-массив (Nx, Ny, Nz)
+    frames: np.ndarray  # (n_frames, Nx, Ny) — центральные срезы Ey, либо None
+    elapsed: float
+    mcells_per_sec: float
+
+
+def run(params, cfg):
+    """Выполняет расчёт на GPU и возвращает :class:`SimResult`.
+
+    :param params: подготовленные параметры (:func:`plasma.prepare`).
+    :param cfg: словарь конфигурации (нужны секции ``source`` и ``output``).
+    """
+    Nx, Ny, Nz = params.Nx, params.Ny, params.Nz
+    n_steps = params.n_steps
+    S = params.S
+    threads_per_block = params.threads_per_block
+    frame_every = cfg["output"]["frame_every"]
+    source = cfg["source"]
+
+    blocks_per_grid = (
+        math.ceil(Nx / threads_per_block[0]),
+        math.ceil(Ny / threads_per_block[1]),
+        math.ceil(Nz / threads_per_block[2]),
+    )
+
+    def zeros():
+        return cp.zeros((Nx, Ny, Nz), dtype=cp.float32)
+
+    # --- Загрузка всех массивов в VRAM GPU в FP32 ---
+    Ex, Ey, Ez = zeros(), zeros(), zeros()
+    Bx, By, Bz = zeros(), zeros(), zeros()
+    Jx, Jy, Jz = zeros(), zeros(), zeros()
+
+    wp2_eff = cp.asarray(params.wp2_eff, dtype=cp.float32)
+    Ox, Oy = zeros(), zeros()
+    Oz = cp.asarray(params.Oz, dtype=cp.float32)
+    alpha = cp.asarray(params.alpha, dtype=cp.float32)
+    inv_1_O2 = cp.asarray(params.inv_1_O2, dtype=cp.float32)
+    damping_mask = cp.asarray(params.damping_mask, dtype=cp.float32)
+    src_profile = cp.asarray(params.src_profile, dtype=cp.float32)
+
+    # Прогрев JIT-компиляции Numba
+    update_B_kernel[blocks_per_grid, threads_per_block](
+        Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz
+    )
+    cuda.synchronize()
+
+    # --- Основной цикл по времени ---
+    frames = []  # центральные срезы Ey для анимации
+    t0 = time.perf_counter()
+    for step in range(n_steps):
+        # Плавное включение источника (ramp-up)
+        ramp = min(1.0, step / source["ramp_steps"])
+        amp = np.float32(source["amplitude"] * ramp * math.sin(params.omega0 * step * params.dt))
+
+        update_B_kernel[blocks_per_grid, threads_per_block](
+            Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz
+        )
+        update_EJ_kernel[blocks_per_grid, threads_per_block](
+            Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz,
+            wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2,
+            np.float32(S), Nx, Ny, Nz
+        )
+        apply_damping_and_source_kernel[blocks_per_grid, threads_per_block](
+            Ex, Ey, Ez, Bx, By, Bz,
+            damping_mask, src_profile, params.src_x, amp,
+            Nx, Ny, Nz
+        )
+
+        # Сохраняем центральный срез для анимации
+        if step % frame_every == 0:
+            frames.append(cp.asnumpy(Ey[:, :, Nz // 2]))
+
+    cuda.synchronize()
+    elapsed = time.perf_counter() - t0
+    mcells_per_sec = (Nx * Ny * Nz * n_steps) / elapsed / 1e6
+
+    fields = {
+        "Ex": cp.asnumpy(Ex),
+        "Ey": cp.asnumpy(Ey),
+        "Ez": cp.asnumpy(Ez),
+        "Bx": cp.asnumpy(Bx),
+        "By": cp.asnumpy(By),
+        "Bz": cp.asnumpy(Bz),
+        "Jx": cp.asnumpy(Jx),
+        "Jy": cp.asnumpy(Jy),
+        "Jz": cp.asnumpy(Jz),
+    }
+    frames_arr = np.stack(frames) if frames else None
+
+    return SimResult(
+        params=params,
+        fields=fields,
+        frames=frames_arr,
+        elapsed=elapsed,
+        mcells_per_sec=mcells_per_sec,
+    )

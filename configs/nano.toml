@@ -1,5 +1,5 @@
 # Nano-конфиг: минимальная сетка для быстрой проверки работоспособности.
-# Запуск: uv run plasma_fdtd3d.py nano
+# Запуск: uv run python -m plasma_fdtd3d nano
 # Физика та же, что в default.toml; сильно уменьшены сетка, число шагов и PML.
 
 [grid]
@@ -31,9 +31,14 @@ pml_width = 5
 damping = 0.015
 
 [output]
-dir = "output"
-frame_every = 2
-fps = 10
+dir = "output"             # корневая папка результатов
+frame_every = 2            # сохранять кадр анимации каждые N шагов
+fps = 10                   # частота кадров MP4
+# Компоненты, сохраняемые в fields.npz ([] — не сохранять поля):
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true         # сохранять кадры центрального среза в fields.npz
+save_animation = true      # сохранять MP4
+show_plot = false          # открывать окно matplotlib в конце
 
 [visualization]
 vmin = -0.3

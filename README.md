@@ -24,8 +24,9 @@
 - Поглощающий слой на границах бокса (квадратичное демпфирование вместо CPML).
 - Визуализация центрального экваториального сечения с наложением контуров
   электронной плотности (включая контуры отсечки).
-- Сохранение анимации поля $E_y$ (центральное сечение) в MP4 в папке с
-  таймштампом `output/<YYYY-MM-DD_HH-MM-SS>/`.
+- Сохранение результатов в папке с таймштампом `output/<YYYY-MM-DD_HH-MM-SS>/`:
+  анимация поля $E_y$ в MP4, выбранные компоненты полей и кадры в `fields.npz`,
+  финальный кадр в PNG и копия использованного конфига.
 
 ### Ключевые особенности прототипа
 
@@ -132,30 +133,37 @@ uv sync
 - `nano.toml` — минимальная сетка (`40×32×16`, 30 шагов) для быстрой проверки.
 
 ```powershell
-uv run plasma_fdtd3d.py smoke
-uv run plasma_fdtd3d.py nano
+uv run python -m plasma_fdtd3d smoke
+uv run python -m plasma_fdtd3d nano
 ```
+
+Секция `[output]` управляет сохранением: `save_fields` — список компонент для
+`fields.npz` (`[]` — не сохранять поля), `save_frames` — кадры центрального
+среза, `save_animation` — MP4, `show_plot` — интерактивное окно в конце.
 
 ## Запуск
 
 ```powershell
 # конфиг по умолчанию: configs/default.toml
-uv run plasma_fdtd3d.py
+uv run python -m plasma_fdtd3d
 
 # другой конфиг: configs/my_config.toml
-uv run plasma_fdtd3d.py my_config
+uv run python -m plasma_fdtd3d my_config
 ```
 
-Откроется окно с графиком центрального сечения `z = Nz // 2` (поле $E_y$ и
-контуры плотности). Анимация поля $E_y$ сохраняется в
-`output/<YYYY-MM-DD_HH-MM-SS>/ey_animation.mp4` (30 fps, кадр каждые 5 шагов).
-Для запуска без интерактивного окна (сервер, CI) задайте неинтерактивный
-бэкенд Matplotlib:
+Результаты сохраняются в `output/<YYYY-MM-DD_HH-MM-SS>/`:
 
-```powershell
-$env:MPLBACKEND = "Agg"
-uv run plasma_fdtd3d.py
-```
+- `ey_animation.mp4` — анимация поля $E_y$ (центральное сечение, 30 fps, кадр
+  каждые 5 шагов);
+- `fields.npz` — выбранные компоненты полей (float32), кадры и метаданные
+  (`dx`, `dt`, `Nx`, ...);
+- `final_ey.png` — финальный кадр центрального сечения;
+- `config.toml` — копия использованного конфига.
+
+По умолчанию окно Matplotlib не открывается (`show_plot = false`) — расчёт
+можно запускать на сервере и в CI. Чтобы показать график в конце, задайте
+`show_plot = true` в секции `[output]` (или установите неинтерактивный бэкенд
+`$env:MPLBACKEND = "Agg"`).
 
 ---
 
@@ -163,7 +171,14 @@ uv run plasma_fdtd3d.py
 
 ```text
 .
-├── plasma_fdtd3d.py   # ядра CUDA + подготовка параметров + запуск симуляции
+├── plasma_fdtd3d/     # пакет-решатель
+│   ├── __main__.py    # точка входа (python -m plasma_fdtd3d)
+│   ├── config.py      # загрузка TOML и CLI
+│   ├── kernels.py     # ядра Numba CUDA
+│   ├── plasma.py      # профили и безразмерные коэффициенты (CPU, FP64)
+│   ├── simulation.py  # аллокация на GPU и временной цикл
+│   ├── output.py      # сохранение результатов
+│   └── visualization.py  # анимация и графики
 ├── configs/
 │   ├── default.toml   # конфигурация по умолчанию (обязательная)
 │   ├── smoke.toml     # default с Nz = 16 (тонкий срез по Z)

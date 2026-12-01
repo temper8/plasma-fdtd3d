@@ -153,3 +153,16 @@ show_plot = false
 ```
 
 Запуск: `uv run python -m plasma_fdtd3d my_config`.
+
+## Просмотр параметров
+
+Проверить конфигурацию до расчёта можно отдельным режимом:
+
+```powershell
+uv run python -m plasma_fdtd3d.configviz my_config
+```
+
+Он строит панели со схемой бокса, профилями `ne(x)` (с отсечками O- и X-мод),
+`B0_z(x)`, пучком, маской поглотителя и сводкой параметров — по разрешённой
+физике (с учётом `[tokamak]`). Подробнее — в
+[modules.md](modules.md#configvizpy).

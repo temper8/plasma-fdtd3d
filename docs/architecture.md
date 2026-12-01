@@ -22,7 +22,8 @@ plasma_fdtd3d/
 ├── plasma.py          # SimParams + prepare() (CPU, FP64)
 ├── simulation.py      # SimResult + run() (GPU, FP32)
 ├── output.py          # папка запуска, копия конфига, fields.npz
-└── visualization.py   # MP4-анимация и финальный график
+├── visualization.py   # MP4-анимация и финальный график
+└── configviz.py       # отдельный режим: просмотр параметров (Tkinter)
 ```
 
 ## Граф зависимостей
@@ -42,6 +43,9 @@ __main__
 `simulation` не знает о `output`/`visualization`. Благодаря этому визуализацию
 можно не запускать, а расчёт — использовать как библиотеку
 (`from plasma_fdtd3d import prepare, run`).
+
+`configviz` — независимый режим: он использует `config` и `plasma.prepare()`,
+но не `simulation`, поэтому работает без GPU.
 
 ## Поток данных
 

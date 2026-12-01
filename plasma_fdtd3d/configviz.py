@@ -1,0 +1,268 @@
+"""Визуализатор параметров конфигурации (отдельный режим на Tkinter).
+
+Запуск::
+
+    python -m plasma_fdtd3d.configviz [config]
+
+Строит дашборд: схему расчётного бокса, профиль плотности с отсечками O- и
+X-мод, профиль ``B0(x)``, профиль пучка, маску поглотителя и текстовую сводку
+параметров. Рисуется по разрешённой физике (с учётом ``[tokamak]``), т.е.
+совпадает с тем, что реально пойдёт в расчёт.
+"""
+
+import argparse
+import math
+import sys
+
+import numpy as np
+from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
+
+from .config import CONFIG_DIR, DEFAULT_CONFIG, load_config, resolve_config_path, resolve_physics
+from .plasma import E_CHARGE, EPS0, M_E, prepare
+
+C = 2.99792458e8
+
+
+def o_mode_cutoff_density(freq):
+    """Плотность O-модной отсечки ``ne = ε₀·mₑ·ω² / e²``, м⁻³."""
+    omega = 2.0 * math.pi * freq
+    return EPS0 * M_E * omega**2 / E_CHARGE**2
+
+
+def x_mode_cutoff_densities(freq, B0):
+    """Плотности R- и L-отсечек X-моды для локального поля ``B0``, м⁻³.
+
+    ``ne_R = ε₀mₑω(ω-ω_ce)/e²`` (действует при ``ω > ω_ce``, иначе отрицательна),
+    ``ne_L = ε₀mₑω(ω+ω_ce)/e²``.
+    """
+    omega = 2.0 * math.pi * freq
+    omega_ce = E_CHARGE * np.asarray(B0, dtype=np.float64) / M_E
+    coef = EPS0 * M_E / E_CHARGE**2
+    return coef * omega * (omega - omega_ce), coef * omega * (omega + omega_ce)
+
+
+def _crossings(x, curve, level):
+    """Точки пересечения ``curve(x)`` с ``level`` (по смене знака, с интерполяцией)."""
+    d = curve - level
+    points = []
+    for i in range(len(x) - 1):
+        if not (np.isfinite(d[i]) and np.isfinite(d[i + 1])):
+            continue
+        if d[i] == 0.0 or d[i] * d[i + 1] < 0.0:
+            x0 = x[i] - d[i] * (x[i + 1] - x[i]) / (d[i + 1] - d[i])
+            points.append(x0)
+    return points
+
+
+def _summary_text(cfg, params, config_label):
+    """Текстовая сводка параметров расчёта."""
+    physics = resolve_physics(cfg)
+    machine = cfg.get("tokamak", {}).get("machine", "—")
+    dx, Nx, Ny, Nz = params.dx, params.Nx, params.Ny, params.Nz
+    n_cells = Nx * Ny * Nz
+    lam0 = C / params.freq
+    pml = cfg["absorber"]["pml_width"]
+    ne = params.ne[:, 0, 0]
+    x = np.arange(Nx) * dx
+    B0x = physics["b0"] / (1.0 + physics["b0_grad"] * x)
+    neR0, neL0 = x_mode_cutoff_densities(params.freq, B0x[0])
+    lines = [
+        f"Конфигурация : {config_label}",
+        f"Установка    : {machine}",
+        f"Сетка        : {Nx} x {Ny} x {Nz} = {n_cells / 1e6:.2f} млн ячеек",
+        f"Домен        : {Nx * dx * 1e2:.2f} x {Ny * dx * 1e2:.2f} x {Nz * dx * 1e2:.2f} см",
+        f"dx           : {dx * 1e3:.3f} мм   (λ0 = {lam0 * 1e3:.3f} мм)",
+        f"dt           : {params.dt * 1e15:.3f} фс   S = {params.S}",
+        f"Шагов        : {params.n_steps}   t = {params.n_steps * params.dt * 1e9:.2f} нс",
+        f"Частота      : {params.freq / 1e9:.1f} ГГц",
+        f"b0 / b0_grad : {physics['b0']:.3f} Тл / {physics['b0_grad']:.4f} 1/м",
+        f"Max ne       : {ne.max() / 1e19:.2f} e19 м^-3",
+        f"Отсечки O/X  : {o_mode_cutoff_density(params.freq) / 1e19:.2f} / "
+        f"{neR0 / 1e19:.2f} (R), {neL0 / 1e19:.2f} (L) e19",
+        f"PML          : {pml} ячеек ({pml * dx * 1e3:.2f} мм)",
+        f"Источник     : x = {params.src_x} яч. ({params.src_x * dx * 1e2:.2f} см)",
+        f"Оценка VRAM  : ~{n_cells * 64 / 1e6:.0f} МБ",
+        f"Оценка счёта : ~{n_cells * params.n_steps / 105e6:.1f} с при 105 млн яч./с",
+    ]
+    return "\n".join(lines)
+
+
+def draw_config(fig, cfg, config_label=""):
+    """Рисует все панели в существующую ``fig`` (очищая её)."""
+    params = prepare(cfg)
+    physics = resolve_physics(cfg)
+
+    dx, Nx, Ny, Nz = params.dx, params.Nx, params.Ny, params.Nz
+    x = np.arange(Nx) * dx
+    y = (np.arange(Ny) - Ny / 2.0) * dx
+    z = (np.arange(Nz) - Nz / 2.0) * dx
+
+    ne = params.ne[:, 0, 0]
+    B0x = physics["b0"] / (1.0 + physics["b0_grad"] * x)
+    neO = o_mode_cutoff_density(params.freq)
+    neR, neL = x_mode_cutoff_densities(params.freq, B0x)
+    neR = np.where(np.asarray(B0x) * E_CHARGE / M_E < 2.0 * math.pi * params.freq, neR, np.nan)
+
+    fig.clear()
+    fig.suptitle(f"Параметры расчёта: {config_label}", fontsize=13)
+    gs = fig.add_gridspec(2, 3)
+
+    # 1. Схема бокса (X–Z)
+    ax = fig.add_subplot(gs[0, 0])
+    Lx, Lz = Nx * dx, Nz * dx
+    Lx_cm, Lz_cm = Lx * 1e2, Lz * 1e2
+    pw = cfg["absorber"]["pml_width"] * dx * 1e2
+    ax.add_patch(Rectangle((0, -Lz_cm / 2), Lx_cm, Lz_cm, fill=False, ec="k", lw=1.5))
+    for rx, ry, rw, rh in ((0, -Lz_cm / 2, pw, Lz_cm), (Lx_cm - pw, -Lz_cm / 2, pw, Lz_cm),
+                           (0, -Lz_cm / 2, Lx_cm, pw), (0, Lz_cm / 2 - pw, Lx_cm, pw)):
+        ax.add_patch(Rectangle((rx, ry), rw, rh, facecolor="0.88", edgecolor="0.5",
+                               hatch="///", lw=0.4, zorder=1))
+    ax.axvline(params.src_x * dx * 1e2, color="tab:red", ls="--", lw=1.5,
+               label="источник", zorder=2)
+    ax.annotate("", xy=(Lx_cm * 0.9, -Lz_cm * 0.28), xytext=(Lx_cm * 0.9, Lz_cm * 0.28),
+                arrowprops=dict(arrowstyle="->", color="tab:blue"))
+    ax.text(Lx_cm * 0.82, 0, "B0 ∥ Z", color="tab:blue", rotation=90,
+            va="center", ha="center", fontsize=9)
+    ax.set_title("Схема бокса (X–Z)")
+    ax.set_xlabel("x, см")
+    ax.set_ylabel("z, см")
+    ax.set_xlim(-Lx_cm * 0.05, Lx_cm * 1.05)
+    ax.set_ylim(-Lz_cm * 0.6, Lz_cm * 0.6)
+    ax.legend(fontsize=8, loc="upper right")
+
+    # 2. Профиль плотности и отсечки
+    ax = fig.add_subplot(gs[0, 1])
+    ax.plot(x * 1e2, ne / 1e19, "k", lw=1.5, label="ne(x)")
+    ax.axhline(neO / 1e19, color="tab:orange", ls=":", label="O-мода")
+    ax.plot(x * 1e2, neR / 1e19, color="tab:green", ls="--", label="X-мода R")
+    ax.plot(x * 1e2, neL / 1e19, color="tab:purple", ls="--", label="X-мода L")
+    for curve, level, color in ((ne, neO, "tab:orange"),
+                                (ne, neR, "tab:green"),
+                                (ne, neL, "tab:purple")):
+        for xc in _crossings(x, curve, level):
+            ax.plot(xc * 1e2, np.interp(xc, x, ne) / 1e19, "o", color=color, ms=5)
+    ax.set_title("Плотность и отсечки")
+    ax.set_xlabel("x, см")
+    ax.set_ylabel("ne, 1e19 м⁻³")
+    ax.legend(fontsize=8)
+
+    # 3. Профиль B0(x)
+    ax = fig.add_subplot(gs[0, 2])
+    ax.plot(x * 1e2, B0x, color="tab:blue")
+    ax.set_title("Магнитное поле B0_z(x)")
+    ax.set_xlabel("x, см")
+    ax.set_ylabel("B0, Тл")
+
+    # 4. Профиль пучка источника
+    ax = fig.add_subplot(gs[1, 0])
+    im = ax.imshow(params.src_profile, origin="lower", aspect="auto",
+                   extent=[y[0] * 1e2, y[-1] * 1e2, z[0] * 1e2, z[-1] * 1e2], cmap="viridis")
+    ax.set_title("Пучок источника src_profile(y,z)")
+    ax.set_xlabel("y, см")
+    ax.set_ylabel("z, см")
+    fig.colorbar(im, ax=ax, fraction=0.046)
+
+    # 5. Маска поглотителя (срез X–Y)
+    ax = fig.add_subplot(gs[1, 1])
+    im = ax.imshow(params.damping_mask[:, :, Nz // 2].T, origin="lower", aspect="auto",
+                   extent=[0, Lx * 1e2, y[0] * 1e2, y[-1] * 1e2], cmap="magma", vmin=0, vmax=1)
+    ax.set_title("Маска поглотителя (X–Y)")
+    ax.set_xlabel("x, см")
+    ax.set_ylabel("y, см")
+    fig.colorbar(im, ax=ax, fraction=0.046)
+
+    # 6. Текстовая сводка
+    ax = fig.add_subplot(gs[1, 2])
+    ax.axis("off")
+    ax.text(0.0, 1.0, _summary_text(cfg, params, config_label), va="top", ha="left",
+            family="monospace", fontsize=9, transform=ax.transAxes)
+
+    return fig
+
+
+def build_figure(cfg, config_label=""):
+    """Создаёт новую фигуру по конфигурации (без GUI — для тестов/сохранения)."""
+    fig = Figure(figsize=(15, 9), constrained_layout=True)
+    draw_config(fig, cfg, config_label)
+    return fig
+
+
+def _available_configs():
+    """Имена доступных конфигов в ``configs/`` (без расширения)."""
+    return sorted(p.stem for p in CONFIG_DIR.glob("*.toml"))
+
+
+class ConfigViewer:
+    """Приложение Tkinter: выбор конфига и дашборд параметров."""
+
+    def __init__(self, config_name):
+        import tkinter as tk
+        from tkinter import messagebox, ttk
+
+        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+
+        self._tk = tk
+        self._messagebox = messagebox
+        self._fig = Figure(figsize=(15, 9), constrained_layout=True)
+
+        self.root = tk.Tk()
+        self.root.title("plasma_fdtd3d — параметры расчёта")
+
+        top = tk.Frame(self.root)
+        top.pack(side=tk.TOP, fill=tk.X)
+        tk.Label(top, text="Конфигурация:").pack(side=tk.LEFT, padx=(6, 2))
+        names = _available_configs()
+        self._var = tk.StringVar(value=config_name if config_name in names
+                                 else (names[0] if names else config_name))
+        combo = ttk.Combobox(top, textvariable=self._var, values=names, state="readonly", width=18)
+        combo.pack(side=tk.LEFT)
+        combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
+        tk.Button(top, text="Обновить", command=self.load).pack(side=tk.LEFT, padx=6)
+        self._status = tk.Label(top, text="", anchor="w")
+        self._status.pack(side=tk.LEFT, padx=8)
+
+        self._canvas = FigureCanvasTkAgg(self._fig, master=self.root)
+        self._canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        toolbar = NavigationToolbar2Tk(self._canvas, self.root)
+        toolbar.update()
+
+        self.load()
+
+    def load(self):
+        name = self._var.get()
+        try:
+            cfg = load_config(name)
+        except FileNotFoundError as exc:
+            self._messagebox.showerror("Ошибка", str(exc))
+            return
+        draw_config(self._fig, cfg, name)
+        self._canvas.draw()
+        self._status.config(text=f"загружено: {resolve_config_path(name)}")
+
+    def run(self):
+        self.root.mainloop()
+
+
+def _parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="python -m plasma_fdtd3d.configviz",
+        description="Просмотр параметров конфигурации (Tkinter)",
+    )
+    parser.add_argument("config", nargs="?", default=DEFAULT_CONFIG,
+                        help=f"имя конфига в configs/ (по умолчанию: {DEFAULT_CONFIG})")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = _parse_args(argv)
+    try:
+        import tkinter  # noqa: F401
+    except Exception as exc:  # pragma: no cover - зависит от окружения
+        print(f"Tkinter недоступен: {exc}", file=sys.stderr)
+        raise SystemExit(1)
+    ConfigViewer(args.config).run()
+
+
+if __name__ == "__main__":
+    main()

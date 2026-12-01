@@ -1,27 +1,50 @@
 """Точка входа: ``python -m plasma_fdtd3d [config]``."""
 
+import logging
+import os
+
 from . import output, visualization
 from .config import load_config, parse_args, resolve_config_path
+from .log import LOG_FORMAT, setup_logging
 from .plasma import prepare
 from .simulation import run
+
+logger = logging.getLogger("plasma_fdtd3d")
 
 
 def main(argv=None):
     args = parse_args(argv)
-    cfg = load_config(args.config)
-    params = prepare(cfg)
 
-    n_cells = params.Nx * params.Ny * params.Nz
-    print(f"Сетка: {params.Nx}x{params.Ny}x{params.Nz} = {n_cells / 1e6:.2f} млн ячеек")
-    print(f"dx = {params.dx * 1e3:.3f} мм, dt = {params.dt * 1e15:.3f} фс")
-
-    result = run(params, cfg)
-    print(f"Время расчета: {result.elapsed:.2f} с | "
-          f"Производительность: {result.mcells_per_sec:.1f} млн ячеек/с")
+    try:
+        cfg = load_config(args.config)
+    except FileNotFoundError as exc:
+        logging.basicConfig(level=logging.ERROR, format=LOG_FORMAT)
+        logger.error("%s", exc)
+        raise SystemExit(1)
 
     out_cfg = cfg["output"]
+    # Папка запуска создаётся до расчёта, чтобы туда легли лог и копия конфига
     run_dir = output.make_run_dir(out_cfg["dir"])
+
+    log_cfg = cfg.get("logging", {})
+    log_file = os.path.join(run_dir, "run.log") if log_cfg.get("file", True) else None
+    setup_logging(level=log_cfg.get("level", "INFO"), log_file=log_file)
+
+    logger.info("Конфигурация: %s", resolve_config_path(args.config))
     output.copy_config(resolve_config_path(args.config), run_dir)
+    logger.info("Папка результатов: %s", run_dir)
+
+    params = prepare(cfg)
+    n_cells = params.Nx * params.Ny * params.Nz
+    logger.info("Сетка: %dx%dx%d = %.2f млн ячеек",
+                params.Nx, params.Ny, params.Nz, n_cells / 1e6)
+    logger.info("dx = %.3f мм, dt = %.3f фс, шагов: %d",
+                params.dx * 1e3, params.dt * 1e15, params.n_steps)
+    logger.debug("Оценка VRAM: ~%.0f МБ", n_cells * 14 * 4 / 1e6)
+
+    result = run(params, cfg)
+    logger.info("Время расчета: %.2f с | Производительность: %.1f млн ячеек/с",
+                result.elapsed, result.mcells_per_sec)
 
     ne_slice = params.ne[:, :, params.Nz // 2]
     ey_slice = result.fields["Ey"][:, :, params.Nz // 2]
@@ -41,7 +64,7 @@ def main(argv=None):
             result.frames if save_frames else None,
             meta, components,
         )
-        print(f"Поля сохранены: {path}")
+        logger.info("Поля сохранены: %s", path)
 
     # --- Анимация ---
     if out_cfg.get("save_animation", True) and result.frames is not None and len(result.frames):
@@ -49,7 +72,7 @@ def main(argv=None):
             run_dir, result.frames, ne_slice, params,
             cfg["visualization"], out_cfg["frame_every"], out_cfg["fps"],
         )
-        print(f"Анимация сохранена: {mp4}")
+        logger.info("Анимация сохранена: %s", mp4)
 
     # --- Финальный график ---
     png = visualization.plot_final(
@@ -57,7 +80,7 @@ def main(argv=None):
         show=out_cfg.get("show_plot", False),
         save_path=f"{run_dir}/final_ey.png",
     )
-    print(f"Финальный кадр: {png}")
+    logger.info("Финальный кадр: %s", png)
 
 
 if __name__ == "__main__":

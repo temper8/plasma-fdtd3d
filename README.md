@@ -161,6 +161,7 @@ uv run python -m plasma_fdtd3d my_config
 - `fields.npz` — выбранные компоненты полей (float32), кадры и метаданные
   (`dx`, `dt`, `Nx`, ...);
 - `final_ey.png` — финальный кадр центрального сечения;
+- `run.log` — лог запуска;
 - `config.toml` — копия использованного конфига.
 
 По умолчанию окно Matplotlib не открывается (`show_plot = false`) — расчёт
@@ -177,6 +178,7 @@ uv run python -m plasma_fdtd3d my_config
 ├── plasma_fdtd3d/     # пакет-решатель
 │   ├── __main__.py    # точка входа (python -m plasma_fdtd3d)
 │   ├── config.py      # загрузка TOML и CLI
+│   ├── log.py         # настройка логирования
 │   ├── kernels.py     # ядра Numba CUDA
 │   ├── plasma.py      # профили и безразмерные коэффициенты (CPU, FP64)
 │   ├── simulation.py  # аллокация на GPU и временной цикл

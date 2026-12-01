@@ -25,6 +25,17 @@ cfg = load_config("smoke")
 
 ---
 
+## `log.py`
+
+Настройка логирования.
+
+| Объект | Описание |
+| --- | --- |
+| `LOG_FORMAT`, `LOG_DATE_FORMAT` | Формат записей лога. |
+| `setup_logging(level="INFO", log_file=None)` | Настраивает корневой логгер: консоль + опциональный файл. Удаляет прежние обработчики и приглушает сторонние логгеры (`numba`, `matplotlib`, `PIL`) до `WARNING`. Неизвестный уровень → `ValueError`. |
+
+---
+
 ## `kernels.py`
 
 Ядра Numba CUDA. Все массивы — трёхмерные, форма `(Nx, Ny, Nz)`, тип `float32`.

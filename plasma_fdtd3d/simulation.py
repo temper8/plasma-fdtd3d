@@ -4,6 +4,7 @@
 стороне (см. ``__main__``).
 """
 
+import logging
 import math
 import time
 from dataclasses import dataclass
@@ -18,6 +19,8 @@ from .kernels import (
     update_EJ_kernel,
 )
 from .plasma import SimParams
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -67,6 +70,7 @@ def run(params, cfg):
     src_profile = cp.asarray(params.src_profile, dtype=cp.float32)
 
     # Прогрев JIT-компиляции Numba
+    logger.debug("Прогрев JIT-компиляции Numba")
     update_B_kernel[blocks_per_grid, threads_per_block](
         Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz
     )
@@ -74,6 +78,7 @@ def run(params, cfg):
 
     # --- Основной цикл по времени ---
     frames = []  # центральные срезы Ey для анимации
+    logger.debug("Старт временного цикла: %d шагов", n_steps)
     t0 = time.perf_counter()
     for step in range(n_steps):
         # Плавное включение источника (ramp-up)
@@ -99,6 +104,7 @@ def run(params, cfg):
             frames.append(cp.asnumpy(Ey[:, :, Nz // 2]))
 
     cuda.synchronize()
+    logger.debug("Временной цикл завершён")
     elapsed = time.perf_counter() - t0
     mcells_per_sec = (Nx * Ny * Nz * n_steps) / elapsed / 1e6
 

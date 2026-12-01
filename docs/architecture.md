@@ -17,6 +17,7 @@ plasma_fdtd3d/
 ├── __init__.py        # реэкспорт prepare / run
 ├── __main__.py        # точка входа: CLI → расчёт → сохранение
 ├── config.py          # загрузка TOML и разбор аргументов
+├── log.py             # настройка логирования
 ├── kernels.py         # ядра Numba CUDA
 ├── plasma.py          # SimParams + prepare() (CPU, FP64)
 ├── simulation.py      # SimResult + run() (GPU, FP32)
@@ -29,6 +30,7 @@ plasma_fdtd3d/
 ```text
 __main__
  ├── config            (stdlib: argparse, tomllib)
+ ├── log               (stdlib: logging)
  ├── plasma            (numpy)
  ├── simulation ──┬── kernels   (numba.cuda)
  │               └── plasma    (SimParams)
@@ -49,18 +51,31 @@ argv[config]
    ▼
 config.load_config(name) ──► cfg: dict
    │
+   ├─► output.make_run_dir() ──► output/<timestamp>/
+   ├─► log.setup_logging() ────► консоль + run.log
+   ├─► output.copy_config() ───► config.toml
+   │
    ▼
 plasma.prepare(cfg) ───────► SimParams  (CPU, FP64)
    │
    ▼
 simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
    │
-   ├─► output.make_run_dir()          output/<timestamp>/
-   ├─► output.copy_config()           config.toml
    ├─► output.save_fields()           fields.npz
    ├─► visualization.save_animation() ey_animation.mp4
    └─► visualization.plot_final()     final_ey.png  (+ окно при show_plot)
 ```
+
+## Логирование
+
+Настраивается в `log.setup_logging()` из секции `[logging]`:
+
+- консоль — всегда;
+- файл `output/<timestamp>/run.log` — при `file = true`.
+
+Папка запуска создаётся **до** расчёта, поэтому лог и копия конфига сохраняются
+даже при сбое. Сторонние логгеры (`numba`, `matplotlib`) приглушены до
+`WARNING`.
 
 ## Контракты данных
 

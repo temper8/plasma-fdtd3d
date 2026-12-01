@@ -48,3 +48,7 @@ contour_levels = [1.5e19, 3.0e19, 4.46e19]  # контуры плотности,
 
 [compute]
 threads_per_block = [8, 8, 8]
+
+[logging]
+level = "INFO"   # DEBUG / INFO / WARNING / ERROR
+file = true      # писать output/<timestamp>/run.log

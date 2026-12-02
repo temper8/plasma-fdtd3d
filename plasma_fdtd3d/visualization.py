@@ -19,14 +19,43 @@ def _axes(params):
     return extent, contour_x, contour_y
 
 
+def _resolve_range(vis, *arrays):
+    """Возвращает ``(vmin, vmax)`` для шкалы поля.
+
+    Граница диапазона, равная ``0`` в секции ``[visualization]``, считается
+    автоматической: она вычисляется симметрично по ``R = max|поле|`` (ноль
+    остаётся центром шкалы). Каждая граница — независимо; при ``vmin = vmax = 0``
+    (или отсутствии ключей) получается полный авто-диапазон ``[-R, +R]``.
+
+    Для анимации массив ``frames`` передаётся целиком, чтобы шкала была
+    одинаковой во всех кадрах и не «дрожала» во времени.
+    """
+    vmin = vis.get("vmin", 0)
+    vmax = vis.get("vmax", 0)
+    if vmin == 0 or vmax == 0:
+        r = 0.0
+        for arr in arrays:
+            arr = np.asarray(arr)
+            if arr.size:
+                r = max(r, float(np.abs(arr).max()))
+        if r == 0.0:  # всё поле нулевое — невырожденная шкала по умолчанию
+            r = 1.0
+        if vmin == 0:
+            vmin = -r
+        if vmax == 0:
+            vmax = r
+    return vmin, vmax
+
+
 def save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps):
     """Сохраняет анимацию центрального среза Ey в ``ey_animation.mp4``."""
     extent, contour_x, contour_y = _axes(params)
     freq_ghz = params.freq / 1e9
 
+    vmin, vmax = _resolve_range(vis, frames)
     fig, ax = plt.subplots(figsize=(10, 4.5))
     im = ax.imshow(frames[0].T, origin='lower', extent=extent, cmap='RdBu_r',
-                   vmin=vis["vmin"], vmax=vis["vmax"], aspect='auto')
+                   vmin=vmin, vmax=vmax, aspect='auto')
     fig.colorbar(im, ax=ax, label='Поле Ey (безразм.)')
     # Контуры плотности статичны — рисуем один раз
     ax.contour(contour_x, contour_y, ne_slice.T, levels=vis["contour_levels"],
@@ -50,9 +79,10 @@ def save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps):
 def plot_final(ey_slice, ne_slice, params, vis, show=False, save_path=None):
     """Рисует финальный срез Ey; при ``save_path`` сохраняет PNG, при ``show`` — показывает."""
     extent, contour_x, contour_y = _axes(params)
+    vmin, vmax = _resolve_range(vis, ey_slice)
     fig = plt.figure(figsize=(10, 4.5))
     plt.imshow(ey_slice.T, origin='lower', extent=extent, cmap='RdBu_r',
-               vmin=vis["vmin"], vmax=vis["vmax"], aspect='auto')
+               vmin=vmin, vmax=vmax, aspect='auto')
     plt.colorbar(label='Поле Ey (безразм.)')
     plt.contour(contour_x, contour_y, ne_slice.T, levels=vis["contour_levels"],
                 colors='black', linestyles='--')

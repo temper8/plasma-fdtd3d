@@ -35,20 +35,31 @@ cfg = load_config("smoke")
 | Объект | Описание |
 | --- | --- |
 | `LOG_FORMAT`, `LOG_DATE_FORMAT` | Формат записей лога. |
-| `setup_logging(level="INFO", log_file=None)` | Настраивает корневой логгер: консоль + опциональный файл. Удаляет прежние обработчики и приглушает сторонние логгеры (`numba_cuda_mlir`, `matplotlib`, `PIL`) до `WARNING`. Неизвестный уровень → `ValueError`. |
+| `setup_logging(level="INFO", log_file=None)` | Настраивает корневой логгер: консоль + опциональный файл. Удаляет прежние обработчики и приглушает сторонние логгеры (`matplotlib`, `PIL`) до `WARNING`. Неизвестный уровень → `ValueError`. |
 
 ---
 
 ## `kernels.py`
 
-Ядра Numba CUDA MLIR (`numba_cuda_mlir`). Все массивы — трёхмерные, форма `(Nx, Ny, Nz)`, тип `float32`.
-Сетка потоков задаётся как `cuda.grid(3)`.
+Ядра на CUDA C, компилируемые NVRTC через `cupy.RawModule` (один модуль на все
+три ядра). Исходник — строка `_CUDA_SRC`; скаляры передаются как `float32`/`int32`,
+массивы — трёхмерные `float32` формы `(Nx, Ny, Nz)`. Оси без PML (флаг `periodic`)
+обрабатываются тернарными завёртками индексов: в C++ `-1 % N != N-1`, поэтому
+вместо `%` используются явные ветки.
 
-| Ядро | Назначение |
+| Ядро CUDA | Обёртка | Назначение |
+| --- | --- | --- |
+| `update_B_kernel` | `Kernels.update_B(grid, threads, Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz, px, py, pz)` | Обновление `B` по закону Фарадея `∂B/∂t = -∇×E`. |
+| `update_EJ_kernel` | `Kernels.update_EJ(grid, threads, ..., wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2, ...)` | Слитое ядро: ротор `B`, обновление тока `J` (полушаг ускорения + точный поворот) и `E`. |
+| `apply_damping_and_source_kernel` | `Kernels.apply_damping_and_source(grid, threads, ..., damping_mask, src_profile, src_x, amp, ...)` | Мягкий источник гауссова пучка (`i == src_x`) и поглощение у границ. |
+
+| Функция | Описание |
 | --- | --- |
-| `update_B_kernel(Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz)` | Обновление `B` по закону Фарадея `∂B/∂t = -∇×E`. Внутренняя область `i<Nx-1, j<Ny-1, k<Nz-1`. |
-| `update_EJ_kernel(Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz, wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2, S, Nx, Ny, Nz)` | Слитое ядро: ротор `B`, обновление тока `J` (полушаг ускорения + точный поворот) и `E`. Область `1 ≤ i,j,k ≤ N-1`. |
-| `apply_damping_and_source_kernel(Ex, Ey, Ez, Bx, By, Bz, damping_mask, src_profile, src_x, amp, Nx, Ny, Nz)` | Мягкий источник гауссова пучка (`i == src_x`) и поглощение у границ. |
+| `get_kernels(device_index=None)` | Возвращает `Kernels` для устройства, компилируя модуль при первом обращении. Кэш — по индексу устройства: `RawModule` собирается под архитектуру конкретного GPU, между разными устройствами его переиспользовать нельзя. |
+
+Скаляры (`S`, `amp`, размеры, флаги периодичности) обёртки приводят к типам
+ядра самостоятельно. CuPy безусловно компилирует с `-ftz=true`, поэтому
+денормали обнуляются; подробнее — в [numerics.md](numerics.md).
 
 Подробнее о численной схеме — в [numerics.md](numerics.md).
 
@@ -65,8 +76,8 @@ cfg = load_config("smoke")
 ### `SimParams`
 
 `@dataclass` с полями: `Nx, Ny, Nz, n_steps, dx, dt, S, omega0, freq, src_x,
-threads_per_block` и массивами `ne, wp2_eff, Oz, alpha, inv_1_O2, damping_mask,
-src_profile`.
+threads_per_block` и кортежем `periodic` (по оси: `True`, если PML там нет), а
+также массивами `ne, wp2_eff, Oz, alpha, inv_1_O2, damping_mask, src_profile`.
 
 ### `prepare(cfg) -> SimParams`
 

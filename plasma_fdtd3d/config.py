@@ -66,4 +66,11 @@ def parse_args(argv=None):
         default=DEFAULT_CONFIG,
         help=f"имя файла конфигурации в configs/ (по умолчанию: {DEFAULT_CONFIG})",
     )
+    parser.add_argument(
+        "--gpu",
+        type=int,
+        default=None,
+        metavar="N",
+        help="индекс CUDA-устройства (по умолчанию 0)",
+    )
     return parser.parse_args(argv)

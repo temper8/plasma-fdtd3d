@@ -1,13 +1,12 @@
 [project]
 name = "plasma-fdtd3d"
 version = "0.1.0"
-description = "3D FDTD simulation of X-mode reflectometry in magnetized plasma (CuPy + Numba CUDA)"
+description = "3D FDTD simulation of X-mode reflectometry in magnetized plasma (CuPy)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0",
-    "numba-cuda-mlir[cu13]>=0.6.1",
-    "cuda-core[cu13]>=0.5.1",
+    "cuda-toolkit[nvrtc]>=13.0",
     "cupy-cuda13x>=13.0",
     "matplotlib>=3.8",
 ]

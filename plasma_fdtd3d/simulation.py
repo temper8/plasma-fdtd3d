@@ -11,22 +11,32 @@ from dataclasses import dataclass
 
 import cupy as cp
 import numpy as np
-from cuda.core import Device
-from numba_cuda_mlir import cuda
 
-from .kernels import (
-    apply_damping_and_source_kernel,
-    update_B_kernel,
-    update_EJ_kernel,
-)
+from .kernels import get_kernels
 from .plasma import SimParams
 
 logger = logging.getLogger(__name__)
 
 
-def _gpu_name():
+def _select_device(cfg):
+    """Делает текущим CUDA-устройство из ``[compute].device``.
+
+    Ключ необязателен (по умолчанию 0) и нужен только для программного запуска:
+    в CLI устройство задаётся флагом ``--gpu``, который этот ключ перекрывает.
+    Возвращает индекс устройства; при выходе за диапазон доступных — ``ValueError``.
+    """
+    index = int(cfg.get("compute", {}).get("device", 0))
+    n_devices = cp.cuda.runtime.getDeviceCount()
+    if not 0 <= index < n_devices:
+        raise ValueError(
+            f"CUDA-устройство {index} недоступно: найдено устройств — {n_devices}")
+    cp.cuda.Device(index).use()
+    return index
+
+
+def _gpu_name(index):
     """Имя CUDA-устройства, на котором идёт расчёт."""
-    return Device().name
+    return cp.cuda.runtime.getDeviceProperties(index)["name"].decode()
 
 
 @dataclass
@@ -53,7 +63,10 @@ def run(params, cfg):
     frame_every = cfg["output"]["frame_every"]
     source = cfg["source"]
 
-    logger.info("GPU: %s", _gpu_name())
+    device_index = _select_device(cfg)
+    kernels = get_kernels(device_index)
+
+    logger.info("GPU: %s (устройство %d)", _gpu_name(device_index), device_index)
 
     blocks_per_grid = (
         math.ceil(Nx / threads_per_block[0]),
@@ -77,13 +90,12 @@ def run(params, cfg):
     damping_mask = cp.asarray(params.damping_mask, dtype=cp.float32)
     src_profile = cp.asarray(params.src_profile, dtype=cp.float32)
 
-    # Прогрев JIT-компиляции
-    logger.debug("Прогрев JIT-компиляции")
+    # Прогрев: компиляция модуля ядер (NVRTC) и первый запуск
+    logger.debug("Прогрев компиляции ядер")
     px, py, pz = params.periodic
-    update_B_kernel[blocks_per_grid, threads_per_block](
-        Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz, px, py, pz
-    )
-    cuda.synchronize()
+    kernels.update_B(blocks_per_grid, threads_per_block,
+                     Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz, px, py, pz)
+    cp.cuda.Stream.null.synchronize()
 
     # --- Основной цикл по времени ---
     frames = []  # центральные срезы Ey для анимации
@@ -94,25 +106,23 @@ def run(params, cfg):
         ramp = min(1.0, step / source["ramp_steps"])
         amp = np.float32(source["amplitude"] * ramp * math.sin(params.omega0 * step * params.dt))
 
-        update_B_kernel[blocks_per_grid, threads_per_block](
-            Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz, px, py, pz
-        )
-        update_EJ_kernel[blocks_per_grid, threads_per_block](
-            Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz,
-            wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2,
-            np.float32(S), Nx, Ny, Nz, px, py, pz
-        )
-        apply_damping_and_source_kernel[blocks_per_grid, threads_per_block](
+        kernels.update_B(blocks_per_grid, threads_per_block,
+                         Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz, px, py, pz)
+        kernels.update_EJ(blocks_per_grid, threads_per_block,
+                          Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz,
+                          wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2,
+                          S, Nx, Ny, Nz, px, py, pz)
+        kernels.apply_damping_and_source(
+            blocks_per_grid, threads_per_block,
             Ex, Ey, Ez, Bx, By, Bz,
             damping_mask, src_profile, params.src_x, amp,
-            Nx, Ny, Nz
-        )
+            Nx, Ny, Nz)
 
         # Сохраняем центральный срез для анимации
         if step % frame_every == 0:
             frames.append(cp.asnumpy(Ey[:, :, Nz // 2]))
 
-    cuda.synchronize()
+    cp.cuda.Stream.null.synchronize()
     logger.debug("Временной цикл завершён")
     elapsed = time.perf_counter() - t0
     mcells_per_sec = (Nx * Ny * Nz * n_steps) / elapsed / 1e6

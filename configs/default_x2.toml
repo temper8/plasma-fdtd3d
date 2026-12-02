@@ -1,0 +1,55 @@
+# Конфигурация симуляции plasma_fdtd3d: удлинённый по X вариант default (×2).
+# Физика и поперечные размеры как в default.toml; Nx вдвое больше,
+# число шагов — пропорционально (та же длительность в проходах волны).
+# Размер бокса: 15.0 x 5.0 x 5.0 см.
+
+[grid]
+# Размеры 3D расчётного бокса в ячейках (15.0 x 5.0 x 5.0 см)
+Nx = 600
+Ny = 200
+Nz = 200
+
+[time]
+n_steps = 1800     # ~0.75 круга туда-обратно на удвоенной длине
+courant = 0.5      # число Куранта S
+
+[physics]
+freq = 60.0e9              # частота зондирования, Гц (lambda_0 = 5 мм)
+cells_per_wavelength = 20.0
+density_x_start = 0.015    # начало роста плотности, м
+density_gradient = 1.5e21  # градиент плотности, м^-4
+b0 = 1.8                   # Тл; B0_z = b0 / (1 + b0_grad * X)
+b0_grad = 0.3              # 1/м
+nu = 1.0e8                 # частота столкновений, с^-1
+
+[source]
+offset_from_pml = 5        # src_x = pml_width + offset
+waist_lambda = 2.0         # перетяжка пучка w0 = waist_lambda * lambda0
+amplitude = 0.05           # амплитуда источника
+ramp_steps = 60            # длительность плавного включения, шагов
+
+[absorber]
+pml_width = 20             # толщина поглощающего слоя, ячеек
+damping = 0.015            # коэффициент квадратичного затухания
+
+[output]
+dir = "output"             # корневая папка результатов
+frame_every = 10           # сохранять кадр анимации каждые N шагов
+fps = 30                   # частота кадров MP4
+# Компоненты, сохраняемые в fields.npz ([] — не сохранять поля):
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true         # сохранять кадры центрального среза в fields.npz
+save_animation = true      # сохранять MP4
+show_plot = false          # открывать окно matplotlib в конце
+
+[visualization]
+vmin = -0.3
+vmax = 0.3
+contour_levels = [1.5e19, 3.0e19, 4.46e19]  # контуры плотности, включая отсечки
+
+[compute]
+threads_per_block = [8, 8, 8]
+
+[logging]
+level = "INFO"   # DEBUG / INFO / WARNING / ERROR
+file = true      # писать output/<timestamp>/run.log

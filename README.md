@@ -130,15 +130,18 @@ uv sync
 Фундаментальные константы (`c`, `eps0`, `e`, `m_e`) остаются в коде, производные
 величины (`lambda0`, `dx`, `dt`, `omega0`) считаются из конфига.
 
-Помимо `default.toml` в репозитории есть два вспомогательных конфига:
+Помимо `default.toml` в репозитории есть вспомогательные конфиги:
 
 - `smoke.toml` — то же, что `default.toml`, но `Nz = 16` (тонкий срез по Z);
 - `nano.toml` — минимальная сетка (`40×32×16`, 30 шагов) для быстрой проверки;
+- `default_x2.toml`, `default_x3.toml` — `default`, но с удлинённым по X боксом
+  (`Nx = 600`/`900`) и пропорциональным числом шагов — более тяжёлые прогоны;
 - `t15md.toml` — привязка к установке Т-15МД через секцию `[tokamak]`.
 
 ```powershell
 uv run python -m plasma_fdtd3d smoke
 uv run python -m plasma_fdtd3d nano
+uv run python -m plasma_fdtd3d default_x2
 uv run python -m plasma_fdtd3d t15md
 ```
 

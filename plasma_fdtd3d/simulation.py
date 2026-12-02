@@ -23,6 +23,14 @@ from .plasma import SimParams
 logger = logging.getLogger(__name__)
 
 
+def _gpu_name():
+    """Имя CUDA-устройства, на котором идёт расчёт."""
+    name = cuda.get_current_device().name
+    if isinstance(name, bytes):  # в части версий numba отдаёт bytes
+        name = name.decode()
+    return name
+
+
 @dataclass
 class SimResult:
     """Результат расчёта: финальные поля, кадры и метрики производительности."""
@@ -46,6 +54,8 @@ def run(params, cfg):
     threads_per_block = params.threads_per_block
     frame_every = cfg["output"]["frame_every"]
     source = cfg["source"]
+
+    logger.info("GPU: %s", _gpu_name())
 
     blocks_per_grid = (
         math.ceil(Nx / threads_per_block[0]),

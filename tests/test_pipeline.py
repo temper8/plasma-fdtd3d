@@ -43,6 +43,16 @@ class TestPipeline(unittest.TestCase):
                                       {"Nx": params.Nx}, ["Ey"])
             self.assertTrue(os.path.isfile(path))
 
+    def test_gpu_name_logged(self):
+        from plasma_fdtd3d.simulation import run
+
+        cfg = config.load_config("nano")
+        params = prepare(cfg)
+        with self.assertLogs("plasma_fdtd3d.simulation", level="INFO") as logs:
+            run(params, cfg)
+        self.assertTrue(any("GPU:" in message for message in logs.output),
+                        logs.output)
+
 
 if __name__ == "__main__":
     unittest.main()

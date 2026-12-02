@@ -54,6 +54,13 @@ class TestPrepare(unittest.TestCase):
         # по Z поглощения нет — маска не зависит от z
         self.assertTrue(np.allclose(mask, mask[:, :, :1]))
 
+    def test_periodic_flags_from_pml(self):
+        base = config.load_config("nano")
+        cfg = {**base, "absorber": {**base["absorber"], "pml_width": [5, 5, 0]}}
+        self.assertEqual(prepare(cfg).periodic, (False, False, True))
+        # nano использует скалярный pml_width — периодических осей нет
+        self.assertEqual(self.params.periodic, (False, False, False))
+
     def test_pml_width_bad_length(self):
         base = config.load_config("nano")
         cfg = {**base, "absorber": {**base["absorber"], "pml_width": [5, 5]}}

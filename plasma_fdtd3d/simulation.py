@@ -71,8 +71,9 @@ def run(params, cfg):
 
     # Прогрев JIT-компиляции Numba
     logger.debug("Прогрев JIT-компиляции Numba")
+    px, py, pz = params.periodic
     update_B_kernel[blocks_per_grid, threads_per_block](
-        Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz
+        Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz, px, py, pz
     )
     cuda.synchronize()
 
@@ -86,12 +87,12 @@ def run(params, cfg):
         amp = np.float32(source["amplitude"] * ramp * math.sin(params.omega0 * step * params.dt))
 
         update_B_kernel[blocks_per_grid, threads_per_block](
-            Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz
+            Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz, px, py, pz
         )
         update_EJ_kernel[blocks_per_grid, threads_per_block](
             Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz,
             wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2,
-            np.float32(S), Nx, Ny, Nz
+            np.float32(S), Nx, Ny, Nz, px, py, pz
         )
         apply_damping_and_source_kernel[blocks_per_grid, threads_per_block](
             Ex, Ey, Ez, Bx, By, Bz,

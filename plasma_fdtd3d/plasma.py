@@ -43,6 +43,7 @@ class SimParams:
     inv_1_O2: np.ndarray
     damping_mask: np.ndarray
     src_profile: np.ndarray
+    periodic: tuple
 
 
 def prepare(cfg):
@@ -94,7 +95,7 @@ def prepare(cfg):
 
     # --- Поглощающий слой на границах (CPML-заменитель для прототипа) ---
     # pml_width — число (одинаково по осям) или список [px, py, pz].
-    # 0 по оси отключает поглощение (удобно для тонкого среза по Z).
+    # 0 по оси отключает поглощение и делает ось периодической (тонкий срез).
     pml_width = absorber["pml_width"]
     if isinstance(pml_width, (int, float)):
         pml_width = [pml_width, pml_width, pml_width]
@@ -115,6 +116,12 @@ def prepare(cfg):
         shape = [1, 1, 1]
         shape[axis] = N
         mask *= layer.reshape(shape)
+
+    # Ось без поглощения считается периодической: это корректное условие для
+    # тороидально игнорируемого направления в квази-2D (тонкий срез по Z).
+    # Иначе необновляемые граничные слои работают как жёсткие стенки Ey=0 и
+    # мода с k_z ~ 1/dx оказывается закритичной (волна не переносится).
+    periodic = tuple(pw == 0 for pw in pml_width)
 
     # --- Профиль гауссова пучка в плоскости источника (x = src_x) ---
     src_x = int(pml_width[0] + source["offset_from_pml"])
@@ -141,4 +148,5 @@ def prepare(cfg):
         inv_1_O2=inv_1_O2,
         damping_mask=mask,
         src_profile=src_profile,
+        periodic=periodic,
     )

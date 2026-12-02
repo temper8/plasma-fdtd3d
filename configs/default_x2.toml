@@ -43,8 +43,8 @@ save_animation = true      # сохранять MP4
 show_plot = false          # открывать окно matplotlib в конце
 
 [visualization]
-vmin = -0.3
-vmax = 0.3
+vmin = 0
+vmax = 0
 contour_levels = [1.5e19, 3.0e19, 4.46e19]  # контуры плотности, включая отсечки
 
 [compute]

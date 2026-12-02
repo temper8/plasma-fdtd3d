@@ -5,7 +5,7 @@ description = "3D FDTD simulation of X-mode reflectometry in magnetized plasma (
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "numpy>=2.0,<2.5",
+    "numpy>=2.0",
     "numba-cuda-mlir[cu13]>=0.6.1",
     "cuda-core[cu13]>=0.5.1",
     "cupy-cuda13x>=13.0",

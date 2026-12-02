@@ -35,13 +35,13 @@ cfg = load_config("smoke")
 | Объект | Описание |
 | --- | --- |
 | `LOG_FORMAT`, `LOG_DATE_FORMAT` | Формат записей лога. |
-| `setup_logging(level="INFO", log_file=None)` | Настраивает корневой логгер: консоль + опциональный файл. Удаляет прежние обработчики и приглушает сторонние логгеры (`numba`, `matplotlib`, `PIL`) до `WARNING`. Неизвестный уровень → `ValueError`. |
+| `setup_logging(level="INFO", log_file=None)` | Настраивает корневой логгер: консоль + опциональный файл. Удаляет прежние обработчики и приглушает сторонние логгеры (`numba_cuda_mlir`, `matplotlib`, `PIL`) до `WARNING`. Неизвестный уровень → `ValueError`. |
 
 ---
 
 ## `kernels.py`
 
-Ядра Numba CUDA. Все массивы — трёхмерные, форма `(Nx, Ny, Nz)`, тип `float32`.
+Ядра Numba CUDA MLIR (`numba_cuda_mlir`). Все массивы — трёхмерные, форма `(Nx, Ny, Nz)`, тип `float32`.
 Сетка потоков задаётся как `cuda.grid(3)`.
 
 | Ядро | Назначение |

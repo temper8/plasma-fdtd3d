@@ -11,7 +11,8 @@ from dataclasses import dataclass
 
 import cupy as cp
 import numpy as np
-from numba import cuda
+from cuda.core import Device
+from numba_cuda_mlir import cuda
 
 from .kernels import (
     apply_damping_and_source_kernel,
@@ -25,10 +26,7 @@ logger = logging.getLogger(__name__)
 
 def _gpu_name():
     """Имя CUDA-устройства, на котором идёт расчёт."""
-    name = cuda.get_current_device().name
-    if isinstance(name, bytes):  # в части версий numba отдаёт bytes
-        name = name.decode()
-    return name
+    return Device().name
 
 
 @dataclass
@@ -79,8 +77,8 @@ def run(params, cfg):
     damping_mask = cp.asarray(params.damping_mask, dtype=cp.float32)
     src_profile = cp.asarray(params.src_profile, dtype=cp.float32)
 
-    # Прогрев JIT-компиляции Numba
-    logger.debug("Прогрев JIT-компиляции Numba")
+    # Прогрев JIT-компиляции
+    logger.debug("Прогрев JIT-компиляции")
     px, py, pz = params.periodic
     update_B_kernel[blocks_per_grid, threads_per_block](
         Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz, px, py, pz

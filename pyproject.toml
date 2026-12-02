@@ -6,8 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0,<2.5",
-    "numba>=0.61",
-    "numba-cuda[cu13]>=0.20",
+    "numba-cuda-mlir[cu13]>=0.6.1",
+    "cuda-core[cu13]>=0.5.1",
     "cupy-cuda13x>=13.0",
     "matplotlib>=3.8",
 ]

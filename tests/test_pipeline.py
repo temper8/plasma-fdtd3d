@@ -10,7 +10,7 @@ from plasma_fdtd3d import config, output
 from plasma_fdtd3d.plasma import prepare
 
 try:
-    from numba import cuda
+    from numba_cuda_mlir import cuda
     CUDA_AVAILABLE = cuda.is_available()
 except Exception:  # pragma: no cover - зависит от окружения
     CUDA_AVAILABLE = False

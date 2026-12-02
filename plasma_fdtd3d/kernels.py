@@ -1,6 +1,6 @@
-"""Ядра Numba CUDA для обновления полей на сетке Йи в FP32."""
+"""Ядра Numba CUDA MLIR для обновления полей на сетке Йи в FP32."""
 
-from numba import cuda
+from numba_cuda_mlir import cuda
 
 
 @cuda.jit

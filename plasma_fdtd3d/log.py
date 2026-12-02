@@ -28,7 +28,7 @@ def setup_logging(level="INFO", log_file=None):
         handler.close()
 
     # Приглушаем болтливые сторонние логгеры
-    for name in ("numba", "matplotlib", "PIL"):
+    for name in ("numba_cuda_mlir", "matplotlib", "PIL"):
         logging.getLogger(name).setLevel(logging.WARNING)
 
     formatter = logging.Formatter(LOG_FORMAT, datefmt=LOG_DATE_FORMAT)

@@ -18,7 +18,7 @@ plasma_fdtd3d/
 ├── __main__.py        # точка входа: CLI → расчёт → сохранение
 ├── config.py          # загрузка TOML и разбор аргументов
 ├── log.py             # настройка логирования
-├── kernels.py         # ядра Numba CUDA
+├── kernels.py         # ядра Numba CUDA MLIR
 ├── plasma.py          # SimParams + prepare() (CPU, FP64)
 ├── simulation.py      # SimResult + run() (GPU, FP32)
 ├── output.py          # папка запуска, копия конфига, fields.npz
@@ -33,7 +33,7 @@ __main__
  ├── config            (stdlib: argparse, tomllib)
  ├── log               (stdlib: logging)
  ├── plasma            (numpy)
- ├── simulation ──┬── kernels   (numba.cuda)
+ ├── simulation ──┬── kernels   (numba_cuda_mlir)
  │               └── plasma    (SimParams)
  ├── output            (numpy, shutil)
  └── visualization     (matplotlib)
@@ -90,7 +90,7 @@ simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
 - файл `output/<timestamp>/run.log` — при `file = true`.
 
 Папка запуска создаётся **до** расчёта, поэтому лог и копия конфига сохраняются
-даже при сбое. Сторонние логгеры (`numba`, `matplotlib`) приглушены до
+даже при сбое. Сторонние логгеры (`numba_cuda_mlir`, `matplotlib`) приглушены до
 `WARNING`.
 
 ## Контракты данных

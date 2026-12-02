@@ -68,10 +68,13 @@ def run(params, cfg):
 
     logger.info("GPU: %s (устройство %d)", _gpu_name(device_index), device_index)
 
+    # Быстрые потоки идут вдоль непрерывной оси Z, поэтому размеры блока CUDA
+    # переставляются: (bx, by, bz) = (Nz, Ny, Nx) ячеек, а сетка — наоборот.
+    block = (threads_per_block[2], threads_per_block[1], threads_per_block[0])
     blocks_per_grid = (
-        math.ceil(Nx / threads_per_block[0]),
-        math.ceil(Ny / threads_per_block[1]),
-        math.ceil(Nz / threads_per_block[2]),
+        math.ceil(Nz / block[0]),
+        math.ceil(Ny / block[1]),
+        math.ceil(Nx / block[2]),
     )
 
     def zeros():
@@ -93,7 +96,7 @@ def run(params, cfg):
     # Прогрев: компиляция модуля ядер (NVRTC) и первый запуск
     logger.debug("Прогрев компиляции ядер")
     px, py, pz = params.periodic
-    kernels.update_B(blocks_per_grid, threads_per_block,
+    kernels.update_B(blocks_per_grid, block,
                      Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz, px, py, pz)
     cp.cuda.Stream.null.synchronize()
 
@@ -106,14 +109,14 @@ def run(params, cfg):
         ramp = min(1.0, step / source["ramp_steps"])
         amp = np.float32(source["amplitude"] * ramp * math.sin(params.omega0 * step * params.dt))
 
-        kernels.update_B(blocks_per_grid, threads_per_block,
+        kernels.update_B(blocks_per_grid, block,
                          Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz, px, py, pz)
-        kernels.update_EJ(blocks_per_grid, threads_per_block,
+        kernels.update_EJ(blocks_per_grid, block,
                           Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz,
                           wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2,
                           S, Nx, Ny, Nz, px, py, pz)
         kernels.apply_damping_and_source(
-            blocks_per_grid, threads_per_block,
+            blocks_per_grid, block,
             Ex, Ey, Ez, Bx, By, Bz,
             damping_mask, src_profile, params.src_x, amp,
             Nx, Ny, Nz)

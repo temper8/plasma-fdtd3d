@@ -9,6 +9,14 @@ CuPy, поэтому массивы полей не копируются меж�
 компилятору ``-ftz=true`` (``cupy/cuda/compiler.py``), из-за чего денормали
 (``|x| < 1.18e-38``) обнуляются. Это на 38 порядков ниже масштаба полей и на
 физику не влияет; на нормальных числах арифметика совпадает побитово.
+
+Раскладка потоков: самые быстрые потоки (``threadIdx.x``) идут вдоль
+непрерывной оси ``k`` (Z сетки), поэтому соседние потоки варпа читают соседние
+адреса и обращения сливаются в 128-байтные линии. Оси ``i`` и ``j``
+обслуживают старшие индексы блока (``threadIdx.z`` и ``threadIdx.y``).
+Обратный порядок (как в первой версии порта) упирался в кэш: каждый поток
+варпа попадал в отдельную линию, из-за чего пропускная способность падала
+в 2–9 раз по мере роста ``Nz`` — при постоянном размере домена.
 """
 
 import cupy as cp
@@ -22,9 +30,10 @@ void update_B_kernel(
     const float S, const int Nx, const int Ny, const int Nz,
     const int px, const int py, const int pz)
 {
-    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    /* Самые быстрые потоки — вдоль непрерывной оси k (см. docstring). */
+    const int k = blockIdx.x * blockDim.x + threadIdx.x;
     const int j = blockIdx.y * blockDim.y + threadIdx.y;
-    const int k = blockIdx.z * blockDim.z + threadIdx.z;
+    const int i = blockIdx.z * blockDim.z + threadIdx.z;
     if (i >= Nx || j >= Ny || k >= Nz) return;
     if (!(px || i < Nx - 1) || !(py || j < Ny - 1) || !(pz || k < Nz - 1)) return;
 
@@ -55,9 +64,10 @@ void update_EJ_kernel(
     const float S, const int Nx, const int Ny, const int Nz,
     const int px, const int py, const int pz)
 {
-    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    /* Самые быстрые потоки — вдоль непрерывной оси k (см. docstring). */
+    const int k = blockIdx.x * blockDim.x + threadIdx.x;
     const int j = blockIdx.y * blockDim.y + threadIdx.y;
-    const int k = blockIdx.z * blockDim.z + threadIdx.z;
+    const int i = blockIdx.z * blockDim.z + threadIdx.z;
     if (i >= Nx || j >= Ny || k >= Nz) return;
     if (!(px || (i >= 1 && i < Nx - 1)) ||
         !(py || (j >= 1 && j < Ny - 1)) ||
@@ -133,9 +143,10 @@ void apply_damping_and_source_kernel(
     const int src_x, const float amp,
     const int Nx, const int Ny, const int Nz)
 {
-    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    /* Самые быстрые потоки — вдоль непрерывной оси k (см. docstring). */
+    const int k = blockIdx.x * blockDim.x + threadIdx.x;
     const int j = blockIdx.y * blockDim.y + threadIdx.y;
-    const int k = blockIdx.z * blockDim.z + threadIdx.z;
+    const int i = blockIdx.z * blockDim.z + threadIdx.z;
     if (i >= Nx || j >= Ny || k >= Nz) return;
 
     const int idx = (i * Ny + j) * Nz + k;

@@ -63,11 +63,18 @@ def save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps):
     ax.set_xlabel('X (см) — направление вглубь плазмы')
     ax.set_ylabel('Y (см)')
 
+    def title(idx):
+        return (f'3D FDTD в FP32: Отражение X-моды ({freq_ghz:.0f} ГГц), '
+                f'шаг {idx * frame_every}')
+
     def update(idx):
         im.set_array(frames[idx].T)
-        ax.set_title(f'3D FDTD в FP32: Отражение X-моды ({freq_ghz:.0f} ГГц), шаг {idx * frame_every}')
+        ax.set_title(title(idx))
         return (im,)
 
+    # Заголовок ставим до tight_layout, иначе он не попадает в расчёт
+    # компоновки и уезжает за верхнюю границу фигуры.
+    ax.set_title(title(0))
     anim = FuncAnimation(fig, update, frames=len(frames), interval=1000.0 / fps, blit=False)
     fig.tight_layout()
     path = os.path.join(run_dir, 'ey_animation.mp4')

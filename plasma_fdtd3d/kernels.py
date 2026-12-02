@@ -57,10 +57,12 @@ def update_EJ_kernel(
             jy_new = (j_star_y - (j_star_z * ox - j_star_x * oz) + j_dot_o * oy) * inv_denom
             jz_new = (j_star_z - (j_star_x * oy - j_star_y * ox) + j_dot_o * oz) * inv_denom
 
-            # Средний ток на полушаге n + 1/2
-            jx_half = 0.5 * (jx + jx_new)
-            jy_half = 0.5 * (jy + jy_new)
-            jz_half = 0.5 * (jz + jz_new)
+            # Ток на шаге n + 1/2: закон Ампера на этом шаге требует именно
+            # J^{n+1/2}, а не среднее J^n и J^{n+1/2}. Усреднение даёт ошибку
+            # на полшага и линейную неустойчивость (см. TODO/stability.md).
+            jx_half = jx_new
+            jy_half = jy_new
+            jz_half = jz_new
 
             Jx[i, j, k] = jx_new
             Jy[i, j, k] = jy_new

@@ -66,7 +66,8 @@ class TestConfigFigure(unittest.TestCase):
     def test_available_configs(self):
         names = configviz._available_configs()
         for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano",
-                     "vacuum_a15", "vacuum_2d", "vacuum_2d_a15", "t15md"):
+                     "vacuum_a15", "vacuum_2d", "vacuum_2d_a15",
+                     "t15md", "t15md_2d", "t15md_2d_a15"):
             self.assertIn(name, names)
 
     def test_title_from_config(self):

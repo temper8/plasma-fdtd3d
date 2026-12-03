@@ -236,8 +236,17 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
 
     # 4. Профиль пучка источника
     ax = fig.add_subplot(gs[1, 1])
+    # Однослойная ось (Nz = 1 в честном 2D) даёт совпадающие границы extent —
+    # imshow на это ругается, поэтому расширяем такую ось на полшага.
+    y0, y1 = y[0] * 1e2, y[-1] * 1e2
+    z0, z1 = z[0] * 1e2, z[-1] * 1e2
+    half_cell = 0.5 * dx * 1e2
+    if y0 == y1:
+        y0, y1 = y0 - half_cell, y1 + half_cell
+    if z0 == z1:
+        z0, z1 = z0 - half_cell, z1 + half_cell
     im = ax.imshow(params.src_profile, origin="lower", aspect="auto",
-                   extent=[y[0] * 1e2, y[-1] * 1e2, z[0] * 1e2, z[-1] * 1e2], cmap="viridis")
+                   extent=[y0, y1, z0, z1], cmap="viridis")
     ax.set_title("Пучок источника src_profile(y,z)")
     ax.set_xlabel("y, см")
     ax.set_ylabel("z, см")

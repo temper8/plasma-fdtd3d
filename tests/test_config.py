@@ -10,7 +10,7 @@ from plasma_fdtd3d import config
 class TestConfig(unittest.TestCase):
     def test_load_all_configs(self):
         for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano",
-                     "vacuum_a15"):
+                     "vacuum_a15", "vacuum_2d", "vacuum_2d_a15"):
             cfg = config.load_config(name)
             for section in ("grid", "time", "physics", "source", "absorber",
                             "output", "visualization", "compute", "logging"):
@@ -143,6 +143,80 @@ class TestVacuumConfig(unittest.TestCase):
         self.assertFalse(np.allclose(flat.src_cos, tilted.src_cos))
         self.assertEqual((tilted.Nx, tilted.Ny, tilted.Nz),
                          (flat.Nx, flat.Ny, flat.Nz))
+
+
+class TestVacuum2DConfig(unittest.TestCase):
+    """Честное 2D: один слой по Z, ось Z периодическая, ne == 0."""
+
+    PAIRS = (("vacuum_2d", "t15md_p2"), ("vacuum_2d_a15", "t15md_p2_a15"))
+    SECTIONS = ("grid", "time", "physics", "source", "absorber", "output",
+                "compute", "logging")
+
+    def test_is_honest_2d_and_has_no_plasma(self):
+        from plasma_fdtd3d.plasma import prepare
+
+        for name, _ in self.PAIRS:
+            with self.subTest(config=name):
+                cfg = config.load_config(name)
+                self.assertEqual(cfg["grid"]["Nz"], 1)          # один слой
+                self.assertEqual(cfg["absorber"]["pml_width"][2], 0)
+                params = prepare(cfg)
+                self.assertEqual(params.Nz, 1)
+                # ось Z без PML трактуется как периодическая
+                self.assertEqual(params.periodic, (False, False, True))
+                self.assertEqual(float(params.ne.max()), 0.0)
+                self.assertEqual(float(params.wp2_eff.max()), 0.0)
+
+    def test_matches_quasi2d_base_except_thickness(self):
+        """Отличие от Nz = 4-пары — только толщина Z и нулевая плотность."""
+        for name, base_name in self.PAIRS:
+            with self.subTest(config=name, base=base_name):
+                diff = {}
+                for section in self.SECTIONS:
+                    left = config.load_config(name)[section]
+                    right = config.load_config(base_name)[section]
+                    for key in set(left) | set(right):
+                        if left.get(key) != right.get(key):
+                            diff[f"{section}.{key}"] = (left.get(key),
+                                                         right.get(key))
+                self.assertEqual(diff, {
+                    "grid.Nz": (1, 4),
+                    "physics.density_gradient": (0.0, 1.5e21),
+                })
+                self.assertTrue(
+                    config.load_config(name)["visualization"]["title"])
+
+    def test_a15_differs_only_in_poloidal_angle(self):
+        diff = {}
+        for section in self.SECTIONS:
+            flat = config.load_config("vacuum_2d")[section]
+            tilted = config.load_config("vacuum_2d_a15")[section]
+            for key in set(flat) | set(tilted):
+                if flat.get(key) != tilted.get(key):
+                    diff[f"{section}.{key}"] = (flat.get(key),
+                                                 tilted.get(key))
+        self.assertEqual(diff, {"source.poloidal_angle_deg": (0.0, 15.0)})
+
+    def test_tilted_beam_fits_the_box(self):
+        """Наклонный пучок и его пятно должны укладываться в бокс без PML.
+
+        Именно из-за этого 2D-конфиги взяли полоидальный бокс t15md_p2
+        (40 см по y), а не бокс default (5 см).
+        """
+        from plasma_fdtd3d.plasma import prepare
+
+        for name, _ in self.PAIRS:
+            with self.subTest(config=name):
+                cfg = config.load_config(name)
+                params = prepare(cfg)
+                w0 = cfg["source"]["waist_lambda"] * \
+                    cfg["physics"]["cells_per_wavelength"] * params.dx
+                drift = (params.Nx * params.dx - params.src_x * params.dx) * \
+                    np.tan(np.radians(cfg["source"]["poloidal_angle_deg"]))
+                usable_half = (params.Ny / 2 - cfg["absorber"]["pml_width"][1]) \
+                    * params.dx
+                self.assertLess(drift + w0, usable_half,
+                                f"{name}: пучок не влезает в бокс")
 
 
 if __name__ == "__main__":

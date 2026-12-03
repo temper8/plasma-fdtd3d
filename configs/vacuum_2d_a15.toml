@@ -1,0 +1,63 @@
+# Вакуум 2D с наклоном: полоидальный срез без плазмы, полоидальный угол 15 градусов.
+# Это vacuum_2d ровно с одним изменённым параметром: poloidal_angle_deg = 15.0.
+# Плазмы нет (ne == 0, J == 0), поэтому это наклонное падение на пустую среду
+# в честном 2D (Nz = 1, ось Z периодическая, мода (Ex, Ey, Bz)).
+# Репер для всего, что не связано с плазмой: геометрия падения под углом,
+# работа поглотителя при наклонном падении, подписи угла в configviz.
+# Запуск: uv run python -m plasma_fdtd3d vacuum_2d_a15
+
+[tokamak]
+machine = "t15md"
+
+[grid]
+# Размеры бокса в ячейках (22.5 x 40.0 x 0.25 мм; по Z — один слой)
+Nx = 900
+Ny = 1600
+Nz = 1
+
+[time]
+n_steps = 3000     # как у t15md_p2: ~4 круга до отсечки и обратно
+courant = 0.5      # число Куранта S
+
+[physics]
+freq = 60.0e9              # частота зондирования, Гц (lambda_0 = 5 мм)
+cells_per_wavelength = 20.0
+density_x_start = 0.015    # начало роста плотности, м (инертно при ne == 0)
+density_gradient = 0.0     # плазмы нет: ne == 0, J == 0 (чистый FDTD Максвелла)
+nu = 1.0e8                 # инертно при ne == 0, оставлено как у t15md_p2
+# b0 и b0_grad инертны при ne == 0, но берутся из установки — как у t15md_p2.
+
+[source]
+offset_from_pml = 5        # src_x = pml_width[0] + offset
+waist_lambda = 2.0         # перетяжка пучка w0 = waist_lambda * lambda0
+amplitude = 0.05           # амплитуда источника
+ramp_steps = 60            # длительность плавного включения, шагов
+poloidal_angle_deg = 15.0  # входной полоидальный угол пучка (наклон фронта, +y)
+toroidal_angle_deg = 0.0   # в 2D не имеет смысла: k_z = 0, оставлено для схемы
+
+[absorber]
+pml_width = [20, 20, 0]    # 0 по Z — ось периодическая (честное 2D)
+damping = 0.015            # коэффициент квадратичного затухания
+
+[output]
+dir = "output"             # корневая папка результатов
+frame_every = 10           # сохранять кадр анимации каждые N шагов
+fps = 30                   # частота кадров MP4
+# Компоненты, сохраняемые в fields.npz ([] — не сохранять поля):
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true         # сохранять кадры (в 2D это весь полоидальный срез)
+save_animation = true      # сохранять MP4
+show_plot = false          # открывать окно matplotlib в конце
+
+[visualization]
+vmin = 0.0
+vmax = 0.0
+contour_levels = [1.5e19, 3.0e19, 4.46e19]  # инертны при ne == 0, как у t15md_p2
+title = "Вакуум 2D: полоидальный срез без плазмы (ne == 0), полоидальный угол 15°"
+
+[compute]
+threads_per_block = [8, 8, 8]
+
+[logging]
+level = "INFO"   # DEBUG / INFO / WARNING / ERROR
+file = true      # писать output/<timestamp>/run.log

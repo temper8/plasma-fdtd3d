@@ -11,7 +11,7 @@ HISTORICAL = "3D FDTD в FP32: Отражение X-моды (60 ГГц)"
 
 
 class TestTitles(unittest.TestCase):
-    """[visualization].title в заголовках графиков; пустое значение — как раньше."""
+    """[meta].title в заголовках графиков; пустое значение — как раньше."""
 
     def setUp(self):
         self.params = SimpleNamespace(freq=60e9)
@@ -20,16 +20,16 @@ class TestTitles(unittest.TestCase):
         self.assertEqual(_title_text("", self.params), HISTORICAL)
         self.assertEqual(_title_text("", self.params, suffix="шаг 120"),
                          HISTORICAL + ", шаг 120")
-        self.assertEqual(_final_title({}, self.params),
+        self.assertEqual(_final_title("", self.params),
                          HISTORICAL + " от замагниченной плазмы")
 
     def test_custom_title_replaces_subject(self):
-        vis = {"title": "Вакуум: ne == 0"}
-        self.assertEqual(_title_text(vis["title"], self.params),
+        title = "Вакуум: ne == 0"
+        self.assertEqual(_title_text(title, self.params),
                          "Вакуум: ne == 0 (60 ГГц)")
-        self.assertEqual(_title_text(vis["title"], self.params, suffix="шаг 120"),
+        self.assertEqual(_title_text(title, self.params, suffix="шаг 120"),
                          "Вакуум: ne == 0 (60 ГГц), шаг 120")
-        self.assertEqual(_final_title(vis, self.params), "Вакуум: ne == 0 (60 ГГц)")
+        self.assertEqual(_final_title(title, self.params), "Вакуум: ne == 0 (60 ГГц)")
 
 
 class TestResolveRange(unittest.TestCase):

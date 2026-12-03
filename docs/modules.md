@@ -16,6 +16,8 @@
 | `resolve_config_path(name) -> Path` | Имя конфига → путь в `configs/`; добавляет `.toml`, если расширения нет. |
 | `load_config(name=DEFAULT_CONFIG) -> dict` | Читает TOML через `tomllib`. Если файла нет — `FileNotFoundError` с полным путём. |
 | `load_machine(name) -> dict` | Читает параметры установки `configs/machines/<name>.toml`. Если файла нет — `FileNotFoundError`. |
+| `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — все пустые строки. |
+| `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from`. |
 | `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом необязательной `[tokamak]`: без неё — как есть; с `machine` — добавляет `b0 = B0`, `b0_grad = 1/R0` (явные ключи `[physics]` переопределяют). Пустая `[tokamak]` → `ValueError`. |
 | `parse_args(argv=None) -> Namespace` | `argparse` с одним позиционным аргументом `config` (необязательный, по умолчанию `default`). |
 
@@ -123,15 +125,15 @@ src_profile, src_cos, src_sin`.
 
 | Функция | Описание |
 | --- | --- |
-| `save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps) -> str` | Собирает `FuncAnimation` и сохраняет `ey_animation.mp4`. |
-| `plot_final(ey_slice, ne_slice, params, vis, show=False, save_path=None) -> str` | Финальный срез `Ey` с контурами плотности; сохраняет PNG и/или показывает окно. |
-| `_title_text(title, params, suffix=None) -> str` | Заголовок графика: `title` из `[visualization]` или исторический авто-текст; `suffix` — например, номер шага. |
-| `_final_title(vis, params) -> str` | Заголовок финального PNG: пользовательский либо исторический «… от замагниченной плазмы». |
+| `save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fps) -> str` | Собирает `FuncAnimation` и сохраняет `ey_animation.mp4`; заголовок — из `meta["title"]`. |
+| `plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None) -> str` | Финальный срез `Ey` с контурами плотности; сохраняет PNG и/или показывает окно. |
+| `_title_text(title, params, suffix=None) -> str` | Заголовок графика: `title` из `[meta]` или исторический авто-текст; `suffix` — например, номер шага. |
+| `_final_title(title, params) -> str` | Заголовок финального PNG: заданный `title` либо исторический «… от замагниченной плазмы». |
 
 Вспомогательная `_axes(params)` возвращает `extent` и координаты для контуров
-(в сантиметрах). Обе рисующие функции берут описание расчёта из
-`vis["title"]` (ключ `[visualization].title`); пустое значение или отсутствие
-ключа даёт прежние заголовки.
+(в сантиметрах). Обе рисующие функции получают секции `[visualization]` (шкала,
+контуры) и `[meta]` (заголовок) целиком; пустой `meta["title"]` даёт прежние
+заголовки.
 
 ---
 
@@ -154,9 +156,9 @@ src_profile, src_cos, src_sin`.
 текстовая сводка. Поглотитель на схемах рисуется штриховкой, либо тепловой
 картой маски (через `show_absorber_heatmap=True`; в GUI — чекбоксом). Рисуется
 через `prepare()`, поэтому совпадает с параметрами расчёта (включая `[tokamak]`).
-Если задан `[visualization].title`, заголовок дашборда подписывается
-`<title> — <конфиг>`, а в текстовую сводку добавляется строка «Описание»; без
-ключа вывод прежний.
+Если задан `[meta].title`, заголовок дашборда подписывается
+`<title> — <конфиг>`, а в текстовую сводку добавляются строки «Имя»,
+«Описание» и «Производный» (`derived_from`); без `[meta]` вывод прежний.
 
 ---
 
@@ -164,4 +166,5 @@ src_profile, src_cos, src_sin`.
 
 Точка входа `python -m plasma_fdtd3d [config]`. Функция `main(argv=None)`
 связывает модули: `parse_args → load_config → prepare → run → output/visualization`.
-Если в конфиге задан `[visualization].title`, он пишется в лог при старте.
+Если в конфиге есть `[meta]`, его имя, заголовок и описание пишутся в лог при
+старте (описание — по строке на сообщение).

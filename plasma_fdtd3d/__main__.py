@@ -4,7 +4,7 @@ import logging
 import os
 
 from . import output, visualization
-from .config import load_config, parse_args, resolve_config_path
+from .config import load_config, meta, parse_args, resolve_config_path
 from .log import LOG_FORMAT, setup_logging
 from .plasma import prepare
 from .simulation import run
@@ -38,10 +38,15 @@ def main(argv=None):
     output.copy_config(resolve_config_path(args.config), run_dir)
     logger.info("Папка результатов: %s", run_dir)
 
-    # Описание расчёта из [visualization].title идёт в лог и в заголовки графиков
-    title = cfg.get("visualization", {}).get("title", "")
-    if title:
-        logger.info("Описание расчёта: %s", title)
+    # Имя и описание расчёта из [meta] идут в лог (и в копию конфига)
+    run_meta = meta(cfg)
+    if run_meta["name"]:
+        logger.info("Расчёт: %s", run_meta["name"])
+    if run_meta["title"]:
+        logger.info("Описание: %s", run_meta["title"])
+    for line in run_meta["description"].splitlines():
+        if line.strip():
+            logger.info("  %s", line)
 
     params = prepare(cfg)
     n_cells = params.Nx * params.Ny * params.Nz
@@ -62,7 +67,7 @@ def main(argv=None):
     components = out_cfg.get("save_fields", [])
     save_frames = out_cfg.get("save_frames", True)
     if components or save_frames:
-        meta = dict(
+        fields_meta = dict(
             Nx=params.Nx, Ny=params.Ny, Nz=params.Nz,
             dx=params.dx, dt=params.dt, S=params.S,
             freq=params.freq, omega0=params.omega0,
@@ -71,7 +76,7 @@ def main(argv=None):
         path = output.save_fields(
             run_dir, result.fields,
             result.frames if save_frames else None,
-            meta, components,
+            fields_meta, components,
         )
         logger.info("Поля сохранены: %s", path)
 
@@ -79,13 +84,13 @@ def main(argv=None):
     if out_cfg.get("save_animation", True) and result.frames is not None and len(result.frames):
         mp4 = visualization.save_animation(
             run_dir, result.frames, ne_slice, params,
-            cfg["visualization"], out_cfg["frame_every"], out_cfg["fps"],
+            cfg["visualization"], run_meta, out_cfg["frame_every"], out_cfg["fps"],
         )
         logger.info("Анимация сохранена: %s", mp4)
 
     # --- Финальный график ---
     png = visualization.plot_final(
-        ey_slice, ne_slice, params, cfg["visualization"],
+        ey_slice, ne_slice, params, cfg["visualization"], run_meta,
         show=out_cfg.get("show_plot", False),
         save_path=f"{run_dir}/final_ey.png",
     )

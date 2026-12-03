@@ -1,6 +1,16 @@
 # Smoke-конфиг: как default.toml, но с тонким срезом по Z (Nz = 16).
 # Запуск: uv run python -m plasma_fdtd3d smoke
-# Остальные параметры совпадают с default.toml.
+# Отличие от default.toml — только Nz и pml_width (ось Z периодическая).
+
+[meta]
+name = "Тонкий срез по Z (smoke)"
+title = "Smoke: default с Nz = 16"
+description = """
+Как default, но по Z всего 16 слоёв вместо 200 и ось Z периодическая
+(pml_width[2] = 0, как в квази-2D-срезах): быстрый прогон для регрессионных
+проверок. Сетка по X и Y, шаги, физика и источник совпадают с default.
+"""
+derived_from = "default"
 
 [grid]
 # Размеры 3D расчётного бокса в ячейках (7.5 x 5.0 x 0.4 см)

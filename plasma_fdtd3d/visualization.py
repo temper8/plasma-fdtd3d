@@ -9,12 +9,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FuncAnimation
 
-# Исторический (при отсутствии [visualization].title) предмет заголовка графиков
+# Исторический (при отсутствии [meta].title) предмет заголовка графиков
 DEFAULT_TITLE_SUBJECT = "3D FDTD в FP32: Отражение X-моды"
 
 
 def _title_text(title, params, suffix=None):
-    """Заголовок графика: ``title`` из ``[visualization]`` или исторический авто-текст.
+    """Заголовок графика: ``title`` из ``[meta]`` или исторический авто-текст.
 
     Пустой ``title`` (ключ не задан) даёт прежний заголовок, поэтому старые
     конфиги выводят ровно то же, что и раньше. ``suffix`` (например,
@@ -24,9 +24,8 @@ def _title_text(title, params, suffix=None):
     return f"{text}, {suffix}" if suffix else text
 
 
-def _final_title(vis, params):
-    """Заголовок финального PNG: пользовательский либо исторический с плазмой."""
-    title = vis.get("title", "")
+def _final_title(title, params):
+    """Заголовок финального PNG: ``[meta].title`` либо исторический с плазмой."""
     if title:
         return _title_text(title, params)
     return (f"{DEFAULT_TITLE_SUBJECT} ({params.freq / 1e9:.0f} ГГц) "
@@ -70,10 +69,14 @@ def _resolve_range(vis, *arrays):
     return vmin, vmax
 
 
-def save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps):
-    """Сохраняет анимацию центрального среза Ey в ``ey_animation.mp4``."""
+def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fps):
+    """Сохраняет анимацию центрального среза Ey в ``ey_animation.mp4``.
+
+    ``vis`` — секция ``[visualization]`` (шкала, контуры), ``meta`` — секция
+    ``[meta]`` (заголовок графика).
+    """
     extent, contour_x, contour_y = _axes(params)
-    title = vis.get("title", "")
+    title = meta["title"]
 
     vmin, vmax = _resolve_range(vis, frames)
     fig, ax = plt.subplots(figsize=(10, 4.5))
@@ -105,7 +108,7 @@ def save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps):
     return path
 
 
-def plot_final(ey_slice, ne_slice, params, vis, show=False, save_path=None):
+def plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None):
     """Рисует финальный срез Ey; при ``save_path`` сохраняет PNG, при ``show`` — показывает."""
     extent, contour_x, contour_y = _axes(params)
     vmin, vmax = _resolve_range(vis, ey_slice)
@@ -117,7 +120,7 @@ def plot_final(ey_slice, ne_slice, params, vis, show=False, save_path=None):
                 colors='black', linestyles='--')
     plt.xlabel('X (см) — направление вглубь плазмы')
     plt.ylabel('Y (см)')
-    plt.title(_final_title(vis, params))
+    plt.title(_final_title(meta["title"], params))
     plt.tight_layout()
 
     if save_path:

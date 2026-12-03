@@ -6,6 +6,16 @@
 # работа поглотителя при наклонном падении, подписи угла в configviz.
 # Запуск: uv run python -m plasma_fdtd3d vacuum_2d_a15
 
+[meta]
+name = "Вакуум 2D, наклон 15°: контроль без плазмы"
+title = "Вакуум 2D: полоидальный срез без плазмы (ne == 0), полоидальный угол 15°"
+description = """
+vacuum_2d с полоидальным углом 15°: наклонное падение на
+пустую среду в честном 2D. Отличие от vacuum_2d ровно одно —
+poloidal_angle_deg = 15.0.
+"""
+derived_from = "vacuum_2d"
+
 [tokamak]
 machine = "t15md"
 
@@ -16,7 +26,7 @@ Ny = 1600
 Nz = 1
 
 [time]
-n_steps = 3000     # как у t15md_2d: ~4 круга до отсечки и обратно
+n_steps = 3000     # как у t15md_2d_medium: ~4 круга до отсечки и обратно
 courant = 0.5      # число Куранта S
 
 [physics]
@@ -24,8 +34,8 @@ freq = 60.0e9              # частота зондирования, Гц (lamb
 cells_per_wavelength = 20.0
 density_x_start = 0.015    # начало роста плотности, м (инертно при ne == 0)
 density_gradient = 0.0     # плазмы нет: ne == 0, J == 0 (чистый FDTD Максвелла)
-nu = 1.0e8                 # инертно при ne == 0, оставлено как у t15md_2d
-# b0 и b0_grad инертны при ne == 0, но берутся из установки — как у t15md_2d.
+nu = 1.0e8                 # инертно при ne == 0, оставлено как у t15md_2d_medium
+# b0 и b0_grad инертны при ne == 0, но берутся из установки — как у t15md_2d_medium.
 
 [source]
 offset_from_pml = 5        # src_x = pml_width[0] + offset
@@ -52,8 +62,7 @@ show_plot = false          # открывать окно matplotlib в конц�
 [visualization]
 vmin = 0.0
 vmax = 0.0
-contour_levels = [1.5e19, 3.0e19, 4.46e19]  # инертны при ne == 0, как у t15md_2d
-title = "Вакуум 2D: полоидальный срез без плазмы (ne == 0), полоидальный угол 15°"
+contour_levels = [1.5e19, 3.0e19, 4.46e19]  # инертны при ne == 0, как у t15md_2d_medium
 
 [compute]
 threads_per_block = [8, 8, 8]

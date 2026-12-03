@@ -10,6 +10,10 @@ MACHINE_DIR = CONFIG_DIR / "machines"
 DEFAULT_CONFIG = "default"
 
 
+# Значения необязательной секции [meta] по умолчанию
+META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": ""}
+
+
 def resolve_config_path(name):
     """Преобразует имя конфига в путь внутри ``configs/`` (с расширением .toml)."""
     filename = name if name.endswith(".toml") else f"{name}.toml"
@@ -32,6 +36,16 @@ def load_machine(name):
         raise FileNotFoundError(f"Не найден файл установки: {path}")
     with path.open("rb") as f:
         return tomllib.load(f)
+
+
+def meta(cfg):
+    """Возвращает необязательную секцию ``[meta]`` с значениями по умолчанию.
+
+    Конфиг без ``[meta]`` даёт пустые строки: заголовки графиков тогда
+    остаются историческими (см. ``visualization._title_text``), а в лог и в
+    дашборд описание не попадает.
+    """
+    return {**META_DEFAULTS, **cfg.get("meta", {})}
 
 
 def resolve_physics(cfg):

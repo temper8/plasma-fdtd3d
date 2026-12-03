@@ -66,28 +66,38 @@ class TestConfigFigure(unittest.TestCase):
     def test_available_configs(self):
         names = configviz._available_configs()
         for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano",
-                     "vacuum_a15", "vacuum_2d", "vacuum_2d_a15",
-                     "t15md", "t15md_2d", "t15md_2d_a15"):
+                     "vacuum_a15", "vacuum_2d", "vacuum_2d_a15", "t15md",
+                     "t15md_2d_small", "t15md_2d_medium", "t15md_2d_large",
+                     "t15md_2d_medium_a15", "t15md_2d_medium_a45"):
             self.assertIn(name, names)
 
     def test_title_from_config(self):
-        """[visualization].title идёт в заголовок дашборда и в сводку."""
+        """[meta].title идёт в заголовок дашборда и в сводку."""
         cfg = config.load_config("nano")
-        cfg["visualization"]["title"] = "Проверка описания"
+        cfg["meta"]["title"] = "Проверка описания"
         fig = configviz.build_figure(cfg, "nano")
         self.addCleanup(fig.clear)
         self.assertIn("Проверка описания", fig.get_suptitle())
         texts = [t.get_text() for ax in fig.axes for t in ax.texts]
         self.assertTrue(any("Проверка описания" in s for s in texts), texts)
 
+    def test_name_and_lineage_in_summary(self):
+        """[meta].name и [meta].derived_from видны в текстовой сводке."""
+        fig = configviz.build_figure(config.load_config("vacuum_2d"), "vacuum_2d")
+        self.addCleanup(fig.clear)
+        texts = [t.get_text() for ax in fig.axes for t in ax.texts]
+        self.assertTrue(any("Вакуум 2D" in s for s in texts), texts)
+        self.assertTrue(any("t15md_2d_medium" in s for s in texts), texts)
+
     def test_title_absent_keeps_historical_header(self):
         cfg = config.load_config("nano")
-        cfg["visualization"].pop("title", None)
+        cfg.pop("meta", None)
         fig = configviz.build_figure(cfg, "nano")
         self.addCleanup(fig.clear)
         self.assertTrue(fig.get_suptitle().startswith("Параметры расчёта"))
         texts = [t.get_text() for ax in fig.axes for t in ax.texts]
         self.assertFalse(any("Описание" in s for s in texts), texts)
+        self.assertFalse(any("Имя" in s for s in texts), texts)
         self.assertTrue(any("Конфигурация : nano" in s for s in texts), texts)
 
     def test_vacuum_title_in_header_and_summary(self):

@@ -19,7 +19,8 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
-from .config import CONFIG_DIR, DEFAULT_CONFIG, load_config, resolve_config_path, resolve_physics
+from .config import (CONFIG_DIR, DEFAULT_CONFIG, load_config, meta,
+                     resolve_config_path, resolve_physics)
 from .plasma import E_CHARGE, EPS0, M_E, prepare
 
 C = 2.99792458e8
@@ -118,12 +119,16 @@ def _summary_text(cfg, params, config_label):
     x = np.arange(Nx) * dx
     B0x = physics["b0"] / (1.0 + physics["b0_grad"] * x)
     neR0, neL0 = x_mode_cutoff_densities(params.freq, B0x[0])
-    title = cfg.get("visualization", {}).get("title", "")
+    run_meta = meta(cfg)
     lines = [
         f"Конфигурация : {config_label}",
     ]
-    if title:  # заголовок из [visualization].title — только если задан
-        lines.append(f"Описание     : {title}")
+    if run_meta["name"]:  # имя и описание из [meta] — только если заданы
+        lines.append(f"{'Имя':<12} : {run_meta['name']}")
+    if run_meta["title"]:
+        lines.append(f"{'Описание':<12} : {run_meta['title']}")
+    if run_meta["derived_from"]:
+        lines.append(f"{'Производный':<12} : {run_meta['derived_from']}")
     lines += [
         f"Установка    : {machine}",
         f"Сетка        : {Nx} x {Ny} x {Nz} = {n_cells / 1e6:.2f} млн ячеек",
@@ -168,8 +173,8 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     neR = np.where(np.asarray(B0x) * E_CHARGE / M_E < 2.0 * math.pi * params.freq, neR, np.nan)
 
     fig.clear()
-    # Заголовок дашборда: описание расчёта из [visualization].title (если задано)
-    title = cfg.get("visualization", {}).get("title", "")
+    # Заголовок дашборда: описание расчёта из [meta].title (если задано)
+    title = meta(cfg)["title"]
     fig.suptitle(f"{title} — {config_label}" if title
                  else f"Параметры расчёта: {config_label}", fontsize=13)
     gs = fig.add_gridspec(2, 3)

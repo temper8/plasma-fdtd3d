@@ -6,12 +6,88 @@ import numpy as np
 
 from plasma_fdtd3d import config
 
+# Все конфиги репозитория (по файлам в configs/)
+ALL_CONFIGS = tuple(sorted(p.stem for p in config.CONFIG_DIR.glob("*.toml")))
+
+# Секции, задающие сам расчёт: вывод, визуализация и метаданные не в счёт
+DIFF_SECTIONS = ("grid", "time", "physics", "source", "absorber")
+
+# Ожидаемое отличие производного конфига от базы: {«секция.ключ»: (база, производный)}.
+# Благодаря этой таблице [meta].derived_from проверяется, а не остаётся подписью.
+DERIVED_DIFFS = {
+    "default_x2": {"grid.Nx": (300, 600), "time.n_steps": (900, 1800)},
+    "default_x3": {"grid.Nx": (300, 900), "time.n_steps": (900, 2700)},
+    "nano": {"absorber.pml_width": (20, 5), "grid.Nx": (300, 40),
+             "grid.Ny": (200, 32), "grid.Nz": (200, 16),
+             "source.ramp_steps": (60, 5), "time.n_steps": (900, 30)},
+    "smoke": {"absorber.pml_width": (20, [20, 20, 0]), "grid.Nz": (200, 16)},
+    "t15md": {"physics.b0": (1.8, None), "physics.b0_grad": (0.3, None)},
+    "t15md_2d_small": {"grid.Nx": (900, 600), "grid.Ny": (1600, 800)},
+    "t15md_2d_large": {"grid.Nx": (900, 1200), "grid.Ny": (1600, 3200)},
+    "t15md_2d_medium_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+    "t15md_2d_medium_a45": {"source.poloidal_angle_deg": (0.0, 45.0)},
+    "vacuum": {"physics.density_gradient": (1.5e21, 0.0)},
+    "vacuum_nano": {"physics.density_gradient": (1.5e21, 0.0)},
+    "vacuum_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+    "vacuum_2d": {"physics.density_gradient": (1.5e21, 0.0)},
+    "vacuum_2d_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+}
+
+
+def _config_diff(left, right):
+    """Плоский diff двух конфигов по секциям расчёта: {«секция.ключ»: (a, b)}."""
+    diff = {}
+    for section in DIFF_SECTIONS:
+        a, b = left.get(section, {}), right.get(section, {})
+        for key in set(a) | set(b):
+            if a.get(key) != b.get(key):
+                diff[f"{section}.{key}"] = (a.get(key), b.get(key))
+    return diff
+
+
+class TestMeta(unittest.TestCase):
+    """Секция [meta]: имя, заголовок, описание и родословная конфигов."""
+
+    def test_all_configs_have_meta(self):
+        for name in ALL_CONFIGS:
+            with self.subTest(config=name):
+                meta = config.meta(config.load_config(name))
+                self.assertTrue(meta["name"], name)
+                self.assertTrue(meta["title"], name)
+                self.assertTrue(meta["description"], name)
+
+    def test_missing_section_gives_empty_defaults(self):
+        """Конфиг без [meta] допустим: все поля пустые, заголовки исторические."""
+        self.assertEqual(config.meta({}), config.META_DEFAULTS)
+        self.assertEqual(config.meta({"grid": {}})["title"], "")
+
+    def test_derived_from_points_to_existing_config(self):
+        for name in ALL_CONFIGS:
+            derived_from = config.meta(config.load_config(name))["derived_from"]
+            if not derived_from:
+                continue
+            with self.subTest(config=name):
+                self.assertNotEqual(derived_from, name)
+                self.assertIn(derived_from, ALL_CONFIGS)
+
+    def test_derived_configs_differ_as_documented(self):
+        """Отличие производного конфига от базы — ровно задокументированное."""
+        for name in ALL_CONFIGS:
+            derived_from = config.meta(config.load_config(name))["derived_from"]
+            if not derived_from:
+                continue
+            with self.subTest(config=name):
+                self.assertIn(name, DERIVED_DIFFS,
+                              f"{name}: опишите отличие от {derived_from}")
+                diff = _config_diff(config.load_config(derived_from),
+                                    config.load_config(name))
+                self.assertEqual(diff, DERIVED_DIFFS[name])
+
 
 class TestConfig(unittest.TestCase):
     def test_load_all_configs(self):
-        for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano",
-                     "vacuum_a15", "vacuum_2d", "vacuum_2d_a15",
-                     "t15md_2d", "t15md_2d_a15", "t15md_2d_a45"):
+        self.assertGreater(len(ALL_CONFIGS), 10)
+        for name in ALL_CONFIGS:
             cfg = config.load_config(name)
             for section in ("grid", "time", "physics", "source", "absorber",
                             "output", "visualization", "compute", "logging"):
@@ -88,10 +164,6 @@ class TestVacuumConfig(unittest.TestCase):
     PAIRS = (("vacuum", "default"), ("vacuum_nano", "nano"),
              ("vacuum_a15", "default"))
 
-    # Секции, которые должны совпадать у вариантов вакуумного конфига
-    SECTIONS = ("grid", "time", "physics", "source", "absorber", "output",
-                "compute", "logging")
-
     def test_all_configs_have_no_plasma(self):
         from plasma_fdtd3d.plasma import prepare
 
@@ -111,22 +183,6 @@ class TestVacuumConfig(unittest.TestCase):
                 for attr in ("Nx", "Ny", "Nz", "n_steps", "dx", "dt", "S", "src_x"):
                     self.assertEqual(getattr(vacuum, attr), getattr(base, attr), attr)
                 self.assertEqual(vacuum.periodic, base.periodic)
-
-    def test_configs_have_title(self):
-        for name, _ in self.PAIRS:
-            with self.subTest(config=name):
-                self.assertTrue(config.load_config(name)["visualization"]["title"])
-
-    def test_a15_differs_only_in_poloidal_angle(self):
-        """vacuum_a15 — это vacuum ровно с одним изменённым параметром."""
-        diff = {}
-        for section in self.SECTIONS:
-            base = config.load_config("vacuum")[section]
-            tilted = config.load_config("vacuum_a15")[section]
-            for key in set(base) | set(tilted):
-                if base.get(key) != tilted.get(key):
-                    diff[f"{section}.{key}"] = (base.get(key), tilted.get(key))
-        self.assertEqual(diff, {"source.poloidal_angle_deg": (0.0, 15.0)})
 
     def test_a15_tilts_the_wavefront_in_vacuum(self):
         """Наклон меняет фазу фронта, но не амплитудный профиль и не плотность."""
@@ -149,9 +205,8 @@ class TestVacuumConfig(unittest.TestCase):
 class TestVacuum2DConfig(unittest.TestCase):
     """Честное 2D: один слой по Z, ось Z периодическая, ne == 0."""
 
-    PAIRS = (("vacuum_2d", "t15md_2d"), ("vacuum_2d_a15", "t15md_2d_a15"))
-    SECTIONS = ("grid", "time", "physics", "source", "absorber", "output",
-                "compute", "logging")
+    PAIRS = (("vacuum_2d", "t15md_2d_medium"),
+             ("vacuum_2d_a15", "t15md_2d_medium_a15"))
 
     def test_is_honest_2d_and_has_no_plasma(self):
         from plasma_fdtd3d.plasma import prepare
@@ -168,39 +223,10 @@ class TestVacuum2DConfig(unittest.TestCase):
                 self.assertEqual(float(params.ne.max()), 0.0)
                 self.assertEqual(float(params.wp2_eff.max()), 0.0)
 
-    def test_matches_2d_base_except_density(self):
-        """Отличие от 2D-пары с плазмой — только нулевая плотность."""
-        for name, base_name in self.PAIRS:
-            with self.subTest(config=name, base=base_name):
-                diff = {}
-                for section in self.SECTIONS:
-                    left = config.load_config(name)[section]
-                    right = config.load_config(base_name)[section]
-                    for key in set(left) | set(right):
-                        if left.get(key) != right.get(key):
-                            diff[f"{section}.{key}"] = (left.get(key),
-                                                         right.get(key))
-                self.assertEqual(diff, {
-                    "physics.density_gradient": (0.0, 1.5e21),
-                })
-                self.assertTrue(
-                    config.load_config(name)["visualization"]["title"])
-
-    def test_a15_differs_only_in_poloidal_angle(self):
-        diff = {}
-        for section in self.SECTIONS:
-            flat = config.load_config("vacuum_2d")[section]
-            tilted = config.load_config("vacuum_2d_a15")[section]
-            for key in set(flat) | set(tilted):
-                if flat.get(key) != tilted.get(key):
-                    diff[f"{section}.{key}"] = (flat.get(key),
-                                                 tilted.get(key))
-        self.assertEqual(diff, {"source.poloidal_angle_deg": (0.0, 15.0)})
-
     def test_tilted_beam_fits_the_box(self):
         """Наклонный пучок и его пятно должны укладываться в бокс без PML.
 
-        Именно из-за этого 2D-конфиги взяли полоидальный бокс t15md_2d
+        Именно из-за этого 2D-конфиги взяли полоидальный бокс t15md_2d_medium
         (40 см по y), а не бокс default (5 см).
         """
         from plasma_fdtd3d.plasma import prepare
@@ -222,13 +248,13 @@ class TestVacuum2DConfig(unittest.TestCase):
 class TestPlasma2DConfig(unittest.TestCase):
     """Полоидальные 2D-конфиги Т-15МД: Nz = 1, ось Z периодическая, плазма есть."""
 
-    SECTIONS = ("grid", "time", "physics", "source", "absorber", "output",
-                "compute", "logging")
+    FAMILY = ("t15md_2d_small", "t15md_2d_medium", "t15md_2d_large",
+              "t15md_2d_medium_a15", "t15md_2d_medium_a45")
 
-    def test_base_configs_are_honest_2d(self):
+    def test_family_is_honest_2d(self):
         from plasma_fdtd3d.plasma import prepare
 
-        for name in ("t15md_2d", "t15md_2d_a15", "t15md_2d_a45"):
+        for name in self.FAMILY:
             with self.subTest(config=name):
                 cfg = config.load_config(name)
                 self.assertEqual(cfg["grid"]["Nz"], 1)
@@ -237,20 +263,6 @@ class TestPlasma2DConfig(unittest.TestCase):
                 self.assertEqual(params.Nz, 1)
                 self.assertEqual(params.periodic, (False, False, True))
                 self.assertGreater(float(params.ne.max()), 0.0)
-
-    def test_tilt_variants_differ_only_in_angle(self):
-        for name, angle in (("t15md_2d_a15", 15.0), ("t15md_2d_a45", 45.0)):
-            with self.subTest(config=name):
-                diff = {}
-                for section in self.SECTIONS:
-                    base = config.load_config("t15md_2d")[section]
-                    tilted = config.load_config(name)[section]
-                    for key in set(base) | set(tilted):
-                        if base.get(key) != tilted.get(key):
-                            diff[f"{section}.{key}"] = (base.get(key),
-                                                         tilted.get(key))
-                self.assertEqual(diff,
-                                 {"source.poloidal_angle_deg": (0.0, angle)})
 
 
 if __name__ == "__main__":

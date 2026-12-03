@@ -5,8 +5,9 @@
     python -m plasma_fdtd3d.configviz [config]
 
 Строит дашборд: схему расчётного бокса, профиль плотности с отсечками O- и
-X-мод, профиль ``B0(x)``, профиль пучка, маску поглотителя и текстовую сводку
-параметров. Рисуется по разрешённой физике (с учётом ``[tokamak]``), т.е.
+X-мод, профиль ``B0(x)``, профиль пучка, поглотитель (штриховка либо тепловая
+карта — по чекбоксу) и текстовую сводку параметров. Рисуется по разрешённой
+физике (с учётом ``[tokamak]``), т.е.
 совпадает с тем, что реально пойдёт в расчёт.
 """
 
@@ -85,6 +86,25 @@ def _draw_beam_axis(ax, sx, angle_deg, x_max, half_z):
                 zorder=3)
 
 
+def _mask_clim(mask_2d):
+    """Диапазон значений для тепловой карты маски (с защитой от вырождения)."""
+    vmax = 1.0
+    vmin = float(np.min(mask_2d))
+    if vmax - vmin < 1e-6:      # поглощение отключено (все pml_width = 0)
+        vmin = vmax - 1e-3
+    return vmin, vmax
+
+
+def _draw_mask_heatmap(fig, ax, mask_2d, extent):
+    """Рисует маску поглотителя тепловой картой с колорбаром (плоскость ``extent``)."""
+    vmin, vmax = _mask_clim(mask_2d)
+    im = ax.imshow(mask_2d.T, origin="lower", aspect="auto", extent=extent,
+                   cmap="magma", vmin=vmin, vmax=vmax, zorder=1)
+    cb = fig.colorbar(im, ax=ax, fraction=0.046)
+    cb.set_label("множитель поглотителя", fontsize=8)
+    return im
+
+
 def _summary_text(cfg, params, config_label):
     """Текстовая сводка параметров расчёта."""
     physics = resolve_physics(cfg)
@@ -122,8 +142,12 @@ def _summary_text(cfg, params, config_label):
     return "\n".join(lines)
 
 
-def draw_config(fig, cfg, config_label=""):
-    """Рисует все панели в существующую ``fig`` (очищая её)."""
+def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
+    """Рисует все панели в существующую ``fig`` (очищая её).
+
+    При ``show_absorber_heatmap`` поглотитель на обеих схемах бокса (X–Z и X–Y)
+    рисуется тепловой картой маски; иначе — схематичной штриховкой.
+    """
     params = prepare(cfg)
     physics = resolve_physics(cfg)
 
@@ -148,15 +172,20 @@ def draw_config(fig, cfg, config_label=""):
     Lx_cm, Lz_cm = Lx * 1e2, Lz * 1e2
     px, py, pz = _pml_width(cfg)
     pwx, pwz = px * dx * 1e2, pz * dx * 1e2
-    ax.add_patch(Rectangle((0, -Lz_cm / 2), Lx_cm, Lz_cm, fill=False, ec="k", lw=1.5))
-    bands = []
-    if pwx > 0:
-        bands += [(0, -Lz_cm / 2, pwx, Lz_cm), (Lx_cm - pwx, -Lz_cm / 2, pwx, Lz_cm)]
-    if pwz > 0:
-        bands += [(0, -Lz_cm / 2, Lx_cm, pwz), (0, Lz_cm / 2 - pwz, Lx_cm, pwz)]
-    for rx, ry, rw, rh in bands:
-        ax.add_patch(Rectangle((rx, ry), rw, rh, facecolor="0.88", edgecolor="0.5",
-                               hatch="///", lw=0.4, zorder=1))
+    ax.add_patch(Rectangle((0, -Lz_cm / 2), Lx_cm, Lz_cm, fill=False, ec="k", lw=1.5,
+                           zorder=2))
+    if show_absorber_heatmap:
+        _draw_mask_heatmap(fig, ax, params.damping_mask[:, Ny // 2, :],
+                           [0, Lx_cm, -Lz_cm / 2, Lz_cm / 2])
+    else:
+        bands = []
+        if pwx > 0:
+            bands += [(0, -Lz_cm / 2, pwx, Lz_cm), (Lx_cm - pwx, -Lz_cm / 2, pwx, Lz_cm)]
+        if pwz > 0:
+            bands += [(0, -Lz_cm / 2, Lx_cm, pwz), (0, Lz_cm / 2 - pwz, Lx_cm, pwz)]
+        for rx, ry, rw, rh in bands:
+            ax.add_patch(Rectangle((rx, ry), rw, rh, facecolor="0.88", edgecolor="0.5",
+                                   hatch="///", lw=0.4, zorder=1))
     ax.axvline(params.src_x * dx * 1e2, color="tab:red", ls="--", lw=1.5,
                label="источник", zorder=2)
     ax.annotate("", xy=(Lx_cm * 0.9, -Lz_cm * 0.28), xytext=(Lx_cm * 0.9, Lz_cm * 0.28),
@@ -206,37 +235,38 @@ def draw_config(fig, cfg, config_label=""):
     ax.set_ylabel("z, см")
     fig.colorbar(im, ax=ax, fraction=0.046)
 
-    # 5. Схема бокса (X–Y) с маской поглотителя
+    # 5. Схема бокса (X–Y)
     ax = fig.add_subplot(gs[1, 1])
     Ly_cm = Ny * dx * 1e2
-    mask_xy = params.damping_mask[:, :, Nz // 2]
-    # Диапазон берём по фактическим значениям маски: при damping = 0.015 она
-    # лежит в узком коридоре ~0.97…1.0, и при vmin=0/vmax=1 полосы PML
-    # неразличимы.
-    vmax = 1.0
-    vmin = float(mask_xy.min())
-    if vmax - vmin < 1e-6:      # поглощение отключено (все pml_width = 0)
-        vmin = vmax - 1e-3
-    im = ax.imshow(mask_xy.T, origin="lower", aspect="auto",
-                   extent=[0, Lx_cm, -Ly_cm / 2, Ly_cm / 2],
-                   cmap="magma", vmin=vmin, vmax=vmax)
-    ax.add_patch(Rectangle((0, -Ly_cm / 2), Lx_cm, Ly_cm, fill=False, ec="k", lw=1.5))
+    pwx, pwy = px * dx * 1e2, py * dx * 1e2
+    ax.add_patch(Rectangle((0, -Ly_cm / 2), Lx_cm, Ly_cm, fill=False, ec="k", lw=1.5,
+                           zorder=2))
+    if show_absorber_heatmap:
+        _draw_mask_heatmap(fig, ax, params.damping_mask[:, :, Nz // 2],
+                           [0, Lx_cm, -Ly_cm / 2, Ly_cm / 2])
+    else:
+        bands = []
+        if pwx > 0:
+            bands += [(0, -Ly_cm / 2, pwx, Ly_cm), (Lx_cm - pwx, -Ly_cm / 2, pwx, Ly_cm)]
+        if pwy > 0:
+            bands += [(0, -Ly_cm / 2, Lx_cm, pwy), (0, Ly_cm / 2 - pwy, Lx_cm, pwy)]
+        for rx, ry, rw, rh in bands:
+            ax.add_patch(Rectangle((rx, ry), rw, rh, facecolor="0.88", edgecolor="0.5",
+                                   hatch="///", lw=0.4, zorder=1))
     ax.axvline(params.src_x * dx * 1e2, color="tab:red", ls="--", lw=1.5,
                label="источник", zorder=2)
-    ax.text(Lx_cm * 0.5, Ly_cm * 0.42, "B0 ∥ Z (⊙)", color="tab:blue",
-            ha="center", va="top", fontsize=9)
+    ax.text(Lx_cm * 0.85, 0, "B0 ∥ Z (⊙)", color="tab:blue", rotation=90,
+            va="center", ha="center", fontsize=9)
     # Ось пучка: в плоскости X–Y видно только полоидальный наклон
     _draw_beam_axis(ax, params.src_x * dx * 1e2,
                     cfg["source"].get("poloidal_angle_deg", 0.0),
                     Lx_cm * 0.92, Ly_cm * 0.45)
-    ax.set_title("Схема бокса (X–Y), маска поглотителя")
+    ax.set_title("Схема бокса (X–Y)")
     ax.set_xlabel("x, см")
     ax.set_ylabel("y, см")
     ax.set_xlim(-Lx_cm * 0.05, Lx_cm * 1.05)
     ax.set_ylim(-Ly_cm * 0.6, Ly_cm * 0.6)
     ax.legend(fontsize=8, loc="upper right")
-    cb = fig.colorbar(im, ax=ax, fraction=0.046)
-    cb.set_label("множитель поглотителя", fontsize=8)
 
     # 6. Текстовая сводка
     ax = fig.add_subplot(gs[1, 2])
@@ -247,10 +277,10 @@ def draw_config(fig, cfg, config_label=""):
     return fig
 
 
-def build_figure(cfg, config_label=""):
+def build_figure(cfg, config_label="", show_absorber_heatmap=False):
     """Создаёт новую фигуру по конфигурации (без GUI — для тестов/сохранения)."""
     fig = Figure(figsize=(15, 9), constrained_layout=True)
-    draw_config(fig, cfg, config_label)
+    draw_config(fig, cfg, config_label, show_absorber_heatmap=show_absorber_heatmap)
     return fig
 
 
@@ -285,6 +315,9 @@ class ConfigViewer:
         combo.pack(side=tk.LEFT)
         combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
         tk.Button(top, text="Обновить", command=self.load).pack(side=tk.LEFT, padx=6)
+        self._heatmap_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(top, text="Поглотитель тепловой картой",
+                       variable=self._heatmap_var, command=self.load).pack(side=tk.LEFT, padx=6)
         self._status = tk.Label(top, text="", anchor="w")
         self._status.pack(side=tk.LEFT, padx=8)
 
@@ -302,7 +335,8 @@ class ConfigViewer:
         except FileNotFoundError as exc:
             self._messagebox.showerror("Ошибка", str(exc))
             return
-        draw_config(self._fig, cfg, name)
+        draw_config(self._fig, cfg, name,
+                    show_absorber_heatmap=self._heatmap_var.get())
         self._canvas.draw()
         self._status.config(text=f"загружено: {resolve_config_path(name)}")
 

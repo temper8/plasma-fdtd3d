@@ -140,15 +140,16 @@ src_profile, src_cos, src_sin`.
 | --- | --- |
 | `o_mode_cutoff_density(freq) -> float` | Плотность O-модной отсечки `ε₀mₑω²/e²`. |
 | `x_mode_cutoff_densities(freq, B0) -> (ne_R, ne_L)` | Плотности R- и L-отсечек X-моды для локального `B0`. |
-| `draw_config(fig, cfg, config_label="")` | Рисует 6 панелей в готовую `Figure`. |
-| `build_figure(cfg, config_label="") -> Figure` | Новая фигура без GUI (для тестов/сохранения PNG). |
-| `ConfigViewer(name)` | Приложение Tkinter: список конфигов, кнопка «Обновить», встроенная фигура и панель навигации. |
+| `draw_config(fig, cfg, config_label="", show_absorber_heatmap=False)` | Рисует 6 панелей в готовую `Figure`. |
+| `build_figure(cfg, config_label="", show_absorber_heatmap=False) -> Figure` | Новая фигура без GUI (для тестов/сохранения PNG). |
+| `ConfigViewer(name)` | Приложение Tkinter: список конфигов, кнопка «Обновить», чекбокс «Поглотитель тепловой картой», встроенная фигура и панель навигации. |
 | `main(argv=None)` | Точка входа `python -m plasma_fdtd3d.configviz [config]`. |
 
 Панели: схема бокса (X–Z), профиль `ne(x)` с отсечками O- и X-мод (R/L),
-профиль `B0_z(x)`, профиль пучка `src_profile(y,z)`, маска поглотителя (X–Y) и
-текстовая сводка. Рисуется через `prepare()`, поэтому совпадает с параметрами
-расчёта (включая `[tokamak]`).
+профиль `B0_z(x)`, профиль пучка `src_profile(y,z)`, схемы бокса X–Z и X–Y и
+текстовая сводка. Поглотитель на схемах рисуется штриховкой, либо тепловой
+картой маски (через `show_absorber_heatmap=True`; в GUI — чекбоксом). Рисуется
+через `prepare()`, поэтому совпадает с параметрами расчёта (включая `[tokamak]`).
 
 ---
 

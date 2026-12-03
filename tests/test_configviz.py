@@ -34,6 +34,21 @@ class TestConfigFigure(unittest.TestCase):
             fig.savefig(path)
             self.assertGreater(os.path.getsize(path), 0)
 
+    def test_absorber_hatch_vs_heatmap(self):
+        cfg = config.load_config("nano")
+        hatch = configviz.build_figure(cfg, "nano")
+        self.addCleanup(hatch.clear)
+        heat = configviz.build_figure(cfg, "nano", show_absorber_heatmap=True)
+        self.addCleanup(heat.clear)
+
+        def box_axes(fig):
+            return [ax for ax in fig.axes if ax.get_title().startswith("Схема бокса")]
+
+        self.assertEqual(len(box_axes(hatch)), 2)
+        self.assertEqual(len(box_axes(heat)), 2)
+        self.assertFalse(any(ax.images for ax in box_axes(hatch)))
+        self.assertTrue(all(ax.images for ax in box_axes(heat)))
+
     def test_available_configs(self):
         names = configviz._available_configs()
         for name in ("default", "smoke", "nano", "t15md"):

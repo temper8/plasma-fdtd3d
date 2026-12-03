@@ -31,6 +31,11 @@ class TestConfig(unittest.TestCase):
         args = config.parse_args(["smoke"])
         self.assertEqual(args.config, "smoke")
 
+    def test_parse_args_gpu(self):
+        self.assertIsNone(config.parse_args([]).gpu)
+        self.assertEqual(config.parse_args(["--gpu", "1"]).gpu, 1)
+        self.assertEqual(config.parse_args(["smoke", "--gpu", "3"]).gpu, 3)
+
 
 class TestResolvePhysics(unittest.TestCase):
     def test_without_tokamak_is_identity(self):

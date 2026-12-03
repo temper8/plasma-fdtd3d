@@ -23,6 +23,10 @@ def main(argv=None):
         raise SystemExit(1)
 
     out_cfg = cfg["output"]
+    # Переопределение устройства из CLI имеет приоритет над конфигом
+    if args.gpu is not None:
+        cfg.setdefault("compute", {})["device"] = args.gpu
+
     # Папка запуска создаётся до расчёта, чтобы туда легли лог и копия конфига
     run_dir = output.make_run_dir(out_cfg["dir"])
 

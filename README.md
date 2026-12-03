@@ -144,7 +144,11 @@ uv run python -m plasma_fdtd3d smoke
 uv run python -m plasma_fdtd3d nano
 uv run python -m plasma_fdtd3d default_x2
 uv run python -m plasma_fdtd3d t15md
+uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUDA-устройство
 ```
+
+Секция `[compute]` задаёт `threads_per_block`; устройство на много-GPU машине
+выбирается флагом `--gpu N` (по умолчанию — устройство 0).
 
 Секция `[tokamak]` (`machine = "t15md" | "globus_m2" | "ft2"`) необязательна:
 без неё `[physics]` используется как есть, а с ней `b0` и `b0_grad` берутся из
@@ -291,8 +295,10 @@ end-to-end расчёт на `nano`. Проверка пайплайна тре�
 ## Примечания
 
 - CUDA-бэкенд — **`numba-cuda-mlir`** (активная ветка разработки NVIDIA):
-  импорт `from numba_cuda_mlir import cuda`, имя устройства получается через
-  современный `cuda.core.Device`.
+  импорт `from numba_cuda_mlir import cuda`.
+- Устройство на много-GPU машине выбирается флагом `--gpu N` (по умолчанию 0);
+  в конфиге допустим необязательный ключ `[compute].device` для программного
+  запуска. Имя и индекс выбранного устройства пишутся в лог.
 - Прежний пакет `numba-cuda` (0.30.4) — финальная ветка, переведённая NVIDIA в
   режим сопровождения: он поддерживает только **NumPy `< 2.5`**, так как
   регистрирует перегрузку `np.row_stack`, удалённого в NumPy 2.5 (ядра переставали

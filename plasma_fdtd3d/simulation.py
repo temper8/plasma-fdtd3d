@@ -11,7 +11,6 @@ from dataclasses import dataclass
 
 import cupy as cp
 import numpy as np
-from cuda.core import Device
 from numba_cuda_mlir import cuda
 
 from .kernels import (
@@ -24,9 +23,26 @@ from .plasma import SimParams
 logger = logging.getLogger(__name__)
 
 
-def _gpu_name():
+def _select_device(cfg):
+    """Делает текущим CUDA-устройство из ``[compute].device``.
+
+    Ключ необязателен (по умолчанию 0) и нужен только для программного запуска:
+    в CLI устройство задаётся флагом ``--gpu``, который этот ключ перекрывает.
+    Возвращает индекс устройства; при выходе за диапазон доступных — ``ValueError``.
+    """
+    index = int(cfg.get("compute", {}).get("device", 0))
+    n_devices = cp.cuda.runtime.getDeviceCount()
+    if not 0 <= index < n_devices:
+        raise ValueError(
+            f"CUDA-устройство {index} недоступно: найдено устройств — {n_devices}")
+    cp.cuda.Device(index).use()   # аллокации cupy
+    cuda.select_device(index)     # ядра numba-cuda-mlir
+    return index
+
+
+def _gpu_name(index):
     """Имя CUDA-устройства, на котором идёт расчёт."""
-    return Device().name
+    return cp.cuda.runtime.getDeviceProperties(index)["name"].decode()
 
 
 @dataclass
@@ -53,7 +69,8 @@ def run(params, cfg):
     frame_every = cfg["output"]["frame_every"]
     source = cfg["source"]
 
-    logger.info("GPU: %s", _gpu_name())
+    device_index = _select_device(cfg)
+    logger.info("GPU: %s (устройство %d)", _gpu_name(device_index), device_index)
 
     # Оси переставляются так, чтобы быстрый поток (x) шёл вдоль непрерывной Z
     blocks_per_grid = (

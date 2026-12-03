@@ -53,6 +53,12 @@ class TestPipeline(unittest.TestCase):
         self.assertTrue(any("GPU:" in message for message in logs.output),
                         logs.output)
 
+    def test_bad_gpu_index_raises(self):
+        from plasma_fdtd3d.simulation import _select_device
+
+        with self.assertRaises(ValueError):
+            _select_device({"compute": {"device": 10 ** 6}})
+
 
 if __name__ == "__main__":
     unittest.main()

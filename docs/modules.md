@@ -166,5 +166,5 @@ src_profile, src_cos, src_sin`.
 
 Точка входа `python -m plasma_fdtd3d [config]`. Функция `main(argv=None)`
 связывает модули: `parse_args → load_config → prepare → run → output/visualization`.
-Если в конфиге есть `[meta]`, его имя, заголовок и описание пишутся в лог при
-старте (описание — по строке на сообщение).
+Если в конфиге есть `[meta]`, его имя и заголовок пишутся в лог при старте.
+`description` — только документация к конфигу, в лог он не идёт.

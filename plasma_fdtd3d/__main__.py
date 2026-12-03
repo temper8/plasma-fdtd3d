@@ -38,15 +38,13 @@ def main(argv=None):
     output.copy_config(resolve_config_path(args.config), run_dir)
     logger.info("Папка результатов: %s", run_dir)
 
-    # Имя и описание расчёта из [meta] идут в лог (и в копию конфига)
+    # Имя и заголовок расчёта из [meta] идут в лог; подробное описание — нет:
+    # оно документация к конфигу и целиком лежит в копии config.toml прогона
     run_meta = meta(cfg)
     if run_meta["name"]:
         logger.info("Расчёт: %s", run_meta["name"])
     if run_meta["title"]:
         logger.info("Описание: %s", run_meta["title"])
-    for line in run_meta["description"].splitlines():
-        if line.strip():
-            logger.info("  %s", line)
 
     params = prepare(cfg)
     n_cells = params.Nx * params.Ny * params.Nz

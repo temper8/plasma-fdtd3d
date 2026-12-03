@@ -60,7 +60,7 @@ show_plot = false          # открывать окно matplotlib в конц�
 [visualization]
 vmin = 0.0
 vmax = 0.0
-contour_levels = [1.5e19, 3.0e19, 4.46e19]  # контуры плотности, включая отсечки
+contour_levels = [0.3e19, 1.0e19, 2.0e19, 3.0e19]  # контуры плотности (0.3e19 — R-отсечка X-моды)
 
 [compute]
 threads_per_block = [8, 8, 8]

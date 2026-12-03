@@ -12,6 +12,12 @@ from matplotlib.animation import FuncAnimation
 # Исторический (при отсутствии [meta].title) предмет заголовка графиков
 DEFAULT_TITLE_SUBJECT = "3D FDTD в FP32: Отражение X-моды"
 
+# Цвета контуров плотности: по одной точке colormap на уровень, из середины
+# шкалы — так линии видны и поверх красной, и поверх синей половины карты
+# поля Ey (cmap ``RdBu_r``).
+CONTOUR_CMAP = "viridis"
+CONTOUR_COLOR_RANGE = (0.45, 0.95)
+
 
 def _title_text(title, params, suffix=None):
     """Заголовок графика: ``title`` из ``[meta]`` или исторический авто-текст.
@@ -69,6 +75,42 @@ def _resolve_range(vis, *arrays):
     return vmin, vmax
 
 
+def _contour_levels(vis, ne_slice):
+    """Уровни контуров плотности, которые реально попадают в диапазон ``ne_slice``.
+
+    Уровень выше максимума ``ne`` (например, O-модная отсечка в боксе, где
+    профиль её не достигает) пропускается: линии для него всё равно нет, а
+    подпись у пустого контура не рисуется. При ``ne ≡ 0`` (вакуум) список пуст.
+    """
+    lo, hi = float(np.min(ne_slice)), float(np.max(ne_slice))
+    return [float(lv) for lv in vis.get("contour_levels", []) if lo <= lv < hi]
+
+
+def _contour_colors(levels):
+    """Цвета контуров: по одному на уровень, в диапазоне ``CONTOUR_COLOR_RANGE``."""
+    cmap = plt.get_cmap(CONTOUR_CMAP)
+    lo, hi = CONTOUR_COLOR_RANGE
+    if len(levels) == 1:
+        return [cmap(0.5 * (lo + hi))]
+    step = (hi - lo) / (len(levels) - 1)
+    return [cmap(lo + i * step) for i in range(len(levels))]
+
+
+def _draw_density_contours(ax, contour_x, contour_y, ne_slice, vis):
+    """Штриховые контуры плотности с цветами и подписями; возвращает ``contour set``.
+
+    Уровни берутся из ``[visualization].contour_levels``, внедиапазонные
+    пропускаются (см. ``_contour_levels``); подпись — значение в ``1e19 м⁻³``.
+    """
+    levels = _contour_levels(vis, ne_slice)
+    if not levels:
+        return None
+    cs = ax.contour(contour_x, contour_y, ne_slice.T, levels=levels,
+                    colors=_contour_colors(levels), linestyles='--', linewidths=1.2)
+    ax.clabel(cs, inline=True, fontsize=8, fmt=lambda v: f"{v / 1e19:.2f}e19")
+    return cs
+
+
 def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fps):
     """Сохраняет анимацию центрального среза Ey в ``ey_animation.mp4``.
 
@@ -84,8 +126,7 @@ def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fp
                    vmin=vmin, vmax=vmax, aspect='auto')
     fig.colorbar(im, ax=ax, label='Поле Ey (безразм.)')
     # Контуры плотности статичны — рисуем один раз
-    ax.contour(contour_x, contour_y, ne_slice.T, levels=vis["contour_levels"],
-               colors='black', linestyles='--')
+    _draw_density_contours(ax, contour_x, contour_y, ne_slice, vis)
     ax.set_xlabel('X (см) — направление вглубь плазмы')
     ax.set_ylabel('Y (см)')
 
@@ -116,8 +157,8 @@ def plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None
     plt.imshow(ey_slice.T, origin='lower', extent=extent, cmap='RdBu_r',
                vmin=vmin, vmax=vmax, aspect='auto')
     plt.colorbar(label='Поле Ey (безразм.)')
-    plt.contour(contour_x, contour_y, ne_slice.T, levels=vis["contour_levels"],
-                colors='black', linestyles='--')
+    # Контуры плотности — те же цветные линии с подписями, что и в анимации
+    _draw_density_contours(plt.gca(), contour_x, contour_y, ne_slice, vis)
     plt.xlabel('X (см) — направление вглубь плазмы')
     plt.ylabel('Y (см)')
     plt.title(_final_title(meta["title"], params))

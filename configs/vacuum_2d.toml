@@ -66,7 +66,7 @@ show_plot = false          # открывать окно matplotlib в конц�
 [visualization]
 vmin = -0.6
 vmax = 0.6
-contour_levels = [1.5e19, 3.0e19, 4.46e19]  # инертны при ne == 0, как у t15md_2d_medium
+contour_levels = [0.3e19, 1.0e19, 2.0e19, 3.0e19]  # инертны при ne == 0, как у t15md_2d_medium
 
 [compute]
 threads_per_block = [8, 8, 8]

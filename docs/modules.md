@@ -129,11 +129,16 @@ src_profile, src_cos, src_sin`.
 | `plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None) -> str` | Финальный срез `Ey` с контурами плотности; сохраняет PNG и/или показывает окно. |
 | `_title_text(title, params, suffix=None) -> str` | Заголовок графика: `title` из `[meta]` или исторический авто-текст; `suffix` — например, номер шага. |
 | `_final_title(title, params) -> str` | Заголовок финального PNG: заданный `title` либо исторический «… от замагниченной плазмы». |
+| `_contour_levels(vis, ne_slice) -> list[float]` | Уровни контуров из `[visualization].contour_levels`, попадающие в диапазон `ne`; внедиапазонные пропускаются. |
+| `_contour_colors(levels) -> list` | По цвету на уровень: точки `CONTOUR_CMAP` в диапазоне `CONTOUR_COLOR_RANGE`. |
+| `_draw_density_contours(ax, contour_x, contour_y, ne_slice, vis)` | Штриховые цветные контуры плотности с подписями (`clabel`, значения в `1e19 м⁻³`); без уровней возвращает `None`. |
 
 Вспомогательная `_axes(params)` возвращает `extent` и координаты для контуров
 (в сантиметрах). Обе рисующие функции получают секции `[visualization]` (шкала,
 контуры) и `[meta]` (заголовок) целиком; пустой `meta["title"]` даёт прежние
-заголовки.
+заголовки. Контуры плотности в обоих случаях рисует общая
+`_draw_density_contours`: цвета — срез colormap `CONTOUR_CMAP` (по одному на
+уровень), подписи — значения уровней, внедиапазонные уровни пропускаются.
 
 ---
 

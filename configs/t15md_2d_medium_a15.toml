@@ -53,7 +53,7 @@ frame_every = 10           # сохранять кадр анимации каж
 fps = 30                   # частота кадров MP4
 # Компоненты, сохраняемые в fields.npz ([] — не сохранять поля):
 save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
-save_frames = false         # сохранять кадры центрального среза в fields.npz
+save_frames = false        # сохранять кадры центрального среза в fields.npz
 save_animation = true      # сохранять MP4
 show_plot = false          # открывать окно matplotlib в конце
 

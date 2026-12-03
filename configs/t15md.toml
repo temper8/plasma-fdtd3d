@@ -57,8 +57,8 @@ save_animation = true      # сохранять MP4
 show_plot = false          # открывать окно matplotlib в конце
 
 [visualization]
-vmin = -0.3
-vmax = 0.3
+vmin = 0.0
+vmax = 0.0
 # Уровни контуров плотности: value (м⁻³), color (hex), label (подпись в легенде)
 contour_levels = [
     { value = 1.5e19,   color = "#7570b3", label = "" },

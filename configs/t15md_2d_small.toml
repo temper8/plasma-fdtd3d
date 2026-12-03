@@ -58,8 +58,8 @@ save_animation = true      # сохранять MP4
 show_plot = false          # открывать окно matplotlib в конце
 
 [visualization]
-vmin = 0
-vmax = 0
+vmin = 0.0
+vmax = 0.0
 # Уровни контуров плотности: value (м⁻³), color (hex), label (подпись в легенде)
 contour_levels = [
     { value = 0.3e19,   color = "#1b9e77", label = "R-отсечка X-моды" },

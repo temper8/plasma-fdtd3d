@@ -64,8 +64,8 @@ save_animation = true      # сохранять MP4
 show_plot = false          # открывать окно matplotlib в конце
 
 [visualization]
-vmin = -0.6
-vmax = 0.6
+vmin = 0.0
+vmax = 0.0
 # Уровни контуров плотности: value (м⁻³), color (hex), label (подпись в легенде)
 # инертны при ne == 0, как у t15md_2d_medium
 contour_levels = [

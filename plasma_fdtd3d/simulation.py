@@ -55,10 +55,11 @@ def run(params, cfg):
 
     logger.info("GPU: %s", _gpu_name())
 
+    # Оси переставляются так, чтобы быстрый поток (x) шёл вдоль непрерывной Z
     blocks_per_grid = (
-        math.ceil(Nx / threads_per_block[0]),
+        math.ceil(Nz / threads_per_block[0]),
         math.ceil(Ny / threads_per_block[1]),
-        math.ceil(Nz / threads_per_block[2]),
+        math.ceil(Nx / threads_per_block[2]),
     )
 
     def zeros():

@@ -11,7 +11,8 @@ def update_B_kernel(Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz, px, py, pz):
     берётся по кругу и обновляются все ячейки; иначе последний слой
     пропускается (граница).
     """
-    i, j, k = cuda.grid(3)
+    # cuda.grid(3) = (x, y, z): самый быстрый поток (x) — вдоль непрерывной оси Z
+    k, j, i = cuda.grid(3)
     if i < Nx and j < Ny and k < Nz:
         if (px or i < Nx - 1) and (py or j < Ny - 1) and (pz or k < Nz - 1):
             # dB/dt = -rot(E)
@@ -34,7 +35,8 @@ def update_EJ_kernel(
     ``px/py/pz`` — признак периодичности оси (1/0): на периодической оси сосед
     берётся по кругу и обновляются все ячейки.
     """
-    i, j, k = cuda.grid(3)
+    # cuda.grid(3) = (x, y, z): самый быстрый поток (x) — вдоль непрерывной оси Z
+    k, j, i = cuda.grid(3)
     if i < Nx and j < Ny and k < Nz:
         if (px or (1 <= i < Nx - 1)) and (py or (1 <= j < Ny - 1)) and (pz or (1 <= k < Nz - 1)):
             # 1. Вычисляем ротор B (соседи по кругу на периодических осях)
@@ -102,7 +104,8 @@ def apply_damping_and_source_kernel(
     Nx, Ny, Nz
 ):
     """Простой поглощающий слой на границах + мягкий источник гауссова пучка"""
-    i, j, k = cuda.grid(3)
+    # cuda.grid(3) = (x, y, z): самый быстрый поток (x) — вдоль непрерывной оси Z
+    k, j, i = cuda.grid(3)
     if i < Nx and j < Ny and k < Nz:
         # 1. Мягкий источник (возбуждаем Ey для X-моды при B0 вдоль Z)
         if i == src_x:

@@ -43,6 +43,8 @@ class SimParams:
     inv_1_O2: np.ndarray
     damping_mask: np.ndarray
     src_profile: np.ndarray
+    src_cos: np.ndarray
+    src_sin: np.ndarray
     periodic: tuple
 
 
@@ -129,6 +131,27 @@ def prepare(cfg):
     Y_2d, Z_2d = np.meshgrid(y, z, indexing='ij')
     src_profile = np.exp(-(Y_2d**2 + Z_2d**2) / (w0**2))
 
+    # Входной угол пучка задаётся наклоном волнового фронта в плоскости
+    # источника: сама плоскость остаётся x = src_x, поэтому наклонить пучок
+    # можно только поперечной фазой. Ось x — радиальная (направление
+    # распространения), y — полоидальная, z — тороидальная (B0 ∥ z).
+    # theta_p > 0 отклоняет пучок к +y, theta_t > 0 — к +z.
+    theta_p = math.radians(source.get("poloidal_angle_deg", 0.0))
+    theta_t = math.radians(source.get("toroidal_angle_deg", 0.0))
+    for key, theta in (("poloidal_angle_deg", theta_p),
+                       ("toroidal_angle_deg", theta_t)):
+        if abs(theta) >= 0.5 * math.pi:
+            raise ValueError(f"source.{key} должен быть меньше 90° по модулю")
+    # Плоская волна sin(ωt + φ) на плоскости источника:
+    # φ(y, z) = -k0·(y·sinθ_p + z·sinθ_t), k0 = ω0/c.
+    k0 = omega0 / C
+    src_phase = -k0 * (Y_2d * math.sin(theta_p) + Z_2d * math.sin(theta_t))
+    # Профиль, домноженный на cos/sin фазы. При нулевых углах cos = 1, sin = 0,
+    # поэтому src_cos в точности равен src_profile, а src_sin — нулю: источник
+    # совпадает с прежним (побитово).
+    src_cos = src_profile * np.cos(src_phase)
+    src_sin = src_profile * np.sin(src_phase)
+
     return SimParams(
         Nx=Nx,
         Ny=Ny,
@@ -148,5 +171,7 @@ def prepare(cfg):
         inv_1_O2=inv_1_O2,
         damping_mask=mask,
         src_profile=src_profile,
+        src_cos=src_cos,
+        src_sin=src_sin,
         periodic=periodic,
     )

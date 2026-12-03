@@ -100,16 +100,23 @@ def update_EJ_kernel(
 @cuda.jit
 def apply_damping_and_source_kernel(
     Ex, Ey, Ez, Bx, By, Bz,
-    damping_mask, src_profile, src_x, amp,
+    damping_mask, src_cos, src_sin, src_x, amp_s, amp_c,
     Nx, Ny, Nz
 ):
-    """Простой поглощающий слой на границах + мягкий источник гауссова пучка"""
+    """Простой поглощающий слой на границах + мягкий источник наклонного пучка.
+
+    ``src_cos``/``src_sin`` — гауссов профиль пучка, умноженный на ``cos``/``sin``
+    поперечной фазы волнового фронта; ``amp_s``/``amp_c`` — множители
+    ``amplitude·ramp·sin(ωt)`` и ``amplitude·ramp·cos(ωt)``. Их сумма даёт
+    ``src_profile·sin(ωt + φ(y,z))`` — источник с наклонным фронтом
+    (θ = 0 даёт прежний ненаклонённый пучок).
+    """
     # cuda.grid(3) = (x, y, z): самый быстрый поток (x) — вдоль непрерывной оси Z
     k, j, i = cuda.grid(3)
     if i < Nx and j < Ny and k < Nz:
         # 1. Мягкий источник (возбуждаем Ey для X-моды при B0 вдоль Z)
         if i == src_x:
-            Ey[i, j, k] += amp * src_profile[j, k]
+            Ey[i, j, k] += amp_s * src_cos[j, k] + amp_c * src_sin[j, k]
 
         # 2. Поглощение у границ бокса (адиабатический поглотитель)
         d = damping_mask[i, j, k]

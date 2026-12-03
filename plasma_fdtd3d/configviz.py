@@ -63,6 +63,28 @@ def _crossings(x, curve, level):
     return points
 
 
+def _beam_axis(sx, angle_deg, x_max, half_z):
+    """Конец стрелки оси пучка из точки ``(sx, 0)`` под углом к оси ``x``.
+
+    Луч обрезается по границам панели ``x <= x_max`` и ``|z| <= half_z``,
+    чтобы стрелка не выходила за пределы осей при больших углах.
+    """
+    theta = math.radians(angle_deg)
+    nx, nz = math.cos(theta), math.sin(theta)
+    t = (x_max - sx) / nx if nx > 1e-9 else float("inf")
+    if abs(nz) > 1e-9:
+        t = min(t, half_z / abs(nz))
+    return sx + t * nx, t * nz
+
+
+def _draw_beam_axis(ax, sx, angle_deg, x_max, half_z):
+    """Рисует стрелку оси пучка (направление распространения) на панели."""
+    ex, ez = _beam_axis(sx, angle_deg, x_max, half_z)
+    ax.annotate("", xy=(ex, ez), xytext=(sx, 0.0),
+                arrowprops=dict(arrowstyle="-|>", color="tab:red", lw=1.4),
+                zorder=3)
+
+
 def _summary_text(cfg, params, config_label):
     """Текстовая сводка параметров расчёта."""
     physics = resolve_physics(cfg)
@@ -92,6 +114,8 @@ def _summary_text(cfg, params, config_label):
         f"PML          : {px}/{py}/{pz} ячеек ({px * dx * 1e3:.2f}/{py * dx * 1e3:.2f}/"
         f"{pz * dx * 1e3:.2f} мм)",
         f"Источник     : x = {params.src_x} яч. ({params.src_x * dx * 1e2:.2f} см)",
+        f"Угол пучка   : полоид. {cfg['source'].get('poloidal_angle_deg', 0.0):+.1f}°, "
+        f"тороид. {cfg['source'].get('toroidal_angle_deg', 0.0):+.1f}°",
         f"Оценка VRAM  : ~{n_cells * 64 / 1e6:.0f} МБ",
         f"Оценка счёта : ~{n_cells * params.n_steps / 105e6:.1f} с при 105 млн яч./с",
     ]
@@ -139,6 +163,10 @@ def draw_config(fig, cfg, config_label=""):
                 arrowprops=dict(arrowstyle="->", color="tab:blue"))
     ax.text(Lx_cm * 0.82, 0, "B0 ∥ Z", color="tab:blue", rotation=90,
             va="center", ha="center", fontsize=9)
+    # Ось пучка: в плоскости X–Z видно только тороидальный наклон
+    _draw_beam_axis(ax, params.src_x * dx * 1e2,
+                    cfg["source"].get("toroidal_angle_deg", 0.0),
+                    Lx_cm * 0.92, Lz_cm * 0.45)
     ax.set_title("Схема бокса (X–Z)")
     ax.set_xlabel("x, см")
     ax.set_ylabel("z, см")
@@ -186,6 +214,10 @@ def draw_config(fig, cfg, config_label=""):
     ax.set_xlabel("x, см")
     ax.set_ylabel("y, см")
     fig.colorbar(im, ax=ax, fraction=0.046)
+    # Ось пучка: в плоскости X–Y видно только полоидальный наклон
+    _draw_beam_axis(ax, params.src_x * dx * 1e2,
+                    cfg["source"].get("poloidal_angle_deg", 0.0),
+                    Lx_cm * 0.92, y[-1] * 1e2 * 0.9)
 
     # 6. Текстовая сводка
     ax = fig.add_subplot(gs[1, 2])

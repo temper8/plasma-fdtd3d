@@ -50,7 +50,7 @@ cfg = load_config("smoke")
 | --- | --- |
 | `update_B_kernel(Ex, Ey, Ez, Bx, By, Bz, S, Nx, Ny, Nz)` | Обновление `B` по закону Фарадея `∂B/∂t = -∇×E`. Внутренняя область `i<Nx-1, j<Ny-1, k<Nz-1`. |
 | `update_EJ_kernel(Ex, Ey, Ez, Bx, By, Bz, Jx, Jy, Jz, wp2_eff, Ox, Oy, Oz, alpha, inv_1_O2, S, Nx, Ny, Nz)` | Слитое ядро: ротор `B`, обновление тока `J` (полушаг ускорения + точный поворот) и `E`. Область `1 ≤ i,j,k ≤ N-1`. |
-| `apply_damping_and_source_kernel(Ex, Ey, Ez, Bx, By, Bz, damping_mask, src_profile, src_x, amp, Nx, Ny, Nz)` | Мягкий источник гауссова пучка (`i == src_x`) и поглощение у границ. |
+| `apply_damping_and_source_kernel(Ex, Ey, Ez, Bx, By, Bz, damping_mask, src_cos, src_sin, src_x, amp_s, amp_c, Nx, Ny, Nz)` | Мягкий источник наклонного пучка (`i == src_x`) с поперечной фазой (`src_cos`/`src_sin`, `amp_s`/`amp_c`) и поглощение у границ. |
 
 Подробнее о численной схеме — в [numerics.md](numerics.md).
 
@@ -68,7 +68,7 @@ cfg = load_config("smoke")
 
 `@dataclass` с полями: `Nx, Ny, Nz, n_steps, dx, dt, S, omega0, freq, src_x,
 threads_per_block` и массивами `ne, wp2_eff, Oz, alpha, inv_1_O2, damping_mask,
-src_profile`.
+src_profile, src_cos, src_sin`.
 
 ### `prepare(cfg) -> SimParams`
 
@@ -78,7 +78,8 @@ src_profile`.
 2. профили `ne(x)`, `B0_z(x)`, `nu`;
 3. безразмерные коэффициенты (`gamma, alpha, Oz, inv_1_O2, wp2_eff`);
 4. маску поглощающего слоя `damping_mask`;
-5. профиль гауссова пучка `src_profile` в плоскости `x = src_x`.
+5. профиль гауссова пучка `src_profile` и поперечную фазу `src_cos`/`src_sin`
+   (входной угол пучка) в плоскости `x = src_x`.
 
 ---
 

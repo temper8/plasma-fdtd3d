@@ -93,7 +93,8 @@ def run(params, cfg):
     alpha = cp.asarray(params.alpha, dtype=cp.float32)
     inv_1_O2 = cp.asarray(params.inv_1_O2, dtype=cp.float32)
     damping_mask = cp.asarray(params.damping_mask, dtype=cp.float32)
-    src_profile = cp.asarray(params.src_profile, dtype=cp.float32)
+    src_cos = cp.asarray(params.src_cos, dtype=cp.float32)
+    src_sin = cp.asarray(params.src_sin, dtype=cp.float32)
 
     # Прогрев JIT-компиляции
     logger.debug("Прогрев JIT-компиляции")
@@ -108,9 +109,12 @@ def run(params, cfg):
     logger.debug("Старт временного цикла: %d шагов", n_steps)
     t0 = time.perf_counter()
     for step in range(n_steps):
-        # Плавное включение источника (ramp-up)
+        # Плавное включение источника (ramp-up). Временная и поперечная фазы
+        # пучка идут в ядро раздельно: sin(ωt + φ) = sin(ωt)·cos φ + cos(ωt)·sin φ.
         ramp = min(1.0, step / source["ramp_steps"])
-        amp = np.float32(source["amplitude"] * ramp * math.sin(params.omega0 * step * params.dt))
+        phase = params.omega0 * step * params.dt
+        amp_s = np.float32(source["amplitude"] * ramp * math.sin(phase))
+        amp_c = np.float32(source["amplitude"] * ramp * math.cos(phase))
 
         update_B_kernel[blocks_per_grid, threads_per_block](
             Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz, px, py, pz
@@ -122,7 +126,7 @@ def run(params, cfg):
         )
         apply_damping_and_source_kernel[blocks_per_grid, threads_per_block](
             Ex, Ey, Ez, Bx, By, Bz,
-            damping_mask, src_profile, params.src_x, amp,
+            damping_mask, src_cos, src_sin, params.src_x, amp_s, amp_c,
             Nx, Ny, Nz
         )
 

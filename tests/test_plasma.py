@@ -22,11 +22,13 @@ class TestPrepare(unittest.TestCase):
         for name in ("ne", "wp2_eff", "Oz", "alpha", "inv_1_O2", "damping_mask"):
             self.assertEqual(getattr(p, name).shape, shape, name)
         self.assertEqual(p.src_profile.shape, (p.Ny, p.Nz))
+        self.assertEqual(p.src_cos.shape, (p.Ny, p.Nz))
+        self.assertEqual(p.src_sin.shape, (p.Ny, p.Nz))
 
     def test_finite(self):
         p = self.params
         for name in ("ne", "wp2_eff", "Oz", "alpha", "inv_1_O2",
-                     "damping_mask", "src_profile"):
+                     "damping_mask", "src_profile", "src_cos", "src_sin"):
             self.assertTrue(np.isfinite(getattr(p, name)).all(), name)
 
     def test_derived_values(self):
@@ -66,6 +68,47 @@ class TestPrepare(unittest.TestCase):
         cfg = {**base, "absorber": {**base["absorber"], "pml_width": [5, 5]}}
         with self.assertRaises(ValueError):
             prepare(cfg)
+
+    def test_source_phase_zero_angle(self):
+        # При нулевых углах фронт не наклонён: cos φ = 1, sin φ = 0, поэтому
+        # источник совпадает с прежним ненаклонённым пучком (src_cos == src_profile).
+        p = self.params
+        self.assertTrue(np.array_equal(p.src_cos, p.src_profile))
+        self.assertTrue(np.all(p.src_sin == 0.0))
+
+    def test_source_angle_defaults_to_zero(self):
+        # Конфиги без ключей угла (обратная совместимость) дают нулевой наклон.
+        base = config.load_config("nano")
+        src = {k: v for k, v in base["source"].items()
+               if k not in ("poloidal_angle_deg", "toroidal_angle_deg")}
+        p = prepare({**base, "source": src})
+        self.assertTrue(np.array_equal(p.src_cos, p.src_profile))
+        self.assertTrue(np.all(p.src_sin == 0.0))
+
+    def test_source_phase_poloidal_angle(self):
+        base = config.load_config("nano")
+        cfg = {**base, "source": {**base["source"], "poloidal_angle_deg": 20.0}}
+        p = prepare(cfg)
+        self.assertTrue(np.isfinite(p.src_cos).all())
+        self.assertTrue(np.isfinite(p.src_sin).all())
+        # фаза меняется вдоль y: профиль уже не совпадает с ненаклонённым
+        self.assertFalse(np.allclose(p.src_cos, p.src_profile))
+        self.assertGreater(np.abs(p.src_sin).max(), 0.0)
+
+    def test_source_phase_toroidal_angle(self):
+        base = config.load_config("nano")
+        cfg = {**base, "source": {**base["source"], "toroidal_angle_deg": 20.0}}
+        p = prepare(cfg)
+        # фаза меняется вдоль z: профиль уже не совпадает с ненаклонённым
+        self.assertFalse(np.allclose(p.src_cos, p.src_profile))
+
+    def test_source_angle_out_of_range(self):
+        base = config.load_config("nano")
+        for key, value in (("poloidal_angle_deg", 90.0),
+                           ("toroidal_angle_deg", -90.0)):
+            cfg = {**base, "source": {**base["source"], key: value}}
+            with self.assertRaises(ValueError):
+                prepare(cfg)
 
     def test_prepare_with_tokamak(self):
         base = config.load_config("nano")

@@ -25,6 +25,8 @@ offset_from_pml = 5
 waist_lambda = 2.0
 amplitude = 0.05
 ramp_steps = 5
+poloidal_angle_deg = 0.0
+toroidal_angle_deg = 0.0
 
 [absorber]
 pml_width = 5

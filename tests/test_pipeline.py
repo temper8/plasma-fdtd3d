@@ -43,6 +43,31 @@ class TestPipeline(unittest.TestCase):
                                       {"Nx": params.Nx}, ["Ey"])
             self.assertTrue(os.path.isfile(path))
 
+    def test_beam_angle_zero_matches_baseline(self):
+        """Нулевые углы дают битово тот же результат, что и конфиг без ключей."""
+        from plasma_fdtd3d.simulation import run
+
+        base = config.load_config("nano")
+        src = {k: v for k, v in base["source"].items()
+               if k not in ("poloidal_angle_deg", "toroidal_angle_deg")}
+        baseline = run(prepare({**base, "source": src}), base)
+        tilted = run(prepare(base), base)
+        for name in baseline.fields:
+            self.assertTrue(np.array_equal(baseline.fields[name], tilted.fields[name]),
+                            name)
+
+    def test_beam_poloidal_angle_changes_field(self):
+        """Ненулевой полоидальный угол наклоняет фронт и меняет поле."""
+        from plasma_fdtd3d.simulation import run
+
+        base = config.load_config("nano")
+        straight = run(prepare(base), base)
+        cfg = {**base, "source": {**base["source"], "poloidal_angle_deg": 20.0}}
+        tilted = run(prepare(cfg), cfg)
+        for name, arr in tilted.fields.items():
+            self.assertTrue(np.isfinite(arr).all(), name)
+        self.assertFalse(np.allclose(tilted.fields["Ey"], straight.fields["Ey"]))
+
     def test_gpu_name_logged(self):
         from plasma_fdtd3d.simulation import run
 

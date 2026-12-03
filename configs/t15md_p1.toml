@@ -29,6 +29,8 @@ offset_from_pml = 5        # src_x = pml_width[0] + offset
 waist_lambda = 2.0         # перетяжка пучка w0 = waist_lambda * lambda0
 amplitude = 0.05           # амплитуда источника
 ramp_steps = 60            # длительность плавного включения, шагов
+poloidal_angle_deg = 0.0   # входной полоидальный угол пучка (наклон фронта, +y)
+toroidal_angle_deg = 0.0   # тороидальный угол пучка (пока 0, на будущее)
 
 [absorber]
 pml_width = [20, 20, 0]    # толщина PML по осям [x, y, z], ячеек (0 = периодическая ось)

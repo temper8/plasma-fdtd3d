@@ -49,6 +49,20 @@ class TestConfigFigure(unittest.TestCase):
         self.assertFalse(any(ax.images for ax in box_axes(hatch)))
         self.assertTrue(all(ax.images for ax in box_axes(heat)))
 
+    def test_poloidal_angle_label(self):
+        def texts(fig):
+            return [t.get_text() for ax in fig.axes for t in ax.texts]
+
+        base = configviz.build_figure(config.load_config("nano"), "nano")
+        self.addCleanup(base.clear)
+        cfg = config.load_config("nano")
+        cfg["source"]["poloidal_angle_deg"] = 30.0
+        tilted = configviz.build_figure(cfg, "nano")
+        self.addCleanup(tilted.clear)
+
+        self.assertFalse(any("θ_p" in s for s in texts(base)))
+        self.assertTrue(any("θ_p" in s for s in texts(tilted)))
+
     def test_available_configs(self):
         names = configviz._available_configs()
         for name in ("default", "smoke", "nano", "t15md"):

@@ -258,9 +258,18 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     ax.text(Lx_cm * 0.85, 0, "B0 ∥ Z (⊙)", color="tab:blue", rotation=90,
             va="center", ha="center", fontsize=9)
     # Ось пучка: в плоскости X–Y видно только полоидальный наклон
-    _draw_beam_axis(ax, params.src_x * dx * 1e2,
-                    cfg["source"].get("poloidal_angle_deg", 0.0),
-                    Lx_cm * 0.92, Ly_cm * 0.45)
+    angle_p = cfg["source"].get("poloidal_angle_deg", 0.0)
+    sx_cm = params.src_x * dx * 1e2
+    _draw_beam_axis(ax, sx_cm, angle_p, Lx_cm * 0.92, Ly_cm * 0.45)
+    if abs(angle_p) > 1e-9:
+        # Подпись у начала стрелки (в вершине угла), в секторе между осью x и
+        # лучом — как принято обозначать угол.
+        th = math.radians(angle_p)
+        r = 0.20 * Ly_cm
+        ax.text(sx_cm + r * math.cos(th / 2.0), r * math.sin(th / 2.0),
+                f"θ_p = {angle_p:+.1f}°", color="tab:red", fontsize=9,
+                ha="left", va="center", clip_on=True,
+                bbox=dict(boxstyle="round", fc="white", ec="0.7", alpha=0.85))
     ax.set_title("Схема бокса (X–Y)")
     ax.set_xlabel("x, см")
     ax.set_ylabel("y, см")

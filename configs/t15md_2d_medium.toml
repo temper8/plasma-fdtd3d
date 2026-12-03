@@ -30,7 +30,7 @@ courant = 0.5      # число Куранта S
 freq = 60.0e9              # частота зондирования, Гц (lambda_0 = 5 мм)
 cells_per_wavelength = 20.0
 density_x_start = 0.015    # начало роста плотности, м
-density_gradient = 1.5e21  # градиент плотности, м^-4
+density_gradient = 0.2e21  # градиент плотности, м^-4
 nu = 1.0e8                 # частота столкновений, с^-1
 # b0 и b0_grad не заданы — вычисляются из установки (см. [tokamak]).
 
@@ -52,7 +52,7 @@ frame_every = 10           # сохранять кадр анимации каж
 fps = 30                   # частота кадров MP4
 # Компоненты, сохраняемые в fields.npz ([] — не сохранять поля):
 save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
-save_frames = true         # сохранять кадры центрального среза в fields.npz
+save_frames = false         # сохранять кадры центрального среза в fields.npz
 save_animation = true      # сохранять MP4
 show_plot = false          # открывать окно matplotlib в конце
 

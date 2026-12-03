@@ -206,18 +206,37 @@ def draw_config(fig, cfg, config_label=""):
     ax.set_ylabel("z, см")
     fig.colorbar(im, ax=ax, fraction=0.046)
 
-    # 5. Маска поглотителя (срез X–Y)
+    # 5. Схема бокса (X–Y) с маской поглотителя
     ax = fig.add_subplot(gs[1, 1])
-    im = ax.imshow(params.damping_mask[:, :, Nz // 2].T, origin="lower", aspect="auto",
-                   extent=[0, Lx * 1e2, y[0] * 1e2, y[-1] * 1e2], cmap="magma", vmin=0, vmax=1)
-    ax.set_title("Маска поглотителя (X–Y)")
-    ax.set_xlabel("x, см")
-    ax.set_ylabel("y, см")
-    fig.colorbar(im, ax=ax, fraction=0.046)
+    Ly_cm = Ny * dx * 1e2
+    mask_xy = params.damping_mask[:, :, Nz // 2]
+    # Диапазон берём по фактическим значениям маски: при damping = 0.015 она
+    # лежит в узком коридоре ~0.97…1.0, и при vmin=0/vmax=1 полосы PML
+    # неразличимы.
+    vmax = 1.0
+    vmin = float(mask_xy.min())
+    if vmax - vmin < 1e-6:      # поглощение отключено (все pml_width = 0)
+        vmin = vmax - 1e-3
+    im = ax.imshow(mask_xy.T, origin="lower", aspect="auto",
+                   extent=[0, Lx_cm, -Ly_cm / 2, Ly_cm / 2],
+                   cmap="magma", vmin=vmin, vmax=vmax)
+    ax.add_patch(Rectangle((0, -Ly_cm / 2), Lx_cm, Ly_cm, fill=False, ec="k", lw=1.5))
+    ax.axvline(params.src_x * dx * 1e2, color="tab:red", ls="--", lw=1.5,
+               label="источник", zorder=2)
+    ax.text(Lx_cm * 0.5, Ly_cm * 0.42, "B0 ∥ Z (⊙)", color="tab:blue",
+            ha="center", va="top", fontsize=9)
     # Ось пучка: в плоскости X–Y видно только полоидальный наклон
     _draw_beam_axis(ax, params.src_x * dx * 1e2,
                     cfg["source"].get("poloidal_angle_deg", 0.0),
-                    Lx_cm * 0.92, y[-1] * 1e2 * 0.9)
+                    Lx_cm * 0.92, Ly_cm * 0.45)
+    ax.set_title("Схема бокса (X–Y), маска поглотителя")
+    ax.set_xlabel("x, см")
+    ax.set_ylabel("y, см")
+    ax.set_xlim(-Lx_cm * 0.05, Lx_cm * 1.05)
+    ax.set_ylim(-Ly_cm * 0.6, Ly_cm * 0.6)
+    ax.legend(fontsize=8, loc="upper right")
+    cb = fig.colorbar(im, ax=ax, fraction=0.046)
+    cb.set_label("множитель поглотителя", fontsize=8)
 
     # 6. Текстовая сводка
     ax = fig.add_subplot(gs[1, 2])

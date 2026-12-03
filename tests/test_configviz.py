@@ -108,5 +108,49 @@ class TestConfigFigure(unittest.TestCase):
         self.assertTrue(any("Описание" in s for s in texts), texts)
 
 
+class TestCutoffStyle(unittest.TestCase):
+    """Цвет и подпись кривых отсечек берутся из уровней контуров (допуск 1 %)."""
+
+    LEVELS = [{"value": 4.46e19, "color": "#d95f02", "label": "O-отсечка"}]
+
+    def test_matched_level_takes_color_and_label(self):
+        color, label = configviz._cutoff_style(self.LEVELS, 4.4656e19,
+                                               "tab:orange", "O-мода")
+        self.assertEqual(color, "#d95f02")
+        self.assertEqual(label, "O-отсечка (4.46e19)")
+
+    def test_unmatched_keeps_defaults(self):
+        color, label = configviz._cutoff_style(self.LEVELS, 0.3e19,
+                                               "tab:green", "X-мода R")
+        self.assertEqual((color, label), ("tab:green", "X-мода R"))
+
+    def test_empty_color_keeps_default_color(self):
+        levels = [{"value": 0.3e19, "color": "", "label": "R-отсечка X-моды"}]
+        color, label = configviz._cutoff_style(levels, 0.2988e19,
+                                               "tab:green", "X-мода R")
+        self.assertEqual(color, "tab:green")
+        self.assertEqual(label, "R-отсечка X-моды (0.30e19)")
+
+    def test_matched_level_without_label_keeps_default_label(self):
+        levels = [{"value": 0.3e19, "color": "#1b9e77", "label": ""}]
+        color, label = configviz._cutoff_style(levels, 0.2988e19,
+                                               "tab:green", "X-мода R")
+        self.assertEqual((color, label), ("#1b9e77", "X-мода R"))
+
+    def test_nan_cutoff_does_not_match(self):
+        color, label = configviz._cutoff_style(self.LEVELS, float("nan"),
+                                               "tab:purple", "X-мода L")
+        self.assertEqual((color, label), ("tab:purple", "X-мода L"))
+
+    def test_dashboard_uses_config_cutoff_labels(self):
+        cfg = config.load_config("t15md_2d_medium")
+        fig = configviz.build_figure(cfg, "t15md_2d_medium")
+        self.addCleanup(fig.clear)
+        panel = [ax for ax in fig.axes if ax.get_title() == "Плотность и отсечки"][0]
+        labels = [text.get_text() for text in panel.get_legend().get_texts()]
+        self.assertIn("R-отсечка X-моды (0.30e19)", labels)
+        self.assertIn("O-мода", labels)  # O-отсечки в этом боксе нет — прежняя подпись
+
+
 if __name__ == "__main__":
     unittest.main()

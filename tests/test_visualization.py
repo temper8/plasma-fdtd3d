@@ -6,9 +6,10 @@ from types import SimpleNamespace
 import matplotlib.pyplot as plt
 import numpy as np
 
-from plasma_fdtd3d.visualization import (_contour_colors, _contour_levels,
-                                         _draw_density_contours, _final_title,
-                                         _resolve_range, _title_text)
+from plasma_fdtd3d.visualization import (_contour_colors, _contour_label,
+                                         _contour_levels, _draw_density_contours,
+                                         _final_title, _resolve_range,
+                                         _title_text)
 
 HISTORICAL = "3D FDTD в FP32: Отражение X-моды (60 ГГц)"
 
@@ -80,46 +81,67 @@ class TestResolveRange(unittest.TestCase):
 
 
 class TestContours(unittest.TestCase):
-    """Контуры плотности: уровни из конфига, цвета и подписи."""
+    """Контуры плотности: уровни из конфига, цвета и легенда."""
 
-    VIS = {"contour_levels": [0.3e19, 1.0e19, 4.46e19]}
+    VIS = {"contour_levels": [
+        {"value": 0.3e19, "color": "#1b9e77", "label": "R-отсечка X-моды"},
+        {"value": 1.0e19, "color": "", "label": ""},
+        {"value": 4.46e19, "color": "#d95f02", "label": "O-отсечка"},
+    ]}
 
     def test_levels_outside_ne_are_skipped(self):
         ne = np.array([[0.0, 1.2e19], [1.5e19, 2.0e19]])
-        self.assertEqual(_contour_levels(self.VIS, ne), [0.3e19, 1.0e19])
+        self.assertEqual(_contour_levels(self.VIS, ne),
+                         [{"value": 0.3e19, "color": "#1b9e77",
+                           "label": "R-отсечка X-моды"},
+                          {"value": 1.0e19, "color": "", "label": ""}])
 
     def test_level_at_maximum_is_skipped(self):
-        # уровень ровно на максимуме даёт вырожденный контур без подписи
+        # уровень ровно на максимуме даёт вырожденный контур
         ne = np.array([[0.0, 1.0e19]])
-        self.assertEqual(_contour_levels(self.VIS, ne), [0.3e19])
+        self.assertEqual([s["value"] for s in _contour_levels(self.VIS, ne)],
+                         [0.3e19])
+
+    def test_levels_are_sorted_by_value(self):
+        vis = {"contour_levels": [{"value": 2.0e19}, {"value": 0.3e19}]}
+        ne = np.array([[0.0, 3.0e19]])
+        self.assertEqual([s["value"] for s in _contour_levels(vis, ne)],
+                         [0.3e19, 2.0e19])
 
     def test_zero_density_has_no_levels(self):
         self.assertEqual(_contour_levels(self.VIS, np.zeros((2, 2))), [])
 
     def test_missing_key_has_no_levels(self):
+        # без ключа контуры не рисуются
         self.assertEqual(_contour_levels({}, np.array([[0.0, 1.0]])), [])
 
-    def test_colors_are_distinct_and_match_levels(self):
-        levels = [0.3e19, 1.0e19, 2.0e19]
-        colors = _contour_colors(levels)
-        self.assertEqual(len(colors), len(levels))
-        self.assertEqual(len(set(colors)), len(levels))
+    def test_colors_come_from_config_and_auto_otherwise(self):
+        specs = _contour_levels(self.VIS, np.array([[0.0, 2.0e19]]))
+        colors = _contour_colors(specs)
+        by_value = {spec["value"]: color for spec, color in zip(specs, colors)}
+        self.assertEqual(by_value[0.3e19], "#1b9e77")
+        self.assertNotIn(by_value[1.0e19], ("#1b9e77", "#d95f02"))
+        self.assertEqual(len(set(colors)), len(colors))
 
-    def test_single_level_has_single_color(self):
-        self.assertEqual(len(_contour_colors([1.0e19])), 1)
+    def test_label_text_includes_value(self):
+        self.assertEqual(_contour_label(
+            {"value": 0.3e19, "color": "", "label": "R-отсечка X-моды"}),
+            "R-отсечка X-моды (0.30e19)")
+        self.assertEqual(_contour_label({"value": 1.0e19, "color": "", "label": ""}),
+                         "1.00e19")
 
-    def test_levels_are_labelled_on_the_axes(self):
+    def test_legend_lists_levels_with_values(self):
         x = np.linspace(0.0, 10.0, 31)
         y = np.linspace(-5.0, 5.0, 31)
         ne = np.tile(np.linspace(0.0, 4.0e19, 31), (31, 1))
         fig, ax = plt.subplots()
         try:
             cs = _draw_density_contours(ax, x, y, ne, self.VIS)
+            # 4.46e19 выше максимума ne — не рисуется
             self.assertEqual(list(cs.levels), [0.3e19, 1.0e19])
-            labels = [text.get_text() for text in cs.labelTexts]
-            self.assertEqual(len(labels), 2)
-            self.assertIn("0.30e19", labels)
-            self.assertIn("1.00e19", labels)
+            labels = [text.get_text() for text in ax.get_legend().get_texts()]
+            self.assertEqual(labels, ["R-отсечка X-моды (0.30e19)", "1.00e19"])
+            self.assertFalse(cs.labelTexts)  # подписи только в легенде, не на линиях
         finally:
             plt.close(fig)
 
@@ -129,6 +151,7 @@ class TestContours(unittest.TestCase):
         try:
             self.assertIsNone(
                 _draw_density_contours(ax, x, x, np.zeros((11, 11)), self.VIS))
+            self.assertIsNone(ax.get_legend())
         finally:
             plt.close(fig)
 

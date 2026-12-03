@@ -13,6 +13,9 @@ DEFAULT_CONFIG = "default"
 # Значения необязательной секции [meta] по умолчанию
 META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": ""}
 
+# Поля записи уровня контуров в [visualization].contour_levels
+CONTOUR_LEVEL_KEYS = ("value", "color", "label")
+
 
 def resolve_config_path(name):
     """Преобразует имя конфига в путь внутри ``configs/`` (с расширением .toml)."""
@@ -46,6 +49,42 @@ def meta(cfg):
     дашборд ничего не добавляется.
     """
     return {**META_DEFAULTS, **cfg.get("meta", {})}
+
+
+def normalize_contour_levels(raw):
+    """Приводит ``[visualization].contour_levels`` к записям ``{value, color, label}``.
+
+    Уровень задаётся таблицей ``{ value = ..., color = ..., label = ... }``:
+    ``value`` — плотность в м⁻³ (обязательна), ``color`` — цвет линии (пустая
+    строка — автоматический цвет из палитры визуализации), ``label`` — подпись
+    для легенды (пустая — только значение). Для совместимости принимается и
+    старый вид — список чисел: он даёт уровень без цвета и подписи.
+
+    Неизвестный ключ записи или отсутствие ``value`` — ошибка: опечатка в имени
+    поля иначе молча потерялась бы.
+    """
+    if not isinstance(raw, (list, tuple)):
+        raise ValueError("contour_levels должен быть списком уровней")
+    specs = []
+    for item in raw:
+        if isinstance(item, dict):
+            unknown = sorted(set(item) - set(CONTOUR_LEVEL_KEYS))
+            if unknown:
+                raise ValueError(f"Неизвестный ключ contour_levels: {unknown}")
+            if "value" not in item:
+                raise ValueError("Запись contour_levels должна содержать ключ 'value'")
+            value = item["value"]
+            color, label = item.get("color", ""), item.get("label", "")
+        else:
+            value, color, label = item, "", ""
+        specs.append({"value": float(value), "color": str(color), "label": str(label)})
+    return specs
+
+
+def contour_levels(cfg):
+    """Уровни контуров плотности из ``[visualization]`` (см. ``normalize_contour_levels``)."""
+    vis = cfg.get("visualization", {})
+    return normalize_contour_levels(vis.get("contour_levels", []))
 
 
 def resolve_physics(cfg):

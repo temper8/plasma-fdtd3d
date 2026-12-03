@@ -268,5 +268,50 @@ class TestPlasma2DConfig(unittest.TestCase):
                 self.assertGreater(float(params.ne.max()), 0.0)
 
 
+class TestContourLevels(unittest.TestCase):
+    """Нормализация ``[visualization].contour_levels``: записи ``{value, color, label}``."""
+
+    def test_tables_are_normalized(self):
+        raw = [{"value": 0.3e19, "color": "#1b9e77", "label": "R-отсечка X-моды"}]
+        self.assertEqual(config.normalize_contour_levels(raw), raw)
+
+    def test_defaults_are_filled(self):
+        self.assertEqual(config.normalize_contour_levels([{"value": 1.0e19}]),
+                         [{"value": 1.0e19, "color": "", "label": ""}])
+
+    def test_plain_numbers_are_accepted(self):
+        self.assertEqual(config.normalize_contour_levels([1.5e19]),
+                         [{"value": 1.5e19, "color": "", "label": ""}])
+
+    def test_missing_value_is_an_error(self):
+        with self.assertRaises(ValueError):
+            config.normalize_contour_levels([{"color": "#1b9e77"}])
+
+    def test_unknown_key_is_an_error(self):
+        with self.assertRaises(ValueError):
+            config.normalize_contour_levels([{"value": 1e19, "colour": "#1b9e77"}])
+
+    def test_non_list_is_an_error(self):
+        with self.assertRaises(ValueError):
+            config.normalize_contour_levels(1.5e19)
+
+    def test_contour_levels_reads_visualization_section(self):
+        cfg = {"visualization": {"contour_levels": [1.5e19]}}
+        self.assertEqual(config.contour_levels(cfg),
+                         [{"value": 1.5e19, "color": "", "label": ""}])
+        self.assertEqual(config.contour_levels({}), [])
+
+    def test_all_repo_configs_use_level_records(self):
+        """Каждый конфиг переведён на записи; цвет — hex, отсечки подписаны."""
+        for name in ALL_CONFIGS:
+            with self.subTest(config=name):
+                specs = config.contour_levels(config.load_config(name))
+                self.assertTrue(specs, f"{name}: нет уровней контуров")
+                for spec in specs:
+                    self.assertEqual(set(spec), {"value", "color", "label"})
+                    self.assertGreater(spec["value"], 0.0)
+                    self.assertTrue(spec["color"].startswith("#"), name)
+
+
 if __name__ == "__main__":
     unittest.main()

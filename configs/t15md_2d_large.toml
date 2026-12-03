@@ -60,7 +60,14 @@ show_plot = false          # открывать окно matplotlib в конц�
 [visualization]
 vmin = -0.6
 vmax = 0.6
-contour_levels = [0.3e19, 1.0e19, 2.0e19, 3.0e19, 4.46e19]  # контуры плотности (4.46e19 — O-отсечка)
+# Уровни контуров плотности: value (м⁻³), color (hex), label (подпись в легенде)
+contour_levels = [
+    { value = 0.3e19,   color = "#1b9e77", label = "R-отсечка X-моды" },
+    { value = 1.0e19,   color = "#7570b3", label = "" },
+    { value = 2.0e19,   color = "#e6ab02", label = "" },
+    { value = 3.0e19,   color = "#66a61e", label = "" },
+    { value = 4.46e19,  color = "#d95f02", label = "O-отсечка" },
+]
 
 [compute]
 threads_per_block = [8, 8, 8]

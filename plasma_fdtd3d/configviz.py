@@ -19,11 +19,14 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
-from .config import (CONFIG_DIR, DEFAULT_CONFIG, load_config, meta,
-                     resolve_config_path, resolve_physics)
+from .config import (CONFIG_DIR, DEFAULT_CONFIG, contour_levels, load_config,
+                     meta, resolve_config_path, resolve_physics)
 from .plasma import E_CHARGE, EPS0, M_E, prepare
 
 C = 2.99792458e8
+
+# Относительный допуск сопоставления уровня контуров с плотностью отсечки
+CUTOFF_MATCH_RTOL = 0.01
 
 
 def o_mode_cutoff_density(freq):
@@ -42,6 +45,25 @@ def x_mode_cutoff_densities(freq, B0):
     omega_ce = E_CHARGE * np.asarray(B0, dtype=np.float64) / M_E
     coef = EPS0 * M_E / E_CHARGE**2
     return coef * omega * (omega - omega_ce), coef * omega * (omega + omega_ce)
+
+
+def _cutoff_style(levels, value, color, label):
+    """Цвет и подпись кривой отсечки: из совпавшего уровня контуров, иначе прежние.
+
+    Уровень считается той же отсечкой, если его ``value`` совпадает с плотностью
+    отсечки ``value`` с относительной точностью ``CUTOFF_MATCH_RTOL``: тогда
+    кривая берёт из конфига цвет (пустой — прежний) и подпись вида
+    ``label (значение)``. Иначе остаются ``color`` и ``label`` по умолчанию.
+    """
+    spec = None
+    for level in levels:
+        if abs(level["value"] - value) <= CUTOFF_MATCH_RTOL * abs(value):
+            spec = level
+            break
+    if spec is None or not spec["label"]:
+        return (spec["color"] or color) if spec else color, label
+    return (spec["color"] or color,
+            f"{spec['label']} ({spec['value'] / 1e19:.2f}e19)")
 
 
 def _pml_width(cfg):
@@ -216,15 +238,21 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     ax.set_ylim(-Lz_cm * 0.6, Lz_cm * 0.6)
     ax.legend(fontsize=8, loc="upper right")
 
-    # 2. Профиль плотности и отсечки
+    # 2. Профиль плотности и отсечки: цвета и подписи кривых берутся из уровней
+    # контуров, если те совпали с плотностью отсечки (см. _cutoff_style)
     ax = fig.add_subplot(gs[0, 1])
+    levels = contour_levels(cfg)
+    neR0, neL0 = float(neR[0]), float(neL[0])  # отсечки на внутреннем крае (x = 0)
+    colorO, labelO = _cutoff_style(levels, neO, "tab:orange", "O-мода")
+    colorR, labelR = _cutoff_style(levels, neR0, "tab:green", "X-мода R")
+    colorL, labelL = _cutoff_style(levels, neL0, "tab:purple", "X-мода L")
     ax.plot(x * 1e2, ne / 1e19, "k", lw=1.5, label="ne(x)")
-    ax.axhline(neO / 1e19, color="tab:orange", ls=":", label="O-мода")
-    ax.plot(x * 1e2, neR / 1e19, color="tab:green", ls="--", label="X-мода R")
-    ax.plot(x * 1e2, neL / 1e19, color="tab:purple", ls="--", label="X-мода L")
-    for curve, level, color in ((ne, neO, "tab:orange"),
-                                (ne, neR, "tab:green"),
-                                (ne, neL, "tab:purple")):
+    ax.axhline(neO / 1e19, color=colorO, ls=":", label=labelO)
+    ax.plot(x * 1e2, neR / 1e19, color=colorR, ls="--", label=labelR)
+    ax.plot(x * 1e2, neL / 1e19, color=colorL, ls="--", label=labelL)
+    for curve, level, color in ((ne, neO, colorO),
+                                (ne, neR, colorR),
+                                (ne, neL, colorL)):
         for xc in _crossings(x, curve, level):
             ax.plot(xc * 1e2, np.interp(xc, x, ne) / 1e19, "o", color=color, ms=5)
     ax.set_title("Плотность и отсечки")

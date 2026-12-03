@@ -19,6 +19,8 @@
 | `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — все пустые строки. |
 | `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from`. |
 | `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом необязательной `[tokamak]`: без неё — как есть; с `machine` — добавляет `b0 = B0`, `b0_grad = 1/R0` (явные ключи `[physics]` переопределяют). Пустая `[tokamak]` → `ValueError`. |
+| `normalize_contour_levels(raw) -> list[dict]` | Приводит `contour_levels` к записям `{value, color, label}`; старый список чисел тоже принимается. Неизвестный ключ записи или отсутствие `value` → `ValueError`. |
+| `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
 | `parse_args(argv=None) -> Namespace` | `argparse` с одним позиционным аргументом `config` (необязательный, по умолчанию `default`). |
 
 Пример:
@@ -129,16 +131,18 @@ src_profile, src_cos, src_sin`.
 | `plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None) -> str` | Финальный срез `Ey` с контурами плотности; сохраняет PNG и/или показывает окно. |
 | `_title_text(title, params, suffix=None) -> str` | Заголовок графика: `title` из `[meta]` или исторический авто-текст; `suffix` — например, номер шага. |
 | `_final_title(title, params) -> str` | Заголовок финального PNG: заданный `title` либо исторический «… от замагниченной плазмы». |
-| `_contour_levels(vis, ne_slice) -> list[float]` | Уровни контуров из `[visualization].contour_levels`, попадающие в диапазон `ne`; внедиапазонные пропускаются. |
-| `_contour_colors(levels) -> list` | По цвету на уровень: точки `CONTOUR_CMAP` в диапазоне `CONTOUR_COLOR_RANGE`. |
-| `_draw_density_contours(ax, contour_x, contour_y, ne_slice, vis)` | Штриховые цветные контуры плотности с подписями (`clabel`, значения в `1e19 м⁻³`); без уровней возвращает `None`. |
+| `_contour_levels(vis, ne_slice) -> list[dict]` | Уровни контуров из `[visualization].contour_levels` (`{value, color, label}`), попадающие в диапазон `ne`; внедиапазонные пропускаются, список отсортирован по `value`. |
+| `_contour_colors(specs) -> list` | По цвету на уровень: из записи, а для пустого — точки `CONTOUR_CMAP` в диапазоне `CONTOUR_COLOR_RANGE`. |
+| `_contour_label(spec) -> str` | Подпись уровня для легенды: `label (значение)` или только значение. |
+| `_draw_density_contours(ax, contour_x, contour_y, ne_slice, vis)` | Штриховые цветные контуры плотности с легендой в углу; без уровней возвращает `None`. |
 
 Вспомогательная `_axes(params)` возвращает `extent` и координаты для контуров
 (в сантиметрах). Обе рисующие функции получают секции `[visualization]` (шкала,
 контуры) и `[meta]` (заголовок) целиком; пустой `meta["title"]` даёт прежние
 заголовки. Контуры плотности в обоих случаях рисует общая
-`_draw_density_contours`: цвета — срез colormap `CONTOUR_CMAP` (по одному на
-уровень), подписи — значения уровней, внедиапазонные уровни пропускаются.
+`_draw_density_contours`: цвета и подписи — из записей `contour_levels` (для
+пустого цвета — срез colormap `CONTOUR_CMAP`), подписи — в легенде в углу
+(`CONTOUR_LEGEND_LOC`), внедиапазонные уровни пропускаются.
 
 ---
 
@@ -151,6 +155,8 @@ src_profile, src_cos, src_sin`.
 | --- | --- |
 | `o_mode_cutoff_density(freq) -> float` | Плотность O-модной отсечки `ε₀mₑω²/e²`. |
 | `x_mode_cutoff_densities(freq, B0) -> (ne_R, ne_L)` | Плотности R- и L-отсечек X-моды для локального `B0`. |
+| `CUTOFF_MATCH_RTOL` | Относительный допуск (1 %) сопоставления уровня контуров с плотностью отсечки. |
+| `_cutoff_style(levels, value, color, label) -> (color, label)` | Цвет и подпись кривой отсечки: из совпавшего уровня контуров, иначе прежние (см. `CUTOFF_MATCH_RTOL`). |
 | `draw_config(fig, cfg, config_label="", show_absorber_heatmap=False)` | Рисует 6 панелей в готовую `Figure`. |
 | `build_figure(cfg, config_label="", show_absorber_heatmap=False) -> Figure` | Новая фигура без GUI (для тестов/сохранения PNG). |
 | `ConfigViewer(name)` | Приложение Tkinter: список конфигов, кнопка «Обновить», чекбокс «Поглотитель тепловой картой», встроенная фигура и панель навигации. |
@@ -164,6 +170,9 @@ src_profile, src_cos, src_sin`.
 Если задан `[meta].title`, заголовок дашборда подписывается
 `<title> — <конфиг>`, а в текстовую сводку добавляются строки «Имя»,
 «Описание» и «Производный» (`derived_from`); без `[meta]` вывод прежний.
+Кривые отсечек берут цвет и подпись из `contour_levels`, если уровень совпал с
+плотностью отсечки: так один и тот же уровень выглядит одинаково в дашборде и
+на полевых графиках.
 
 ---
 

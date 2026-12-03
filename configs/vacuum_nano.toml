@@ -66,7 +66,13 @@ show_plot = false          # открывать окно matplotlib в конц�
 [visualization]
 vmin = -0.3
 vmax = 0.3
-contour_levels = [1.5e19, 3.0e19, 4.46e19]  # при ne == 0 контуры не рисуются
+# Уровни контуров плотности: value (м⁻³), color (hex), label (подпись в легенде)
+# при ne == 0 контуры не рисуются
+contour_levels = [
+    { value = 1.5e19,   color = "#7570b3", label = "" },
+    { value = 3.0e19,   color = "#66a61e", label = "" },
+    { value = 4.46e19,  color = "#d95f02", label = "O-отсечка" },
+]
 
 [compute]
 threads_per_block = [8, 8, 8]

@@ -42,7 +42,9 @@ cfg = load_config("smoke")
 ## `kernels.py`
 
 Ядра Numba CUDA MLIR (`numba_cuda_mlir`). Все массивы — трёхмерные, форма `(Nx, Ny, Nz)`, тип `float32`.
-Сетка потоков задаётся как `cuda.grid(3)`.
+Сетка потоков задаётся как `cuda.grid(3)`, причём быстрая ось потока (`x`)
+направлена вдоль непрерывной оси `Z`: `k, j, i = cuda.grid(3)` — соседние потоки
+варпа читают соседние адреса. Сетка блоков считается как `(⌈Nz/bx⌉, ⌈Ny/by⌉, ⌈Nx/bz⌉)`.
 
 | Ядро | Назначение |
 | --- | --- |
@@ -91,7 +93,7 @@ src_profile`.
 
 ### `run(params, cfg) -> SimResult`
 
-1. Вычисляет сетку блоков по `threads_per_block`.
+1. Вычисляет сетку блоков `(⌈Nz/bx⌉, ⌈Ny/by⌉, ⌈Nx/bz⌉)` по `threads_per_block`.
 2. Аллоцирует поля и коэффициенты в VRAM (`cupy.zeros` / `cupy.asarray`, FP32).
 3. Прогревает JIT (`update_B_kernel` + `cuda.synchronize()`).
 4. Выполняет временной цикл из `n_steps` шагов (три ядра на шаг), собирает

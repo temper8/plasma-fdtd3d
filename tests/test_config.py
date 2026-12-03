@@ -2,12 +2,15 @@
 
 import unittest
 
+import numpy as np
+
 from plasma_fdtd3d import config
 
 
 class TestConfig(unittest.TestCase):
     def test_load_all_configs(self):
-        for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano"):
+        for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano",
+                     "vacuum_a15"):
             cfg = config.load_config(name)
             for section in ("grid", "time", "physics", "source", "absorber",
                             "output", "visualization", "compute", "logging"):
@@ -80,8 +83,13 @@ class TestResolvePhysics(unittest.TestCase):
 class TestVacuumConfig(unittest.TestCase):
     """Контрольные прогоны без плазмы: ne == 0 и та же геометрия, что у базы."""
 
-    # Полноразмерная пара и быстрый nano-аналог
-    PAIRS = (("vacuum", "default"), ("vacuum_nano", "nano"))
+    # Полноразмерная пара, быстрый nano-аналог и наклонный вариант
+    PAIRS = (("vacuum", "default"), ("vacuum_nano", "nano"),
+             ("vacuum_a15", "default"))
+
+    # Секции, которые должны совпадать у вариантов вакуумного конфига
+    SECTIONS = ("grid", "time", "physics", "source", "absorber", "output",
+                "compute", "logging")
 
     def test_all_configs_have_no_plasma(self):
         from plasma_fdtd3d.plasma import prepare
@@ -107,6 +115,34 @@ class TestVacuumConfig(unittest.TestCase):
         for name, _ in self.PAIRS:
             with self.subTest(config=name):
                 self.assertTrue(config.load_config(name)["visualization"]["title"])
+
+    def test_a15_differs_only_in_poloidal_angle(self):
+        """vacuum_a15 — это vacuum ровно с одним изменённым параметром."""
+        diff = {}
+        for section in self.SECTIONS:
+            base = config.load_config("vacuum")[section]
+            tilted = config.load_config("vacuum_a15")[section]
+            for key in set(base) | set(tilted):
+                if base.get(key) != tilted.get(key):
+                    diff[f"{section}.{key}"] = (base.get(key), tilted.get(key))
+        self.assertEqual(diff, {"source.poloidal_angle_deg": (0.0, 15.0)})
+
+    def test_a15_tilts_the_wavefront_in_vacuum(self):
+        """Наклон меняет фазу фронта, но не амплитудный профиль и не плотность."""
+        from plasma_fdtd3d.plasma import prepare
+
+        flat = prepare(config.load_config("vacuum"))
+        tilted = prepare(config.load_config("vacuum_a15"))
+        self.assertEqual(float(tilted.ne.max()), 0.0)
+        self.assertEqual(float(tilted.wp2_eff.max()), 0.0)
+        # Угол задаётся поперечной фазой источника (src_cos/src_sin), а не
+        # гауссовым профилем амплитуды — см. plasma.py.
+        self.assertTrue(np.array_equal(flat.src_profile, tilted.src_profile))
+        self.assertTrue(np.allclose(flat.src_sin, 0.0))  # при 0° фаза нулевая
+        self.assertFalse(np.allclose(tilted.src_sin, 0.0))
+        self.assertFalse(np.allclose(flat.src_cos, tilted.src_cos))
+        self.assertEqual((tilted.Nx, tilted.Ny, tilted.Nz),
+                         (flat.Nx, flat.Ny, flat.Nz))
 
 
 if __name__ == "__main__":

@@ -227,7 +227,7 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     ax.set_ylabel("B0, Тл")
 
     # 4. Профиль пучка источника
-    ax = fig.add_subplot(gs[1, 0])
+    ax = fig.add_subplot(gs[1, 1])
     im = ax.imshow(params.src_profile, origin="lower", aspect="auto",
                    extent=[y[0] * 1e2, y[-1] * 1e2, z[0] * 1e2, z[-1] * 1e2], cmap="viridis")
     ax.set_title("Пучок источника src_profile(y,z)")
@@ -236,7 +236,7 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     fig.colorbar(im, ax=ax, fraction=0.046)
 
     # 5. Схема бокса (X–Y)
-    ax = fig.add_subplot(gs[1, 1])
+    ax = fig.add_subplot(gs[1, 0])
     Ly_cm = Ny * dx * 1e2
     pwx, pwy = px * dx * 1e2, py * dx * 1e2
     ax.add_patch(Rectangle((0, -Ly_cm / 2), Lx_cm, Ly_cm, fill=False, ec="k", lw=1.5,

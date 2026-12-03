@@ -65,8 +65,35 @@ class TestConfigFigure(unittest.TestCase):
 
     def test_available_configs(self):
         names = configviz._available_configs()
-        for name in ("default", "smoke", "nano", "t15md"):
+        for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano", "t15md"):
             self.assertIn(name, names)
+
+    def test_title_from_config(self):
+        """[visualization].title идёт в заголовок дашборда и в сводку."""
+        cfg = config.load_config("nano")
+        cfg["visualization"]["title"] = "Проверка описания"
+        fig = configviz.build_figure(cfg, "nano")
+        self.addCleanup(fig.clear)
+        self.assertIn("Проверка описания", fig.get_suptitle())
+        texts = [t.get_text() for ax in fig.axes for t in ax.texts]
+        self.assertTrue(any("Проверка описания" in s for s in texts), texts)
+
+    def test_title_absent_keeps_historical_header(self):
+        cfg = config.load_config("nano")
+        cfg["visualization"].pop("title", None)
+        fig = configviz.build_figure(cfg, "nano")
+        self.addCleanup(fig.clear)
+        self.assertTrue(fig.get_suptitle().startswith("Параметры расчёта"))
+        texts = [t.get_text() for ax in fig.axes for t in ax.texts]
+        self.assertFalse(any("Описание" in s for s in texts), texts)
+        self.assertTrue(any("Конфигурация : nano" in s for s in texts), texts)
+
+    def test_vacuum_title_in_header_and_summary(self):
+        fig = configviz.build_figure(config.load_config("vacuum"), "vacuum")
+        self.addCleanup(fig.clear)
+        self.assertTrue(fig.get_suptitle().startswith("Вакуум"), fig.get_suptitle())
+        texts = [t.get_text() for ax in fig.axes for t in ax.texts]
+        self.assertTrue(any("Описание" in s for s in texts), texts)
 
 
 if __name__ == "__main__":

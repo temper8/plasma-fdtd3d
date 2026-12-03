@@ -9,6 +9,29 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FuncAnimation
 
+# Исторический (при отсутствии [visualization].title) предмет заголовка графиков
+DEFAULT_TITLE_SUBJECT = "3D FDTD в FP32: Отражение X-моды"
+
+
+def _title_text(title, params, suffix=None):
+    """Заголовок графика: ``title`` из ``[visualization]`` или исторический авто-текст.
+
+    Пустой ``title`` (ключ не задан) даёт прежний заголовок, поэтому старые
+    конфиги выводят ровно то же, что и раньше. ``suffix`` (например,
+    ``шаг 120``) добавляется через запятую.
+    """
+    text = f"{title or DEFAULT_TITLE_SUBJECT} ({params.freq / 1e9:.0f} ГГц)"
+    return f"{text}, {suffix}" if suffix else text
+
+
+def _final_title(vis, params):
+    """Заголовок финального PNG: пользовательский либо исторический с плазмой."""
+    title = vis.get("title", "")
+    if title:
+        return _title_text(title, params)
+    return (f"{DEFAULT_TITLE_SUBJECT} ({params.freq / 1e9:.0f} ГГц) "
+            f"от замагниченной плазмы")
+
 
 def _axes(params):
     """Возвращает extent и координаты для контуров плотности (в см)."""
@@ -50,7 +73,7 @@ def _resolve_range(vis, *arrays):
 def save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps):
     """Сохраняет анимацию центрального среза Ey в ``ey_animation.mp4``."""
     extent, contour_x, contour_y = _axes(params)
-    freq_ghz = params.freq / 1e9
+    title = vis.get("title", "")
 
     vmin, vmax = _resolve_range(vis, frames)
     fig, ax = plt.subplots(figsize=(10, 4.5))
@@ -63,18 +86,17 @@ def save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps):
     ax.set_xlabel('X (см) — направление вглубь плазмы')
     ax.set_ylabel('Y (см)')
 
-    def title(idx):
-        return (f'3D FDTD в FP32: Отражение X-моды ({freq_ghz:.0f} ГГц), '
-                f'шаг {idx * frame_every}')
+    def frame_title(idx):
+        return _title_text(title, params, suffix=f'шаг {idx * frame_every}')
 
     def update(idx):
         im.set_array(frames[idx].T)
-        ax.set_title(title(idx))
+        ax.set_title(frame_title(idx))
         return (im,)
 
     # Заголовок ставим до tight_layout, иначе он не попадает в расчёт
     # компоновки и уезжает за верхнюю границу фигуры.
-    ax.set_title(title(0))
+    ax.set_title(frame_title(0))
     anim = FuncAnimation(fig, update, frames=len(frames), interval=1000.0 / fps, blit=False)
     fig.tight_layout()
     path = os.path.join(run_dir, 'ey_animation.mp4')
@@ -95,7 +117,7 @@ def plot_final(ey_slice, ne_slice, params, vis, show=False, save_path=None):
                 colors='black', linestyles='--')
     plt.xlabel('X (см) — направление вглубь плазмы')
     plt.ylabel('Y (см)')
-    plt.title(f'3D FDTD в FP32: Отражение X-моды ({params.freq/1e9:.0f} ГГц) от замагниченной плазмы')
+    plt.title(_final_title(vis, params))
     plt.tight_layout()
 
     if save_path:

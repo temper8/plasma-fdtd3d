@@ -38,6 +38,11 @@ def main(argv=None):
     output.copy_config(resolve_config_path(args.config), run_dir)
     logger.info("Папка результатов: %s", run_dir)
 
+    # Описание расчёта из [visualization].title идёт в лог и в заголовки графиков
+    title = cfg.get("visualization", {}).get("title", "")
+    if title:
+        logger.info("Описание расчёта: %s", title)
+
     params = prepare(cfg)
     n_cells = params.Nx * params.Ny * params.Nz
     logger.info("Сетка: %dx%dx%d = %.2f млн ячеек",

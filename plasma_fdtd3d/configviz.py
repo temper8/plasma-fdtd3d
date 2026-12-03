@@ -118,8 +118,13 @@ def _summary_text(cfg, params, config_label):
     x = np.arange(Nx) * dx
     B0x = physics["b0"] / (1.0 + physics["b0_grad"] * x)
     neR0, neL0 = x_mode_cutoff_densities(params.freq, B0x[0])
+    title = cfg.get("visualization", {}).get("title", "")
     lines = [
         f"Конфигурация : {config_label}",
+    ]
+    if title:  # заголовок из [visualization].title — только если задан
+        lines.append(f"Описание     : {title}")
+    lines += [
         f"Установка    : {machine}",
         f"Сетка        : {Nx} x {Ny} x {Nz} = {n_cells / 1e6:.2f} млн ячеек",
         f"Домен        : {Nx * dx * 1e2:.2f} x {Ny * dx * 1e2:.2f} x {Nz * dx * 1e2:.2f} см",
@@ -163,7 +168,10 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     neR = np.where(np.asarray(B0x) * E_CHARGE / M_E < 2.0 * math.pi * params.freq, neR, np.nan)
 
     fig.clear()
-    fig.suptitle(f"Параметры расчёта: {config_label}", fontsize=13)
+    # Заголовок дашборда: описание расчёта из [visualization].title (если задано)
+    title = cfg.get("visualization", {}).get("title", "")
+    fig.suptitle(f"{title} — {config_label}" if title
+                 else f"Параметры расчёта: {config_label}", fontsize=13)
     gs = fig.add_gridspec(2, 3)
 
     # 1. Схема бокса (X–Z)

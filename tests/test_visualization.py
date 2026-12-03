@@ -1,10 +1,35 @@
 """Тесты автоматического выбора диапазона шкалы поля (``_resolve_range``)."""
 
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
 
-from plasma_fdtd3d.visualization import _resolve_range
+from plasma_fdtd3d.visualization import _final_title, _resolve_range, _title_text
+
+HISTORICAL = "3D FDTD в FP32: Отражение X-моды (60 ГГц)"
+
+
+class TestTitles(unittest.TestCase):
+    """[visualization].title в заголовках графиков; пустое значение — как раньше."""
+
+    def setUp(self):
+        self.params = SimpleNamespace(freq=60e9)
+
+    def test_empty_title_keeps_historical_text(self):
+        self.assertEqual(_title_text("", self.params), HISTORICAL)
+        self.assertEqual(_title_text("", self.params, suffix="шаг 120"),
+                         HISTORICAL + ", шаг 120")
+        self.assertEqual(_final_title({}, self.params),
+                         HISTORICAL + " от замагниченной плазмы")
+
+    def test_custom_title_replaces_subject(self):
+        vis = {"title": "Вакуум: ne == 0"}
+        self.assertEqual(_title_text(vis["title"], self.params),
+                         "Вакуум: ne == 0 (60 ГГц)")
+        self.assertEqual(_title_text(vis["title"], self.params, suffix="шаг 120"),
+                         "Вакуум: ne == 0 (60 ГГц), шаг 120")
+        self.assertEqual(_final_title(vis, self.params), "Вакуум: ne == 0 (60 ГГц)")
 
 
 class TestResolveRange(unittest.TestCase):

@@ -125,9 +125,13 @@ src_profile, src_cos, src_sin`.
 | --- | --- |
 | `save_animation(run_dir, frames, ne_slice, params, vis, frame_every, fps) -> str` | Собирает `FuncAnimation` и сохраняет `ey_animation.mp4`. |
 | `plot_final(ey_slice, ne_slice, params, vis, show=False, save_path=None) -> str` | Финальный срез `Ey` с контурами плотности; сохраняет PNG и/или показывает окно. |
+| `_title_text(title, params, suffix=None) -> str` | Заголовок графика: `title` из `[visualization]` или исторический авто-текст; `suffix` — например, номер шага. |
+| `_final_title(vis, params) -> str` | Заголовок финального PNG: пользовательский либо исторический «… от замагниченной плазмы». |
 
 Вспомогательная `_axes(params)` возвращает `extent` и координаты для контуров
-(в сантиметрах).
+(в сантиметрах). Обе рисующие функции берут описание расчёта из
+`vis["title"]` (ключ `[visualization].title`); пустое значение или отсутствие
+ключа даёт прежние заголовки.
 
 ---
 
@@ -150,6 +154,9 @@ src_profile, src_cos, src_sin`.
 текстовая сводка. Поглотитель на схемах рисуется штриховкой, либо тепловой
 картой маски (через `show_absorber_heatmap=True`; в GUI — чекбоксом). Рисуется
 через `prepare()`, поэтому совпадает с параметрами расчёта (включая `[tokamak]`).
+Если задан `[visualization].title`, заголовок дашборда подписывается
+`<title> — <конфиг>`, а в текстовую сводку добавляется строка «Описание»; без
+ключа вывод прежний.
 
 ---
 
@@ -157,3 +164,4 @@ src_profile, src_cos, src_sin`.
 
 Точка входа `python -m plasma_fdtd3d [config]`. Функция `main(argv=None)`
 связывает модули: `parse_args → load_config → prepare → run → output/visualization`.
+Если в конфиге задан `[visualization].title`, он пишется в лог при старте.

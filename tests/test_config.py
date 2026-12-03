@@ -7,7 +7,7 @@ from plasma_fdtd3d import config
 
 class TestConfig(unittest.TestCase):
     def test_load_all_configs(self):
-        for name in ("default", "smoke", "nano"):
+        for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano"):
             cfg = config.load_config(name)
             for section in ("grid", "time", "physics", "source", "absorber",
                             "output", "visualization", "compute", "logging"):
@@ -75,6 +75,38 @@ class TestResolvePhysics(unittest.TestCase):
         physics = config.resolve_physics(cfg)
         machine = config.load_machine(cfg["tokamak"]["machine"])
         self.assertAlmostEqual(physics["b0"], machine["B0"])
+
+
+class TestVacuumConfig(unittest.TestCase):
+    """Контрольные прогоны без плазмы: ne == 0 и та же геометрия, что у базы."""
+
+    # Полноразмерная пара и быстрый nano-аналог
+    PAIRS = (("vacuum", "default"), ("vacuum_nano", "nano"))
+
+    def test_all_configs_have_no_plasma(self):
+        from plasma_fdtd3d.plasma import prepare
+
+        for name, _ in self.PAIRS:
+            with self.subTest(config=name):
+                params = prepare(config.load_config(name))
+                self.assertEqual(float(params.ne.max()), 0.0)
+                self.assertEqual(float(params.wp2_eff.max()), 0.0)
+
+    def test_vacuum_matches_base_geometry(self):
+        from plasma_fdtd3d.plasma import prepare
+
+        for name, base_name in self.PAIRS:
+            with self.subTest(config=name, base=base_name):
+                vacuum = prepare(config.load_config(name))
+                base = prepare(config.load_config(base_name))
+                for attr in ("Nx", "Ny", "Nz", "n_steps", "dx", "dt", "S", "src_x"):
+                    self.assertEqual(getattr(vacuum, attr), getattr(base, attr), attr)
+                self.assertEqual(vacuum.periodic, base.periodic)
+
+    def test_configs_have_title(self):
+        for name, _ in self.PAIRS:
+            with self.subTest(config=name):
+                self.assertTrue(config.load_config(name)["visualization"]["title"])
 
 
 if __name__ == "__main__":

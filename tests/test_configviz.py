@@ -4,6 +4,13 @@ import os
 import tempfile
 import unittest
 
+import matplotlib
+
+# Неинтерактивный бэкенд фиксируется здесь явно (как и в `test_visualization`):
+# сам файл тестов «без GUI», а бэкенд по умолчанию на Windows — TkAgg, и
+# figure() начинает создавать окна.
+matplotlib.use("Agg")
+
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
 from plasma_fdtd3d import config, configviz

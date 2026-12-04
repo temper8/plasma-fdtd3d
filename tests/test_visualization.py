@@ -6,6 +6,14 @@ import warnings
 from types import SimpleNamespace
 from unittest import mock
 
+import matplotlib
+
+# Бэкенд фиксируется до импорта pyplot: GUI-бэкенд (TkAgg по умолчанию) даёт
+# окна, из-за которых `unittest discover` подвешивается, а проверки размера
+# канваса в `test_plot_final_uses_the_adapted_canvas` разбираются иначе
+# (канвас 6.4×4.8 дюйма вместо адаптивного размера).
+matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.text import Annotation

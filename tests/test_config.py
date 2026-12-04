@@ -21,10 +21,13 @@ DERIVED_DIFFS = {
              "grid.Ny": (200, 32), "grid.Nz": (200, 16),
              "source.ramp_steps": (60, 5), "time.n_steps": (900, 30)},
     "smoke": {"absorber.pml_width": (20, [20, 20, 0]), "grid.Nz": (200, 16)},
-    "t15md": {"physics.b0": (1.8, None), "physics.b0_grad": (0.3, None)},
-    # Лестница t15md_2d_* целиком считает на density_gradient = 0.2e21: малый
-    # и большой боксы отличаются от среднего только сеткой, а vacuum_2d —
-    # тем, что градиент обнулён.
+    # У семейства Т-15МД плотность начинается с 2 см, у базы default — с 1.5 см
+    "t15md": {"physics.b0": (1.8, None), "physics.b0_grad": (0.3, None),
+              "physics.density_x_start": (0.015, 0.02)},
+    # Лестница t15md_2d_* целиком считает на density_gradient = 0.2e21 и начале
+    # роста плотности density_x_start = 0.02: малый и большой боксы отличаются от
+    # среднего только сеткой, а vacuum_2d — тем, что градиент обнулён (ne ≡ 0),
+    # поэтому там density_x_start оставлен историческим 0.015.
     "t15md_2d_small": {"grid.Nx": (900, 600), "grid.Ny": (1600, 800)},
     "t15md_2d_large": {"grid.Nx": (900, 1200), "grid.Ny": (1600, 3200)},
     "t15md_2d_medium_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
@@ -32,7 +35,8 @@ DERIVED_DIFFS = {
     "vacuum": {"physics.density_gradient": (1.5e21, 0.0)},
     "vacuum_nano": {"physics.density_gradient": (1.5e21, 0.0)},
     "vacuum_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
-    "vacuum_2d": {"physics.density_gradient": (0.2e21, 0.0)},
+    "vacuum_2d": {"physics.density_gradient": (0.2e21, 0.0),
+                  "physics.density_x_start": (0.02, 0.015)},
     "vacuum_2d_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
 }
 

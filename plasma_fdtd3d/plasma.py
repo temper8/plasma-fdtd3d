@@ -33,6 +33,7 @@ class SimParams:
     omega0: float
     freq: float
     src_x: int
+    theta_p: float          # полоидальный угол пучка, рад (в срезе X–Y)
     threads_per_block: tuple
 
     # Безразмерные профили и коэффициенты
@@ -163,6 +164,7 @@ def prepare(cfg):
         omega0=omega0,
         freq=freq,
         src_x=src_x,
+        theta_p=theta_p,
         threads_per_block=tuple(compute["threads_per_block"]),
         ne=ne,
         wp2_eff=wp2_eff,

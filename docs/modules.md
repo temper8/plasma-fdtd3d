@@ -21,6 +21,8 @@
 | `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом необязательной `[tokamak]`: без неё — как есть; с `machine` — добавляет `b0 = B0`, `b0_grad = 1/R0` (явные ключи `[physics]` переопределяют). Пустая `[tokamak]` → `ValueError`. |
 | `normalize_contour_levels(raw) -> list[dict]` | Приводит `contour_levels` к записям `{value, color, label}`; старый список чисел тоже принимается. Неизвестный ключ записи или отсутствие `value` → `ValueError`. |
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
+| `normalize_axis_aspect(raw) -> tuple[float, float]` | Приводит `axis_aspect` к паре `(x, y)`; `(0, 0)` — авто, частичный ноль и отрицательные значения → `ValueError`. |
+| `axis_aspect(cfg) -> tuple[float, float]` | Пара масштабов осей из `[visualization]` (см. `normalize_axis_aspect`). |
 | `parse_args(argv=None) -> Namespace` | `argparse` с одним позиционным аргументом `config` (необязательный, по умолчанию `default`). |
 
 Пример:
@@ -71,8 +73,8 @@ cfg = load_config("smoke")
 ### `SimParams`
 
 `@dataclass` с полями: `Nx, Ny, Nz, n_steps, dx, dt, S, omega0, freq, src_x,
-threads_per_block` и массивами `ne, wp2_eff, Oz, alpha, inv_1_O2, damping_mask,
-src_profile, src_cos, src_sin`.
+theta_p, threads_per_block` и массивами `ne, wp2_eff, Oz, alpha, inv_1_O2,
+damping_mask, src_profile, src_cos, src_sin`.
 
 ### `prepare(cfg) -> SimParams`
 
@@ -131,6 +133,10 @@ src_profile, src_cos, src_sin`.
 | `plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None) -> str` | Финальный срез `Ey` с контурами плотности; сохраняет PNG и/или показывает окно. |
 | `_title_text(title, params, suffix=None) -> str` | Заголовок графика: `title` из `[meta]` или исторический авто-текст; `suffix` — например, номер шага. |
 | `_final_title(title, params) -> str` | Заголовок финального PNG: заданный `title` либо исторический «… от замагниченной плазмы». |
+| `_axis_aspect(vis) -> float или "auto"` | Аргумент `aspect` для `imshow`: отношение `y / x` из пары `axis_aspect` либо `"auto"` при `[0, 0]`. |
+| `_figure_size(vis, extent) -> (float, float)` | Размер холста в дюймах под форму поля (`aspect * Ly / Lx` плюс места под цветовую шкалу и подписи), чтобы картинка не сжималась в середине холста; при `auto` — исторические `FIG_WIDTH × FIG_HEIGHT`. |
+| `_beam_axis(sx, angle_deg, x_max, half_y) -> tuple` | Конец отрезка оси пучка из `(sx, 0)` под углом к оси `x`; луч обрезается границами панели (геометрия как в `configviz._beam_axis`). |
+| `_draw_beam_arrow(ax, params, extent)` | Полупрозрачная красная стрелка направления пучка из плоскости источника (плоскость X–Y, угол — `params.theta_p`), укороченная до `BEAM_ARROW_SCALE` полного луча; подписи нет. |
 | `_contour_levels(vis, ne_slice) -> list[dict]` | Уровни контуров из `[visualization].contour_levels` (`{value, color, label}`), попадающие в диапазон `ne`; внедиапазонные пропускаются, список отсортирован по `value`. |
 | `_contour_colors(specs) -> list` | По цвету на уровень: из записи, а для пустого — точки `CONTOUR_CMAP` в диапазоне `CONTOUR_COLOR_RANGE`. |
 | `_contour_label(spec) -> str` | Подпись уровня для легенды: `label (значение)` или только значение. |
@@ -138,11 +144,17 @@ src_profile, src_cos, src_sin`.
 
 Вспомогательная `_axes(params)` возвращает `extent` и координаты для контуров
 (в сантиметрах). Обе рисующие функции получают секции `[visualization]` (шкала,
-контуры) и `[meta]` (заголовок) целиком; пустой `meta["title"]` даёт прежние
-заголовки. Контуры плотности в обоих случаях рисует общая
-`_draw_density_contours`: цвета и подписи — из записей `contour_levels` (для
-пустого цвета — срез colormap `CONTOUR_CMAP`), подписи — в легенде в углу
-(`CONTOUR_LEGEND_LOC`), внедиапазонные уровни пропускаются.
+контуры, масштаб осей) и `[meta]` (заголовок) целиком; пустой `meta["title"]`
+даёт прежние заголовки. Масштаб осей, форму холста и направление пучка обе
+берут у общих помощников: `_axis_aspect` (анимация и финальный PNG не
+разъезжаются), `_figure_size` (форма поля диктует пропорции картинки —
+`FIG_FIELD_WIDTH`, `FIG_COLORBAR`, `FIG_MARGIN_X/Y`) и `_draw_beam_arrow`
+(полупрозрачная стрелка из плоскости источника, знак — как в
+`docs/numerics.md`). И финальный PNG, и кадры анимации сохраняются с `FIG_DPI`
+(200) — разрешение у них одинаковое. Контуры плотности в обоих случаях
+рисует общая `_draw_density_contours`: цвета и подписи — из записей
+`contour_levels` (для пустого цвета — срез colormap `CONTOUR_CMAP`), подписи — в
+легенде в углу (`CONTOUR_LEGEND_LOC`), внедиапазонные уровни пропускаются.
 
 ---
 

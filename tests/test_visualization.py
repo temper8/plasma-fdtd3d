@@ -1,15 +1,25 @@
-"""Тесты заголовков, диапазона шкалы поля и контуров плотности."""
+"""Тесты заголовков, диапазона шкалы поля, контуров плотности и стрелки пучка."""
 
+import math
 import unittest
+import warnings
 from types import SimpleNamespace
+from unittest import mock
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.text import Annotation
 
-from plasma_fdtd3d.visualization import (_contour_colors, _contour_label,
-                                         _contour_levels, _draw_density_contours,
+from plasma_fdtd3d.visualization import (BEAM_ARROW_ALPHA, BEAM_ARROW_HALFY,
+                                         BEAM_ARROW_SCALE, BEAM_ARROW_XMAX,
+                                         FIG_COLORBAR, FIG_DPI, FIG_FIELD_WIDTH,
+                                         FIG_HEIGHT, FIG_MARGIN_X, FIG_MARGIN_Y,
+                                         FIG_WIDTH, _axes, _axis_aspect,
+                                         _beam_axis, _contour_colors,
+                                         _contour_label, _contour_levels,
+                                         _draw_density_contours, _figure_size,
                                          _final_title, _resolve_range,
-                                         _title_text)
+                                         _title_text, plot_final, save_animation)
 
 HISTORICAL = "3D FDTD в FP32: Отражение X-моды (60 ГГц)"
 
@@ -154,6 +164,180 @@ class TestContours(unittest.TestCase):
             self.assertIsNone(ax.get_legend())
         finally:
             plt.close(fig)
+
+
+class TestAxisAspect(unittest.TestCase):
+    """Масштаб осей ``[visualization].axis_aspect``: анимация и финальный PNG."""
+
+    VIS = {"axis_aspect": [1, 2]}
+
+    def setUp(self):
+        self.params = SimpleNamespace(Nx=8, Ny=6, dx=0.25e-3, freq=60e9,
+                                      src_x=2, theta_p=0.0)
+        self.ey = np.zeros((8, 6))
+        self.meta = {"title": ""}
+
+    def tearDown(self):
+        plt.close("all")
+
+    def test_auto_by_default(self):
+        self.assertEqual(_axis_aspect({}), "auto")
+        self.assertEqual(_axis_aspect({"axis_aspect": [0, 0]}), "auto")
+
+    def test_pair_becomes_ratio(self):
+        self.assertEqual(_axis_aspect({"axis_aspect": [1, 1]}), 1.0)
+        self.assertEqual(_axis_aspect({"axis_aspect": [2, 1]}), 0.5)
+        self.assertEqual(_axis_aspect({"axis_aspect": [1, 2]}), 2.0)
+
+    def test_bad_pair_is_an_error(self):
+        with self.assertRaises(ValueError):
+            _axis_aspect({"axis_aspect": [0, 2]})
+
+    def test_plot_final_sets_axes_aspect(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            plot_final(self.ey, self.ey, self.params, self.VIS, self.meta, show=True)
+        self.assertEqual(plt.gca().get_aspect(), 2.0)
+
+    def test_animation_passes_aspect_to_imshow(self):
+        calls = []
+        real = plt.Axes.imshow
+
+        def spy(ax, *args, **kwargs):
+            calls.append(kwargs)
+            return real(ax, *args, **kwargs)
+
+        frames = np.zeros((2, 8, 6))
+        # ``plt.close`` глушим, иначе фигура закроется до замера её размера
+        with mock.patch.object(plt.Axes, "imshow", spy), \
+                mock.patch("plasma_fdtd3d.visualization.FuncAnimation") as anim_cls, \
+                mock.patch("plasma_fdtd3d.visualization.plt.close"):
+            save_animation("unused", frames, self.ey, self.params, self.VIS,
+                           self.meta, frame_every=1, fps=5)
+            canvas = tuple(plt.gcf().get_size_inches())
+        self.assertEqual(calls[0]["aspect"], 2.0)
+        # кадры анимации — того же размера и разрешения, что финальный PNG
+        self.assertEqual(canvas, _figure_size(self.VIS, _axes(self.params)[0]))
+        self.assertEqual(anim_cls.return_value.save.call_args.kwargs["dpi"],
+                         FIG_DPI)
+
+
+class TestFigureSize(unittest.TestCase):
+    """Холст подстраивается под ``axis_aspect``, чтобы не было пустых полей."""
+
+    def setUp(self):
+        self.params = SimpleNamespace(Nx=8, Ny=6, dx=0.25e-3, freq=60e9,
+                                      src_x=2, theta_p=0.0)
+        self.meta = {"title": ""}
+        self.extent = _axes(self.params)[0]
+
+    def tearDown(self):
+        plt.close("all")
+
+    def test_auto_keeps_historical_canvas(self):
+        self.assertEqual(_figure_size({"axis_aspect": [0, 0]}, self.extent),
+                         (FIG_WIDTH, FIG_HEIGHT))
+        self.assertEqual(_figure_size({}, self.extent), (FIG_WIDTH, FIG_HEIGHT))
+
+    def test_canvas_matches_field_shape(self):
+        # бокс 0.2 x 0.15 см при [2, 1] даёт область 0.2 x 0.075 -> H/W = 0.375
+        vis = {"axis_aspect": [2, 1]}
+        fig_w, fig_h = _figure_size(vis, self.extent)
+        lx = self.extent[1] - self.extent[0]
+        ly = self.extent[3] - self.extent[2]
+        self.assertAlmostEqual(fig_w, FIG_FIELD_WIDTH + FIG_COLORBAR + FIG_MARGIN_X)
+        self.assertAlmostEqual(
+            fig_h, FIG_FIELD_WIDTH * _axis_aspect(vis) * ly / lx + FIG_MARGIN_Y)
+
+    def test_taller_box_gives_taller_canvas(self):
+        flat = _figure_size({"axis_aspect": [1, 1]}, [0.0, 1.0, -0.1, 0.1])
+        tall = _figure_size({"axis_aspect": [1, 1]}, [0.0, 1.0, -1.0, 1.0])
+        self.assertLess(flat[1], tall[1])
+        self.assertEqual(flat[0], tall[0])   # ширина холста не зависит от бокса
+
+    def test_plot_final_uses_the_adapted_canvas(self):
+        ey = np.zeros((8, 6))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            plot_final(ey, ey, self.params, {"axis_aspect": [2, 1]}, self.meta,
+                       show=True)
+        self.assertEqual(tuple(plt.gcf().get_size_inches()),
+                         _figure_size({"axis_aspect": [2, 1]}, self.extent))
+
+    def test_png_is_saved_at_figure_dpi(self):
+        ey = np.zeros((8, 6))
+        with mock.patch.object(plt.Figure, "savefig") as savefig:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                plot_final(ey, ey, self.params, {"axis_aspect": [0, 0]},
+                           self.meta, save_path="final.png")
+        self.assertEqual(savefig.call_args.kwargs["dpi"], FIG_DPI)
+
+
+class TestBeamArrow(unittest.TestCase):
+    """Стрелка направления пучка на графиках поля."""
+
+    def setUp(self):
+        self.params = SimpleNamespace(Nx=8, Ny=6, dx=0.25e-3, freq=60e9,
+                                      src_x=2, theta_p=0.0)
+        self.meta = {"title": ""}
+        self.vis = {"axis_aspect": [0, 0]}
+
+    def tearDown(self):
+        plt.close("all")
+
+    def _render(self):
+        ey = np.zeros((8, 6))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            plot_final(ey, ey, self.params, self.vis, self.meta, show=True)
+
+    def _annotations(self):
+        return [t for t in plt.gca().texts if isinstance(t, Annotation)]
+
+    def test_straight_beam_reaches_x_max(self):
+        self.assertEqual(_beam_axis(1.0, 0.0, 5.0, 10.0), (5.0, 0.0))
+
+    def test_positive_angle_goes_to_plus_y_and_is_trimmed(self):
+        ex, ey = _beam_axis(0.0, 45.0, 100.0, 1.0)
+        self.assertAlmostEqual(ex, 1.0)
+        self.assertAlmostEqual(ey, 1.0)
+
+    def test_negative_angle_goes_to_minus_y(self):
+        ex, ey = _beam_axis(0.0, -45.0, 100.0, 1.0)
+        self.assertAlmostEqual(ey, -1.0)
+
+    def test_arrow_drawn_without_any_label(self):
+        for angle_deg in (0.0, 15.0):
+            with self.subTest(angle=angle_deg):
+                plt.close("all")
+                self.params.theta_p = math.radians(angle_deg)
+                self._render()
+                ax = plt.gca()
+                # ровно одна аннотация — сама стрелка, текста у неё нет
+                self.assertEqual(len(self._annotations()), 1)
+                self.assertFalse([t.get_text() for t in ax.texts if t.get_text()])
+
+    def test_arrow_is_shortened_by_a_third_and_faded(self):
+        self.params.theta_p = math.radians(15.0)
+        self._render()
+        ann = self._annotations()[0]
+        sx = self.params.src_x * self.params.dx * 100
+        extent, _, _ = _axes(self.params)
+        ex, ey = _beam_axis(sx, 15.0, extent[1] * BEAM_ARROW_XMAX,
+                            extent[3] * BEAM_ARROW_HALFY)
+        short = math.hypot(ann.xy[0] - sx, ann.xy[1])
+        full = math.hypot(ex - sx, ey)
+        self.assertAlmostEqual(short / full, BEAM_ARROW_SCALE)
+        self.assertAlmostEqual(ann.arrow_patch.get_alpha(), BEAM_ARROW_ALPHA)
+
+    def test_arrow_starts_at_source_plane_going_plus_x(self):
+        self._render()
+        ann = self._annotations()[0]
+        sx = self.params.src_x * self.params.dx * 100
+        self.assertAlmostEqual(ann.xyann[0], sx)
+        self.assertEqual(ann.xyann[1], 0.0)
+        self.assertGreater(ann.xy[0], sx)
 
 
 if __name__ == "__main__":

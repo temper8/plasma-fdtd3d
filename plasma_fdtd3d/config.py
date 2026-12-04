@@ -16,6 +16,9 @@ META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": ""}
 # Поля записи уровня контуров в [visualization].contour_levels
 CONTOUR_LEVEL_KEYS = ("value", "color", "label")
 
+# Значение [visualization].axis_aspect, включающее автоматический масштаб осей
+AXIS_ASPECT_AUTO = (0.0, 0.0)
+
 
 def resolve_config_path(name):
     """Преобразует имя конфига в путь внутри ``configs/`` (с расширением .toml)."""
@@ -85,6 +88,37 @@ def contour_levels(cfg):
     """Уровни контуров плотности из ``[visualization]`` (см. ``normalize_contour_levels``)."""
     vis = cfg.get("visualization", {})
     return normalize_contour_levels(vis.get("contour_levels", []))
+
+
+def normalize_axis_aspect(raw):
+    """Приводит ``[visualization].axis_aspect`` к паре ``(x, y)``.
+
+    Пара задаёт относительные масштабы осей: в ``matplotlib`` уходит
+    ``aspect = y / x``. ``(0.0, 0.0)`` — автоматический масштаб (оси растягиваются
+    под окно фигуры), ``(1.0, 1.0)`` — физически равные масштабы (1 см по X и по Y
+    занимают на экране одинаковую длину), ``(2.0, 1.0)`` — единица X вдвое шире
+    единицы Y.
+
+    Частичный ноль (``(0, 2)``) — ошибка: ноль означает «авто» целиком, а не
+    «авто по одной оси», и допускал бы две разные трактовки. Отрицательные
+    масштабы тоже запрещены.
+    """
+    if not isinstance(raw, (list, tuple)) or len(raw) != 2:
+        raise ValueError("axis_aspect должен быть парой [x, y]")
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in raw):
+        raise ValueError("axis_aspect должен содержать два числа")
+    x, y = float(raw[0]), float(raw[1])
+    if (x == 0.0) != (y == 0.0):
+        raise ValueError("axis_aspect: ноль допустим только в паре [0, 0] (авто)")
+    if x < 0.0 or y < 0.0:
+        raise ValueError("axis_aspect: масштабы не могут быть отрицательными")
+    return x, y
+
+
+def axis_aspect(cfg):
+    """Пара масштабов осей из ``[visualization]`` (см. ``normalize_axis_aspect``)."""
+    vis = cfg.get("visualization", {})
+    return normalize_axis_aspect(vis.get("axis_aspect", AXIS_ASPECT_AUTO))
 
 
 def resolve_physics(cfg):

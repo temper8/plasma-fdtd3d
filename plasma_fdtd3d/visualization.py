@@ -3,6 +3,7 @@
 Изолирована от расчёта: принимает готовые массивы и не участвует в вычислениях.
 """
 
+import math
 import os
 
 import matplotlib.pyplot as plt
@@ -10,7 +11,7 @@ import numpy as np
 from matplotlib.animation import FuncAnimation
 from matplotlib.lines import Line2D
 
-from .config import normalize_contour_levels
+from .config import AXIS_ASPECT_AUTO, normalize_axis_aspect, normalize_contour_levels
 
 # Исторический (при отсутствии [meta].title) предмет заголовка графиков
 DEFAULT_TITLE_SUBJECT = "3D FDTD в FP32: Отражение X-моды"
@@ -25,6 +26,26 @@ CONTOUR_STYLE = "--"
 # пересчитывалось бы на каждом кадре анимации и «дрожало»
 CONTOUR_LEGEND_LOC = "upper right"
 CONTOUR_LEGEND_FONTSIZE = 8
+
+# Стрелка направления пучка на графиках поля: та же ось, что на схеме бокса
+# (``configviz``), — из плоскости источника вдоль ``(cos θ_p, sin θ_p)``
+BEAM_ARROW_COLOR = "tab:red"
+BEAM_ARROW_STYLE = "-|>"
+BEAM_ARROW_ALPHA = 0.6          # полупрозрачность — чтобы не закрывать карту поля
+BEAM_ARROW_SCALE = 2.0 / 3.0    # доля от полного луча (стрелка на треть короче)
+BEAM_ARROW_XMAX = 0.92    # доля бокса Lx, до которой дотягивается стрелка
+BEAM_ARROW_HALFY = 0.45   # предел |y| стрелки в долях Ly/2
+
+# Геометрия холста: при ``axis_aspect`` поле фиксированной формы, поэтому холст
+# подбирается под него — иначе картинка сжимается в середине, а вокруг остаются
+# широкие пустые поля.
+FIG_WIDTH = 9.0           # ширина холста, дюймы
+FIG_HEIGHT = 4.5          # высота для режима «авто» (исторический вид)
+FIG_DPI = 200             # dpi финального PNG
+FIG_FIELD_WIDTH = 7.0     # ширина самой области поля, дюймы
+FIG_COLORBAR = 1.1        # место под цветовую шкалу с подписью, дюймы
+FIG_MARGIN_X = 0.9        # место под подпись Y (слева) и запас справа, дюймы
+FIG_MARGIN_Y = 1.3        # место под заголовок и подпись X, дюймы
 
 
 def _title_text(title, params, suffix=None):
@@ -53,6 +74,71 @@ def _axes(params):
     contour_x = np.linspace(0, Nx * dx * 100, Nx)
     contour_y = np.linspace(-Ny * dx * 50, Ny * dx * 50, Ny)
     return extent, contour_x, contour_y
+
+
+def _beam_axis(sx, angle_deg, x_max, half_y):
+    """Конец отрезка оси пучка из точки ``(sx, 0)`` под углом к оси ``x`` (см).
+
+    Луч обрезается границами панели ``x <= x_max`` и ``|y| <= half_y``, чтобы
+    стрелка не выходила за оси при больших углах. Геометрия та же, что в
+    ``configviz._beam_axis``.
+    """
+    theta = math.radians(angle_deg)
+    nx, ny = math.cos(theta), math.sin(theta)
+    t = (x_max - sx) / nx if nx > 1e-9 else float("inf")
+    if abs(ny) > 1e-9:
+        t = min(t, half_y / abs(ny))
+    return sx + t * nx, t * ny
+
+
+def _draw_beam_arrow(ax, params, extent):
+    """Стрелка направления пучка от плоскости источника (плоскость X–Y).
+
+    В срезе X–Y виден только полоидальный наклон ``params.theta_p``
+    (тороидальный уводит пучок из плоскости). Стрелка полупрозрачная, чтобы не
+    закрывать карту поля, и укорочена до ``BEAM_ARROW_SCALE`` полного луча.
+    Знак: ``theta_p > 0`` — к ``+y`` (см. ``docs/numerics.md``).
+    """
+    sx = params.src_x * params.dx * 100.0
+    ex, ey = _beam_axis(sx, math.degrees(params.theta_p),
+                        extent[1] * BEAM_ARROW_XMAX,
+                        extent[3] * BEAM_ARROW_HALFY)
+    ax.annotate("", xy=(sx + BEAM_ARROW_SCALE * (ex - sx), BEAM_ARROW_SCALE * ey),
+                xytext=(sx, 0.0),
+                arrowprops=dict(arrowstyle=BEAM_ARROW_STYLE,
+                                color=BEAM_ARROW_COLOR, lw=1.4,
+                                alpha=BEAM_ARROW_ALPHA), zorder=4)
+
+
+def _axis_aspect(vis):
+    """Аргумент ``aspect`` для ``imshow`` из ``[visualization].axis_aspect``.
+
+    ``[0, 0]`` (или отсутствие ключа) — ``"auto"``: оси растягиваются под окно
+    фигуры, как исторически. Иначе из пары ``[x, y]`` получается отношение
+    ``y / x``: ``[1, 1]`` — физически равные масштабы (1 см по X и по Y занимают
+    одинаковую длину на экране, углы на графике честные), ``[2, 1]`` — единица X
+    вдвое шире единицы Y. Применяется и к анимации, и к финальному PNG.
+    """
+    x, y = normalize_axis_aspect(vis.get("axis_aspect", AXIS_ASPECT_AUTO))
+    if x == 0.0 and y == 0.0:
+        return "auto"
+    return y / x
+
+
+def _figure_size(vis, extent):
+    """Размер холста под ``axis_aspect``, чтобы поле занимало почти всю фигуру.
+
+    Отношение высоты области поля к её ширине на экране равно
+    ``aspect * Ly / Lx``; ширину области задаёт ``FIG_FIELD_WIDTH``, а остальное
+    холста — места под цветовую шкалу и подписи. В режиме «авто» поле
+    растягивается по холсту, поэтому остаётся исторический размер.
+    """
+    aspect = _axis_aspect(vis)
+    if aspect == "auto":
+        return FIG_WIDTH, FIG_HEIGHT
+    ratio = aspect * (extent[3] - extent[2]) / (extent[1] - extent[0])
+    return (FIG_FIELD_WIDTH + FIG_COLORBAR + FIG_MARGIN_X,
+            FIG_FIELD_WIDTH * ratio + FIG_MARGIN_Y)
 
 
 def _resolve_range(vis, *arrays):
@@ -153,12 +239,14 @@ def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fp
     title = meta["title"]
 
     vmin, vmax = _resolve_range(vis, frames)
-    fig, ax = plt.subplots(figsize=(10, 4.5))
+    aspect = _axis_aspect(vis)
+    fig, ax = plt.subplots(figsize=_figure_size(vis, extent), dpi=FIG_DPI)
     im = ax.imshow(frames[0].T, origin='lower', extent=extent, cmap='RdBu_r',
-                   vmin=vmin, vmax=vmax, aspect='auto')
+                   vmin=vmin, vmax=vmax, aspect=aspect)
     fig.colorbar(im, ax=ax, label='Поле Ey (безразм.)')
     # Контуры плотности (и их легенда) статичны — рисуем один раз
     _draw_density_contours(ax, contour_x, contour_y, ne_slice, vis)
+    _draw_beam_arrow(ax, params, extent)
     ax.set_xlabel('X (см) — направление вглубь плазмы')
     ax.set_ylabel('Y (см)')
 
@@ -176,7 +264,8 @@ def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fp
     anim = FuncAnimation(fig, update, frames=len(frames), interval=1000.0 / fps, blit=False)
     fig.tight_layout()
     path = os.path.join(run_dir, 'ey_animation.mp4')
-    anim.save(path, fps=fps)
+    # То же разрешение, что у финального PNG: размер холста плюс ``FIG_DPI``
+    anim.save(path, fps=fps, dpi=FIG_DPI)
     plt.close(fig)
     return path
 
@@ -185,19 +274,20 @@ def plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None
     """Рисует финальный срез Ey; при ``save_path`` сохраняет PNG, при ``show`` — показывает."""
     extent, contour_x, contour_y = _axes(params)
     vmin, vmax = _resolve_range(vis, ey_slice)
-    fig = plt.figure(figsize=(10, 4.5))
+    fig = plt.figure(figsize=_figure_size(vis, extent))
     plt.imshow(ey_slice.T, origin='lower', extent=extent, cmap='RdBu_r',
-               vmin=vmin, vmax=vmax, aspect='auto')
+               vmin=vmin, vmax=vmax, aspect=_axis_aspect(vis))
     plt.colorbar(label='Поле Ey (безразм.)')
     # Контуры плотности — те же цветные линии и легенда, что и в анимации
     _draw_density_contours(plt.gca(), contour_x, contour_y, ne_slice, vis)
+    _draw_beam_arrow(plt.gca(), params, extent)
     plt.xlabel('X (см) — направление вглубь плазмы')
     plt.ylabel('Y (см)')
     plt.title(_final_title(meta["title"], params))
     plt.tight_layout()
 
     if save_path:
-        fig.savefig(save_path, dpi=150)
+        fig.savefig(save_path, dpi=FIG_DPI)
     if show:
         plt.show()
     else:

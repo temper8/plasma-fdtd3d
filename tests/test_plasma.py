@@ -1,5 +1,6 @@
 """Тесты подготовки профилей и безразмерных коэффициентов (CPU)."""
 
+import math
 import unittest
 
 import numpy as np
@@ -91,6 +92,8 @@ class TestPrepare(unittest.TestCase):
         p = prepare(cfg)
         self.assertTrue(np.isfinite(p.src_cos).all())
         self.assertTrue(np.isfinite(p.src_sin).all())
+        # полоидальный угол сохраняется в параметрах (для стрелки на графиках)
+        self.assertAlmostEqual(p.theta_p, math.radians(20.0))
         # фаза меняется вдоль y: профиль уже не совпадает с ненаклонённым
         self.assertFalse(np.allclose(p.src_cos, p.src_profile))
         self.assertGreater(np.abs(p.src_sin).max(), 0.0)
@@ -99,6 +102,8 @@ class TestPrepare(unittest.TestCase):
         base = config.load_config("nano")
         cfg = {**base, "source": {**base["source"], "toroidal_angle_deg": 20.0}}
         p = prepare(cfg)
+        # тороидальный наклон не трогает полоидальный
+        self.assertEqual(p.theta_p, 0.0)
         # фаза меняется вдоль z: профиль уже не совпадает с ненаклонённым
         self.assertFalse(np.allclose(p.src_cos, p.src_profile))
 

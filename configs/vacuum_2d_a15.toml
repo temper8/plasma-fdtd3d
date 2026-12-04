@@ -62,6 +62,9 @@ show_plot = false          # открывать окно matplotlib в конц�
 [visualization]
 vmin = 0.0
 vmax = 0.0
+# Масштаб осей: [x, y]; [0, 0] — авто, [1, 1] — 1 см по X = 1 см по Y,
+# [2, 1] — единица X вдвое шире единицы Y (вертикаль сжата вдвое)
+axis_aspect = [2, 1]
 # Уровни контуров плотности: value (м⁻³), color (hex), label (подпись в легенде)
 # инертны при ne == 0, как у t15md_2d_medium
 contour_levels = [

@@ -317,5 +317,42 @@ class TestContourLevels(unittest.TestCase):
                     self.assertTrue(spec["color"].startswith("#"), name)
 
 
+class TestAxisAspect(unittest.TestCase):
+    """Нормализация ``[visualization].axis_aspect``: пара ``(x, y)`` или авто."""
+
+    def test_zero_pair_is_auto(self):
+        self.assertEqual(config.normalize_axis_aspect([0, 0]), (0.0, 0.0))
+
+    def test_pair_becomes_floats(self):
+        self.assertEqual(config.normalize_axis_aspect([1, 2]), (1.0, 2.0))
+
+    def test_partial_zero_is_an_error(self):
+        for raw in ([0, 2], [2, 0], [0, 1.5]):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError):
+                    config.normalize_axis_aspect(raw)
+
+    def test_negative_is_an_error(self):
+        with self.assertRaises(ValueError):
+            config.normalize_axis_aspect([-1, 1])
+
+    def test_wrong_shape_is_an_error(self):
+        for raw in ([1], [1, 2, 3], 1.0, "1,1", [True, True], ["1", "1"]):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError):
+                    config.normalize_axis_aspect(raw)
+
+    def test_axis_aspect_reads_visualization_section(self):
+        cfg = {"visualization": {"axis_aspect": [1, 1]}}
+        self.assertEqual(config.axis_aspect(cfg), (1.0, 1.0))
+        self.assertEqual(config.axis_aspect({}), config.AXIS_ASPECT_AUTO)
+
+    def test_all_repo_configs_use_2_1(self):
+        for name in ALL_CONFIGS:
+            with self.subTest(config=name):
+                self.assertEqual(config.axis_aspect(config.load_config(name)),
+                                 (2.0, 1.0))
+
+
 if __name__ == "__main__":
     unittest.main()

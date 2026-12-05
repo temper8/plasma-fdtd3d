@@ -50,6 +50,8 @@ DERIVED_DIFFS = {
         "source.amplitude_ey": (0.05, 0.0),
         "source.amplitude_ez": (0.0, 0.05),
     },
+    "o_mode_2d_900x1600x1_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+    "o_mode_2d_900x1600x1_a45": {"source.poloidal_angle_deg": (0.0, 45.0)},
     "circ_vacuum_2d_900x1600x1": {
         "source.amplitude_ez": (0.0, 0.05),
         "source.phase_ez_deg": (0.0, 90.0),
@@ -284,7 +286,8 @@ class TestPlasma2DConfig(unittest.TestCase):
 
     FAMILY = ("x_mode_2d_600x800x1", "x_mode_2d_900x1600x1",
               "x_mode_2d_1200x3200x1", "x_mode_2d_900x1600x1_a15",
-              "x_mode_2d_900x1600x1_a45", "o_mode_2d_900x1600x1")
+              "x_mode_2d_900x1600x1_a45", "o_mode_2d_900x1600x1",
+              "o_mode_2d_900x1600x1_a15", "o_mode_2d_900x1600x1_a45")
 
     def test_family_is_honest_2d(self):
         from plasma_fdtd3d.plasma import prepare
@@ -310,6 +313,22 @@ class TestPolarizationConfig(unittest.TestCase):
         self.assertGreater(cfg["source"]["amplitude_ez"], 0.0)
         # Кадры и финальный график должны брать возбуждённую компоненту.
         self.assertEqual(cfg["output"]["plot_components"], ["Ez"])
+
+    def test_oblique_o_mode_tilts_only_the_angle(self):
+        """Наклонные O-модные конфиги — та же поляризация, другой угол."""
+        base = config.load_config("o_mode_2d_900x1600x1")
+        for name, angle in (("o_mode_2d_900x1600x1_a15", 15.0),
+                            ("o_mode_2d_900x1600x1_a45", 45.0)):
+            with self.subTest(config=name):
+                cfg = config.load_config(name)
+                tags = config.meta(cfg)["tags"]
+                self.assertIn("o-mode", tags)
+                self.assertIn("oblique", tags)
+                self.assertEqual(cfg["source"]["poloidal_angle_deg"], angle)
+                self.assertEqual(cfg["source"]["amplitude_ey"], 0.0)
+                self.assertEqual(cfg["source"]["amplitude_ez"],
+                                 base["source"]["amplitude_ez"])
+                self.assertEqual(cfg["output"]["plot_components"], ["Ez"])
 
     def test_circular_has_equal_amplitudes_and_quarter_phase(self):
         cfg = config.load_config("circ_vacuum_2d_900x1600x1")

@@ -9,7 +9,8 @@
 а в словарь добавлены режимные теги `x-mode` / `o-mode` (см. `docs/config.md`).
 Третьим коммитом 2026-12-05 источник получил амплитуды `Ey`/`Ez` и относительную
 фазу, добавлены `o_mode_2d_900x1600x1` (тег `o-mode`) и
-`circ_vacuum_2d_900x1600x1`.
+`circ_vacuum_2d_900x1600x1`. Четвёртым коммитом 2026-12-06 добавлены наклонные
+O-модные 2D-конфиги `o_mode_2d_900x1600x1_a15` и `o_mode_2d_900x1600x1_a45`.
 
 ## Кратко
 
@@ -58,6 +59,8 @@
 | `x_mode_vacuum_2d_900x1600x1` | `2d, vacuum, physics, control, x-mode` |
 | `x_mode_vacuum_2d_900x1600x1_a15` | `2d, vacuum, physics, control, oblique, x-mode` |
 | `o_mode_2d_900x1600x1` | `2d, plasma, physics, o-mode` |
+| `o_mode_2d_900x1600x1_a15` | `2d, plasma, physics, oblique, o-mode` |
+| `o_mode_2d_900x1600x1_a45` | `2d, plasma, physics, oblique, o-mode` |
 | `circ_vacuum_2d_900x1600x1` | `2d, vacuum, physics` |
 
 ## Открытые вопросы
@@ -97,6 +100,8 @@
 - [x] 2026-12-05: источник получил `amplitude_ey` / `amplitude_ez` /
   `phase_ez_deg`; добавлены `o_mode_2d_900x1600x1` (тег `o-mode`) и
   `circ_vacuum_2d_900x1600x1`.
+- [x] 2026-12-06: наклонные O-модные 2D-конфиги `o_mode_2d_900x1600x1_a15`
+  и `o_mode_2d_900x1600x1_a45` (теги `oblique`, `o-mode`).
 
 ## Замечания
 

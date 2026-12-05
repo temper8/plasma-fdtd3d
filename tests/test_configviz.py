@@ -73,9 +73,9 @@ class TestConfigFigure(unittest.TestCase):
     def test_available_configs(self):
         names = configviz._available_configs()
         for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano",
-                     "vacuum_a15", "vacuum_2d", "vacuum_2d_a15", "t15md",
-                     "t15md_2d_small", "t15md_2d_medium", "t15md_2d_large",
-                     "t15md_2d_medium_a15", "t15md_2d_medium_a45"):
+                     "vacuum_a15", "x_mode_vacuum", "x_mode_vacuum_a15",
+                     "x_mode_3d", "x_mode_small", "x_mode_medium",
+                     "x_mode_large", "x_mode_medium_a15", "x_mode_medium_a45"):
             self.assertIn(name, names)
 
     def test_title_from_config(self):
@@ -90,11 +90,12 @@ class TestConfigFigure(unittest.TestCase):
 
     def test_name_and_lineage_in_summary(self):
         """[meta].name и [meta].derived_from видны в текстовой сводке."""
-        fig = configviz.build_figure(config.load_config("vacuum_2d"), "vacuum_2d")
+        fig = configviz.build_figure(config.load_config("x_mode_vacuum"),
+                                     "x_mode_vacuum")
         self.addCleanup(fig.clear)
         texts = [t.get_text() for ax in fig.axes for t in ax.texts]
-        self.assertTrue(any("Вакуум 2D" in s for s in texts), texts)
-        self.assertTrue(any("t15md_2d_medium" in s for s in texts), texts)
+        self.assertTrue(any("X-мода, вакуум 2D" in s for s in texts), texts)
+        self.assertTrue(any("x_mode_medium" in s for s in texts), texts)
 
     def test_title_absent_keeps_historical_header(self):
         cfg = config.load_config("nano")
@@ -150,8 +151,8 @@ class TestCutoffStyle(unittest.TestCase):
         self.assertEqual((color, label), ("tab:purple", "X-мода L"))
 
     def test_dashboard_uses_config_cutoff_labels(self):
-        cfg = config.load_config("t15md_2d_medium")
-        fig = configviz.build_figure(cfg, "t15md_2d_medium")
+        cfg = config.load_config("x_mode_medium")
+        fig = configviz.build_figure(cfg, "x_mode_medium")
         self.addCleanup(fig.clear)
         panel = [ax for ax in fig.axes if ax.get_title() == "Плотность и отсечки"][0]
         labels = [text.get_text() for text in panel.get_legend().get_texts()]

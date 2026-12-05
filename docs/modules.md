@@ -16,8 +16,9 @@
 | `resolve_config_path(name) -> Path` | Имя конфига → путь в `configs/`; добавляет `.toml`, если расширения нет. |
 | `load_config(name=DEFAULT_CONFIG) -> dict` | Читает TOML через `tomllib`. Если файла нет — `FileNotFoundError` с полным путём. |
 | `load_machine(name) -> dict` | Читает параметры установки `configs/machines/<name>.toml`. Если файла нет — `FileNotFoundError`. |
-| `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — все пустые строки. |
-| `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from`. |
+| `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — пустые строки и пустой список `tags`. |
+| `META_TAGS` | Допустимые значения `[meta].tags` (набор меток назначения, см. `docs/config.md`). |
+| `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from` и пустой `tags`. |
 | `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом необязательной `[tokamak]`: без неё — как есть; с `machine` — добавляет `b0 = B0`, `b0_grad = 1/R0` (явные ключи `[physics]` переопределяют). Пустая `[tokamak]` → `ValueError`. |
 | `normalize_contour_levels(raw) -> list[dict]` | Приводит `contour_levels` к записям `{value, color, label}`; старый список чисел тоже принимается. Неизвестный ключ записи или отсутствие `value` → `ValueError`. |
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
@@ -181,7 +182,7 @@ damping_mask, src_profile, src_cos, src_sin`.
 через `prepare()`, поэтому совпадает с параметрами расчёта (включая `[tokamak]`).
 Если задан `[meta].title`, заголовок дашборда подписывается
 `<title> — <конфиг>`, а в текстовую сводку добавляются строки «Имя»,
-«Описание» и «Производный» (`derived_from`); без `[meta]` вывод прежний.
+«Описание», «Производный» (`derived_from`) и «Метки» (`tags`); без `[meta]` вывод прежний.
 Кривые отсечек берут цвет и подпись из `contour_levels`, если уровень совпал с
 плотностью отсечки: так один и тот же уровень выглядит одинаково в дашборде и
 на полевых графиках.

@@ -22,6 +22,7 @@ description = """
 регулярных прогонов.
 """
 derived_from = "nano"
+tags = ["3d", "vacuum", "control", "regression"]
 
 [grid]
 Nx = 40

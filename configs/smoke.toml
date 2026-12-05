@@ -11,6 +11,7 @@ description = """
 проверок. Сетка по X и Y, шаги, физика и источник совпадают с default.
 """
 derived_from = "default"
+tags = ["3d", "plasma", "regression"]
 
 [grid]
 # Размеры 3D расчётного бокса в ячейках (7.5 x 5.0 x 0.4 см)

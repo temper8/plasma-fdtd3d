@@ -12,6 +12,7 @@ description = """
 Предельный вариант удлинения бокса по X.
 """
 derived_from = "default"
+tags = ["3d", "plasma", "perf"]
 
 [grid]
 # Размеры 3D расчётного бокса в ячейках (22.5 x 5.0 x 5.0 см)

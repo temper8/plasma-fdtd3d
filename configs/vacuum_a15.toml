@@ -21,6 +21,7 @@ vacuum с полоидальным углом пучка 15°: наклонно�
 угла в configviz.
 """
 derived_from = "vacuum"
+tags = ["3d", "vacuum", "control", "oblique"]
 
 [grid]
 # Размеры 3D расчётного бокса в ячейках (7.5 x 5.0 x 5.0 см)

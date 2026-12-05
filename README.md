@@ -154,22 +154,22 @@ uv sync
   вакуумный прогон на несколько секунд для регулярных проверок;
 - `vacuum_a15.toml` — `vacuum`, но с полоидальным углом пучка 15°: наклонное
   падение в вакууме (репер для геометрии падения и работы PML под углом);
-- `t15md_2d_small.toml`, `t15md_2d_medium.toml`, `t15md_2d_large.toml` —
-  полоидальный срез Т-15МД (`[tokamak]`) в честном 2D (`Nz = 1`, ось Z
-  периодическая, мода `Ex, Ey, Bz`) в боксах 15.0×20.0, 22.5×40.0 и
-  30.0×80.0 см;
-- `t15md_2d_medium_a15.toml`, `t15md_2d_medium_a45.toml` — тот же срез со
+- `x_mode_small.toml`, `x_mode_medium.toml`, `x_mode_large.toml` —
+  X-мода в честном 2D (`Nz = 1`, ось Z периодическая, мода `Ex, Ey, Bz`) в
+  боксах 15.0×20.0, 22.5×40.0 и 30.0×80.0 см; поле задано явно (`b0`, `b0_grad`);
+- `x_mode_medium_a15.toml`, `x_mode_medium_a45.toml` — тот же срез со
   средним боксом и полоидальным углом пучка 15° и 45°;
-- `vacuum_2d.toml`, `vacuum_2d_a15.toml` — тот же срез и бокс без плазмы
+- `x_mode_vacuum.toml`, `x_mode_vacuum_a15.toml` — тот же срез и бокс без плазмы
   (`density_gradient = 0`, `ne ≡ 0`): контрольные пары «с плазмой / без
-  плазмы» к `t15md_2d_medium` / `t15md_2d_medium_a15`;
-- `t15md.toml` — привязка к установке Т-15МД через секцию `[tokamak]`.
+  плазмы» к `x_mode_medium` / `x_mode_medium_a15`;
+- `x_mode_3d.toml` — 3D-сосед семейства: `default` с полем Т-15МД, заданным
+  явно (`b0 = 2.0`, `b0_grad = 1/R0`).
 
 ```powershell
 uv run python -m plasma_fdtd3d smoke
 uv run python -m plasma_fdtd3d nano
 uv run python -m plasma_fdtd3d default_x2
-uv run python -m plasma_fdtd3d t15md
+uv run python -m plasma_fdtd3d x_mode_3d
 uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUDA-устройство
 ```
 
@@ -186,7 +186,9 @@ uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUD
 среза, `save_animation` — MP4, `show_plot` — интерактивное окно в конце.
 
 Секция `[meta]` (необязательная) — имя и описание расчёта: `name`, `title`,
-`description` и `derived_from` (имя конфига-базы). `title` подставляется в
+`description`, `derived_from` (имя конфига-базы) и `tags` — список меток
+назначения (`3d`/`2d`, `plasma`/`vacuum`, `reference`, `control`, `regression`,
+`perf`, `physics`, `oblique`; на расчёт не влияют). `title` подставляется в
 заголовки анимации и финального PNG, в шапку дашборда `configviz`, а `name` и
 `title` пишутся в лог при старте; `description` — только документация к
 конфигу, в лог он не идёт. Секция не влияет на расчёт; пустая секция или её
@@ -197,14 +199,14 @@ uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUD
 Отдельный режим-визуализатор (Tkinter, без расчёта и без GPU):
 
 ```powershell
-uv run python -m plasma_fdtd3d.configviz t15md
+uv run python -m plasma_fdtd3d.configviz x_mode_3d
 ```
 
 Показывает 6 панелей: схему бокса (X–Z), профиль `ne(x)` с отсечками O- и
 X-мод (R/L), профиль `B0_z(x)`, профиль пучка `src_profile(y,z)`, схемы бокса
 X–Z и X–Y и текстовую сводку (сетка, `dx`, `dt`, углы пучка, оценки VRAM и
 времени). Поглотитель на схемах рисуется штриховкой либо тепловой картой
-маски — переключается чекбоксом. Заголовок дашборда и строки «Имя», «Описание» и «Производный» в сводке берутся
+маски — переключается чекбоксом. Заголовок дашборда и строки «Имя», «Описание», «Производный» и «Метки» в сводке берутся
 из `[meta]`. На панелях X–Z и X–Y рисуется ось пучка с учётом
 тороидального (`toroidal_angle_deg`) и полоидального (`poloidal_angle_deg`)
 угла соответственно. Рисуется по разрешённой физике, поэтому совпадает с расчётом.
@@ -277,17 +279,17 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 │   ├── default.toml   # конфигурация по умолчанию (обязательная)
 │   ├── smoke.toml     # default с Nz = 16 (тонкий срез по Z)
 │   ├── nano.toml      # минимальная сетка для быстрой проверки
-│   ├── t15md.toml     # привязка к установке через [tokamak]
-│   ├── t15md_2d_small.toml  # полоидальный срез Т-15МД в 2D (Nz = 1), 15×20 см
-│   ├── t15md_2d_medium.toml # то же, основной бокс 22.5×40 см
-│   ├── t15md_2d_large.toml  # то же, бокс 30×80 см
-│   ├── t15md_2d_medium_a15.toml # то же, полоидальный угол пучка 15 град.
-│   ├── t15md_2d_medium_a45.toml # то же, полоидальный угол пучка 45 град.
+│   ├── x_mode_3d.toml     # default с полем Т-15МД, заданным явно
+│   ├── x_mode_small.toml  # X-мода в 2D (Nz = 1), 15×20 см
+│   ├── x_mode_medium.toml # то же, основной бокс 22.5×40 см
+│   ├── x_mode_large.toml  # то же, бокс 30×80 см
+│   ├── x_mode_medium_a15.toml # то же, полоидальный угол пучка 15 град.
+│   ├── x_mode_medium_a45.toml # то же, полоидальный угол пучка 45 град.
 │   ├── vacuum.toml    # default без плазмы (ne = 0) — контрольный прогон
 │   ├── vacuum_nano.toml  # то же на сетке nano — быстрая проверка
 │   ├── vacuum_a15.toml   # vacuum с полоидальным углом пучка 15 град.
-│   ├── vacuum_2d.toml    # t15md_2d_medium без плазмы — контрольный прогон
-│   ├── vacuum_2d_a15.toml  # то же с полоидальным углом пучка 15 град.
+│   ├── x_mode_vacuum.toml    # x_mode_medium без плазмы — контрольный прогон
+│   ├── x_mode_vacuum_a15.toml  # то же с полоидальным углом пучка 15 град.
 │   └── machines/      # библиотека установок (R0, a, B0, kappa, delta)
 ├── pyproject.toml     # метаданные проекта и зависимости
 ├── uv.lock            # зафиксированные версии зависимостей

@@ -11,6 +11,7 @@ description = """
 грубо — годится для проверки работоспособности, не для измерений.
 """
 derived_from = "default"
+tags = ["3d", "plasma", "regression"]
 
 [grid]
 Nx = 40

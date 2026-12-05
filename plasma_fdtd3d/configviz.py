@@ -151,6 +151,8 @@ def _summary_text(cfg, params, config_label):
         lines.append(f"{'Описание':<12} : {run_meta['title']}")
     if run_meta["derived_from"]:
         lines.append(f"{'Производный':<12} : {run_meta['derived_from']}")
+    if run_meta["tags"]:
+        lines.append(f"{'Метки':<12} : {', '.join(run_meta['tags'])}")
     lines += [
         f"Установка    : {machine}",
         f"Сетка        : {Nx} x {Ny} x {Nz} = {n_cells / 1e6:.2f} млн ячеек",

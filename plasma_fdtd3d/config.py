@@ -11,7 +11,15 @@ DEFAULT_CONFIG = "default"
 
 
 # Значения необязательной секции [meta] по умолчанию
-META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": ""}
+META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": "",
+                 "tags": []}
+
+# Допустимые значения [meta].tags — назначение конфига для фильтрации/выборок.
+# Тег — это метка, а не переключатель: на расчёт он не влияет.
+META_TAGS = frozenset({
+    "3d", "2d", "plasma", "vacuum", "reference", "control",
+    "regression", "perf", "physics", "oblique",
+})
 
 # Поля записи уровня контуров в [visualization].contour_levels
 CONTOUR_LEVEL_KEYS = ("value", "color", "label")
@@ -47,11 +55,15 @@ def load_machine(name):
 def meta(cfg):
     """Возвращает необязательную секцию ``[meta]`` с значениями по умолчанию.
 
-    Конфиг без ``[meta]`` даёт пустые строки: заголовки графиков тогда
-    остаются историческими (см. ``visualization._title_text``), а в лог и в
-    дашборд ничего не добавляется.
+    Конфиг без ``[meta]`` даёт пустые строки и пустой список ``tags``:
+    заголовки графиков тогда остаются историческими (см.
+    ``visualization._title_text``), а в лог и в дашборд ничего не добавляется.
+    Список тегов всегда копируется, чтобы его правка не затронула
+    ``META_DEFAULTS``.
     """
-    return {**META_DEFAULTS, **cfg.get("meta", {})}
+    values = {**META_DEFAULTS, **cfg.get("meta", {})}
+    values["tags"] = list(values.get("tags", []))
+    return values
 
 
 def normalize_contour_levels(raw):

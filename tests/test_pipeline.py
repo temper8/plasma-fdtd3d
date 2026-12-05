@@ -33,8 +33,10 @@ class TestPipeline(unittest.TestCase):
             self.assertTrue(np.isfinite(arr).all(), name)
 
         self.assertIsNotNone(result.frames)
-        self.assertEqual(result.frames.shape[1:], (params.Nx, params.Ny))
-        self.assertTrue(np.isfinite(result.frames).all())
+        self.assertEqual(set(result.frames), {"Ey"})
+        frame = result.frames["Ey"]
+        self.assertEqual(frame.shape[1:], (params.Nx, params.Ny))
+        self.assertTrue(np.isfinite(frame).all())
         self.assertGreater(result.elapsed, 0.0)
         self.assertGreater(result.mcells_per_sec, 0.0)
 
@@ -57,14 +59,15 @@ class TestPipeline(unittest.TestCase):
                             name)
 
     def test_plot_component_selects_field(self):
-        """[output].plot_component задаёт компоненту кадров (для O-моды — Ez)."""
+        """[output].plot_components задаёт компоненты кадров (для O-моды — Ez)."""
         from plasma_fdtd3d.simulation import run
 
         base = config.load_config("nano")
-        cfg = {**base, "output": {**base["output"], "plot_component": "Ez"}}
+        cfg = {**base, "output": {**base["output"], "plot_components": ["Ez"]}}
         result = run(prepare(cfg), cfg)
-        self.assertEqual(result.plot_component, "Ez")
-        self.assertEqual(result.frames.shape[1:], (result.params.Nx, result.params.Ny))
+        self.assertEqual(result.plot_components, ("Ez",))
+        self.assertEqual(result.frames["Ez"].shape[1:],
+                         (result.params.Nx, result.params.Ny))
 
     def test_beam_poloidal_angle_changes_field(self):
         """Ненулевой полоидальный угол наклоняет фронт и меняет поле."""

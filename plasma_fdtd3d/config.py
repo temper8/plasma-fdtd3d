@@ -26,6 +26,10 @@ CONTOUR_LEVEL_KEYS = ("value", "color", "label")
 # Значение [visualization].axis_aspect, включающее автоматический масштаб осей
 AXIS_ASPECT_AUTO = (0.0, 0.0)
 
+# Все компоненты поля, доступные для вывода (совпадает с набором полей в
+# simulation.run); используется для валидации [output].plot_components.
+FIELD_COMPONENTS = ("Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz")
+
 
 def resolve_config_path(name):
     """Преобразует имя конфига в путь внутри ``configs/`` (с расширением .toml)."""
@@ -130,6 +134,45 @@ def axis_aspect(cfg):
     """Пара масштабов осей из ``[visualization]`` (см. ``normalize_axis_aspect``)."""
     vis = cfg.get("visualization", {})
     return normalize_axis_aspect(vis.get("axis_aspect", AXIS_ASPECT_AUTO))
+
+
+def normalize_plot_components(raw):
+    """Приводит ``[output].plot_components`` к непустому списку компонент.
+
+    Ключ обязателен: без него неясно, какие поля рисовать, а молчаливый
+    default ``["Ey"]`` прятал бы опечатку. Значение — список имён компонент
+    (``Ex``, ``Ey``, ``Ez``, ``Bx``, ``By``, ``Bz``, ``Jx``, ``Jy``, ``Jz``);
+    порядок сохраняется (масштаб шаблона вывода — одна компонента — один файл),
+    дубликаты убираются. Пустой список или неизвестная компонента — ошибка.
+    """
+    if not isinstance(raw, (list, tuple)):
+        raise ValueError("plot_components должен быть списком компонент")
+    components = []
+    for name in raw:
+        if name not in FIELD_COMPONENTS:
+            raise ValueError(
+                f"Неизвестная компонента plot_components: {name!r} "
+                f"(допустимо: {', '.join(FIELD_COMPONENTS)})")
+        if name not in components:
+            components.append(name)
+    if not components:
+        raise ValueError("plot_components не может быть пустым: укажите компоненту")
+    return components
+
+
+def plot_components(cfg):
+    """Обязательный список компонент кадров/графиков из ``[output]``.
+
+    Если ключа нет — ``ValueError``: он необязателен на уровне TOML только
+    формально, по смыслу же обязан быть в каждом конфиге (см.
+    ``normalize_plot_components``).
+    """
+    out = cfg.get("output", {})
+    if "plot_components" not in out:
+        raise ValueError(
+            "В [output] обязателен ключ 'plot_components' — список компонент "
+            "для анимации и финального графика (например, [\"Ey\"])")
+    return normalize_plot_components(out["plot_components"])
 
 
 def resolve_physics(cfg):

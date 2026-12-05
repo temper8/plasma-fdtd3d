@@ -166,7 +166,7 @@ uv sync
   плазмы» к `x_mode_2d_900x1600x1` / `x_mode_2d_900x1600x1_a15`;
 - `o_mode_2d_900x1600x1.toml` — O-мода в честном 2D: тот же бокс и плазма, что
   у `x_mode_2d_900x1600x1`, но источник возбуждает `Ez` (`amplitude_ez > 0`)
-  вместо `Ey`; кадры и финальный график — по `Ez` (`plot_component = "Ez"`);
+  вместо `Ey`; кадры и финальный график — по `Ez` (`plot_components = ["Ez"]`);
 - `circ_vacuum_2d_900x1600x1.toml` — круговая поляризация в вакууме (репер
   источника): `amplitude_ey = amplitude_ez`, `phase_ez_deg = 90`; без плазмы
   поле остаётся круговым;
@@ -191,7 +191,9 @@ uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUD
 
 Секция `[output]` управляет сохранением: `save_fields` — список компонент для
 `fields.npz` (`[]` — не сохранять поля), `save_frames` — кадры центрального
-среза, `save_animation` — MP4, `show_plot` — интерактивное окно в конце.
+среза, `plot_components` — обязательный список компонент для анимации и
+финальных PNG (на каждую — свой файл), `save_animation` — MP4, `show_plot` —
+интерактивное окно в конце.
 
 Секция `[meta]` (необязательная) — имя и описание расчёта: `name`, `title`,
 `description`, `derived_from` (имя конфига-базы) и `tags` — список меток
@@ -232,13 +234,13 @@ uv run python -m plasma_fdtd3d my_config
 
 Результаты сохраняются в `output/<YYYY-MM-DD_HH-MM-SS>/`:
 
-- `<component>_animation.mp4` — анимация поля (по умолчанию $E_y$, для O-моды —
-  `ez_animation.mp4`; компонента задаётся `plot_component`; центральное сечение,
-  30 fps, кадр каждые 5 шагов);
-- `fields.npz` — выбранные компоненты полей (float32), кадры и метаданные
-  (`dx`, `dt`, `Nx`, ...);
-- `final_<component>.png` — финальный кадр центрального сечения (по умолчанию
-  `final_ey.png`);
+- `<component>_animation.mp4` — анимация поля для каждой компоненты из
+  `plot_components` (для X-моды — `ey_animation.mp4`, для O-моды —
+  `ez_animation.mp4`; центральное сечение, 30 fps, кадр каждые 5 шагов);
+- `fields.npz` — выбранные компоненты полей (float32), кадры (`frames_<имя>`)
+  и метаданные (`dx`, `dt`, `Nx`, `frame_components`, ...);
+- `final_<component>.png` — финальный кадр центрального сечения для каждой
+  компоненты (для X-моды — `final_ey.png`);
 - `run.log` — лог запуска;
 - `config.toml` — копия использованного конфига.
 

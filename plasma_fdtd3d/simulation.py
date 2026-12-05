@@ -13,6 +13,7 @@ import cupy as cp
 import numpy as np
 from numba_cuda_mlir import cuda
 
+from .config import plot_components
 from .kernels import (
     apply_damping_and_source_kernel,
     update_B_kernel,
@@ -51,10 +52,10 @@ class SimResult:
 
     params: SimParams
     fields: dict        # имя компоненты -> numpy-массив (Nx, Ny, Nz)
-    frames: np.ndarray  # (n_frames, Nx, Ny) — срезы plot_component, либо None
+    frames: dict        # имя компоненты -> (n_frames, Nx, Ny), либо None
     elapsed: float
     mcells_per_sec: float
-    plot_component: str = "Ey"  # компонента кадров и финального графика
+    plot_components: tuple = ("Ey",)  # компоненты кадров и финальных графиков
 
 
 def run(params, cfg):
@@ -68,7 +69,7 @@ def run(params, cfg):
     S = params.S
     threads_per_block = params.threads_per_block
     frame_every = cfg["output"]["frame_every"]
-    plot_component = cfg["output"].get("plot_component", "Ey")
+    plot_comps = plot_components(cfg)
     source = cfg["source"]
 
     device_index = _select_device(cfg)
@@ -89,14 +90,12 @@ def run(params, cfg):
     Bx, By, Bz = zeros(), zeros(), zeros()
     Jx, Jy, Jz = zeros(), zeros(), zeros()
 
-    # Кадры и финальный график берутся с выбранной компоненты: для X-моды
-    # это Ey, для O-моды — Ez (иначе срезы остались бы нулевыми).
+    # Кадры и финальные графики берутся с выбранных компонент: для X-моды
+    # это Ey, для O-моды — Ez (иначе срезы остались бы нулевыми). Список
+    # компонент валидирован в config.plot_components — здесь только ссылки.
     device_fields = {"Ex": Ex, "Ey": Ey, "Ez": Ez, "Bx": Bx, "By": By,
                      "Bz": Bz, "Jx": Jx, "Jy": Jy, "Jz": Jz}
-    if plot_component not in device_fields:
-        raise ValueError(f"Неизвестная компонента [output].plot_component: "
-                         f"{plot_component!r}")
-    frame_field = device_fields[plot_component]
+    frame_fields = {name: device_fields[name] for name in plot_comps}
 
     wp2_eff = cp.asarray(params.wp2_eff, dtype=cp.float32)
     Ox, Oy = zeros(), zeros()
@@ -116,7 +115,7 @@ def run(params, cfg):
     cuda.synchronize()
 
     # --- Основной цикл по времени ---
-    frames = []  # центральные срезы Ey для анимации
+    frames = {name: [] for name in plot_comps}  # центральные срезы для анимации
     logger.debug("Старт временного цикла: %d шагов", n_steps)
     t0 = time.perf_counter()
     for step in range(n_steps):
@@ -150,9 +149,10 @@ def run(params, cfg):
             Nx, Ny, Nz
         )
 
-        # Сохраняем центральный срез выбранной компоненты для анимации
+        # Сохраняем центральный срез каждой выбранной компоненты для анимации
         if step % frame_every == 0:
-            frames.append(cp.asnumpy(frame_field[:, :, Nz // 2]))
+            for name, field in frame_fields.items():
+                frames[name].append(cp.asnumpy(field[:, :, Nz // 2]))
 
     cuda.synchronize()
     logger.debug("Временной цикл завершён")
@@ -170,7 +170,8 @@ def run(params, cfg):
         "Jy": cp.asnumpy(Jy),
         "Jz": cp.asnumpy(Jz),
     }
-    frames_arr = np.stack(frames) if frames else None
+    frames_arr = {name: (np.stack(chunks) if chunks else None)
+                  for name, chunks in frames.items()}
 
     return SimResult(
         params=params,
@@ -178,5 +179,5 @@ def run(params, cfg):
         frames=frames_arr,
         elapsed=elapsed,
         mcells_per_sec=mcells_per_sec,
-        plot_component=plot_component,
+        plot_components=tuple(plot_comps),
     )

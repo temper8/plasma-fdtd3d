@@ -47,7 +47,7 @@ class TestQuasi2D(unittest.TestCase):
         self.assertEqual(params.periodic, (False, False, True))
 
         result = run(params, cfg)
-        ey = np.abs(result.frames[-1]).max(axis=1)  # профиль по x
+        ey = np.abs(result.frames["Ey"][-1]).max(axis=1)  # профиль по x
         near = ey[params.src_x:params.src_x + 4].max()
         far = ey[60]
         self.assertGreater(far, 0.2 * near,
@@ -68,7 +68,7 @@ class TestQuasi2D(unittest.TestCase):
         self.assertEqual(params.periodic, (False, False, True))
 
         result = run(params, cfg)
-        ey = np.abs(result.frames[-1]).max(axis=1)  # профиль по x
+        ey = np.abs(result.frames["Ey"][-1]).max(axis=1)  # профиль по x
         near = ey[params.src_x:params.src_x + 4].max()
         far = ey[60]
         self.assertGreater(far, 0.2 * near,

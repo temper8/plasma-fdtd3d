@@ -56,8 +56,8 @@ fps = 30                   # частота кадров MP4
 # Компоненты, сохраняемые в fields.npz ([] — не сохранять поля):
 save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
 save_frames = false        # сохранять кадры центрального среза в fields.npz
+plot_components = ["Ez"]  # O-мода: кадры и финальный график строим по Ez
 save_animation = true      # сохранять MP4
-plot_component = "Ez"      # O-мода: кадры и финальный график строим по Ez
 show_plot = false          # открывать окно matplotlib в конце
 
 [visualization]

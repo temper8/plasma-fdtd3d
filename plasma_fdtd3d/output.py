@@ -27,7 +27,9 @@ def save_fields(run_dir, fields, frames, meta, components):
 
     :param components: список имён компонент (например, ``["Ey", "Bz"]``).
                        Пустой список — поля не сохраняются.
-    :param frames: массив кадров ``(n, Nx, Ny)`` или ``None``.
+    :param frames: словарь ``{компонента: массив (n, Nx, Ny)}`` или ``None``.
+                   Каждая компонента пишется под ключом ``frames_<имя>``, а
+                   порядок перечислен в мете ``frame_components``.
     :param meta: словарь скалярных метаданных (``Nx``, ``dx``, ...).
     """
     unknown = [c for c in components if c not in fields]
@@ -37,7 +39,10 @@ def save_fields(run_dir, fields, frames, meta, components):
     payload = {name: fields[name] for name in components}
     payload.update(meta)
     if frames is not None:
-        payload["frames"] = frames
+        saved = {name: arr for name, arr in frames.items() if arr is not None}
+        for name, arr in saved.items():
+            payload[f"frames_{name}"] = arr
+        payload["frame_components"] = list(saved)
 
     path = os.path.join(run_dir, "fields.npz")
     np.savez_compressed(path, **payload)

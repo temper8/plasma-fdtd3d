@@ -23,6 +23,9 @@
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
 | `normalize_axis_aspect(raw) -> tuple[float, float]` | Приводит `axis_aspect` к паре `(x, y)`; `(0, 0)` — авто, частичный ноль и отрицательные значения → `ValueError`. |
 | `axis_aspect(cfg) -> tuple[float, float]` | Пара масштабов осей из `[visualization]` (см. `normalize_axis_aspect`). |
+| `FIELD_COMPONENTS` | Кортеж допустимых имён компонент поля (`Ex`…`Jz`) для валидации вывода. |
+| `normalize_plot_components(raw) -> list[str]` | Приводит `plot_components` к непустому списку без дубликатов; пустой список или неизвестная компонента → `ValueError`. |
+| `plot_components(cfg) -> list[str]` | Обязательный список компонент кадров/графиков из `[output]`; отсутствие ключа → `ValueError`. |
 | `parse_args(argv=None) -> Namespace` | `argparse` с одним обязательным позиционным аргументом `config`. |
 
 Пример:
@@ -95,8 +98,9 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 ### `SimResult`
 
-`@dataclass`: `params`, `fields` (словарь компонент → numpy-массив), `frames`,
-`elapsed`, `mcells_per_sec`.
+`@dataclass`: `params`, `fields` (словарь компонент → numpy-массив), `frames`
+(словарь компонента → `(n_frames, Nx, Ny)` кадров), `elapsed`, `mcells_per_sec`,
+`plot_components` (кортеж имён выводимых компонент).
 
 ### `run(params, cfg) -> SimResult`
 
@@ -104,10 +108,12 @@ damping_mask, src_profile, src_cos, src_sin`.
 2. Аллоцирует поля и коэффициенты в VRAM (`cupy.zeros` / `cupy.asarray`, FP32).
 3. Прогревает JIT (`update_B_kernel` + `cuda.synchronize()`).
 4. Выполняет временной цикл из `n_steps` шагов (три ядра на шаг), собирает
-   центральные срезы `Ey[:, :, Nz//2]` каждые `frame_every` шагов.
+   центральные срезы `c[:, :, Nz//2]` для каждой компоненты из
+   `[output].plot_components` каждые `frame_every` шагов.
 5. Возвращает `SimResult` (поля скопированы на хост через `cupy.asnumpy`).
 
-Нужны секции `source` (амплитуда, ramp-up) и `output` (`frame_every`).
+Нужны секции `source` (амплитуды, ramp-up) и `output` (`frame_every` и
+обязательный `plot_components`).
 
 ---
 
@@ -119,7 +125,7 @@ damping_mask, src_profile, src_cos, src_sin`.
 | --- | --- |
 | `make_run_dir(output_root) -> str` | Создаёт `output/<YYYY-MM-DD_HH-MM-SS>/`. |
 | `copy_config(config_path, run_dir) -> str` | Копирует использованный конфиг в `config.toml`. |
-| `save_fields(run_dir, fields, frames, meta, components) -> str` | Пишет `fields.npz` (`np.savez_compressed`) с выбранными компонентами, кадрами и метаданными. Неизвестная компонента → `ValueError`. |
+| `save_fields(run_dir, fields, frames, meta, components) -> str` | Пишет `fields.npz` (`np.savez_compressed`) с выбранными компонентами, кадрами и метаданными. `frames` — словарь `{компонента: (n, Nx, Ny)}` или `None`; каждая пишется как `frames_<имя>`, порядок — в `frame_components`. Неизвестная компонента → `ValueError`. |
 
 ---
 

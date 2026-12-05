@@ -110,9 +110,11 @@ simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
 
 - `params` — исходный `SimParams`;
 - `fields` — словарь `{"Ex", ..., "Jz"} → numpy.ndarray (Nx, Ny, Nz) float32`;
-- `frames` — массив `(n_frames, Nx, Ny)` центральных срезов `Ey` (или `None`);
+- `frames` — словарь `{компонента: (n_frames, Nx, Ny)}` центральных срезов
+  (компоненты из `[output].plot_components`);
 - `elapsed` — время расчёта, с;
-- `mcells_per_sec` — производительность, млн ячеек/с.
+- `mcells_per_sec` — производительность, млн ячеек/с;
+- `plot_components` — кортеж имён выводимых компонент.
 
 ## Соглашения
 

@@ -309,7 +309,7 @@ class TestPolarizationConfig(unittest.TestCase):
         self.assertEqual(cfg["source"]["amplitude_ey"], 0.0)
         self.assertGreater(cfg["source"]["amplitude_ez"], 0.0)
         # Кадры и финальный график должны брать возбуждённую компоненту.
-        self.assertEqual(cfg["output"]["plot_component"], "Ez")
+        self.assertEqual(cfg["output"]["plot_components"], ["Ez"])
 
     def test_circular_has_equal_amplitudes_and_quarter_phase(self):
         cfg = config.load_config("circ_vacuum_2d_900x1600x1")
@@ -317,6 +317,44 @@ class TestPolarizationConfig(unittest.TestCase):
         self.assertGreater(src["amplitude_ey"], 0.0)
         self.assertAlmostEqual(src["amplitude_ey"], src["amplitude_ez"])
         self.assertAlmostEqual(src["phase_ez_deg"], 90.0)
+        # У круговой показаны обе поперечные компоненты.
+        self.assertEqual(cfg["output"]["plot_components"], ["Ey", "Ez"])
+
+
+class TestPlotComponents(unittest.TestCase):
+    """``[output].plot_components``: обязательный непустой список компонент."""
+
+    def test_reads_output_section(self):
+        cfg = {"output": {"plot_components": ["Ey", "Ez"]}}
+        self.assertEqual(config.plot_components(cfg), ["Ey", "Ez"])
+
+    def test_deduplicates_preserving_order(self):
+        cfg = {"output": {"plot_components": ["Ez", "Ey", "Ez"]}}
+        self.assertEqual(config.plot_components(cfg), ["Ez", "Ey"])
+
+    def test_missing_is_an_error(self):
+        with self.assertRaises(ValueError):
+            config.plot_components({"output": {}})
+
+    def test_empty_is_an_error(self):
+        with self.assertRaises(ValueError):
+            config.plot_components({"output": {"plot_components": []}})
+
+    def test_unknown_component_is_an_error(self):
+        with self.assertRaises(ValueError):
+            config.plot_components({"output": {"plot_components": ["Ex", "Nope"]}})
+
+    def test_non_list_is_an_error(self):
+        with self.assertRaises(ValueError):
+            config.plot_components({"output": {"plot_components": "Ey"}})
+
+    def test_all_repo_configs_have_plot_components(self):
+        for name in ALL_CONFIGS:
+            with self.subTest(config=name):
+                comps = config.plot_components(config.load_config(name))
+                self.assertTrue(comps, name)
+                for comp in comps:
+                    self.assertIn(comp, config.FIELD_COMPONENTS, name)
 
 
 class TestContourLevels(unittest.TestCase):

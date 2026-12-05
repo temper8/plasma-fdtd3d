@@ -72,7 +72,7 @@ class TestConfigFigure(unittest.TestCase):
 
     def test_available_configs(self):
         names = configviz._available_configs()
-        for name in ("default", "smoke", "nano", "vacuum", "vacuum_nano",
+        for name in ("base", "smoke", "nano", "vacuum", "vacuum_nano",
                      "vacuum_a15", "x_mode_vacuum", "x_mode_vacuum_a15",
                      "x_mode_3d", "x_mode_small", "x_mode_medium",
                      "x_mode_large", "x_mode_medium_a15", "x_mode_medium_a45"):

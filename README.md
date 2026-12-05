@@ -132,24 +132,24 @@ uv sync
 
 ## Конфигурация
 
-Все параметры симуляции вынесены в `configs/default.toml` (секции `meta`,
+Все параметры симуляции вынесены в TOML-конфиг (секции `meta`,
 `grid`, `time`, `physics`, `source`, `absorber`, `output`, `visualization`,
 `compute`, `logging`). Имя конфига
-задаётся первым позиционным аргументом CLI (по умолчанию `default`); файл
-ищется в `configs/`, расширение `.toml` можно опускать. Файл **обязателен**:
-если он отсутствует, расчёт завершается с ошибкой `FileNotFoundError`.
+задаётся первым позиционным аргументом CLI — он **обязателен** (автозагрузки
+нет); файл ищется в `configs/`, расширение `.toml` можно опускать. Если файла
+нет, расчёт завершается с ошибкой `FileNotFoundError`.
 Фундаментальные константы (`c`, `eps0`, `e`, `m_e`) остаются в коде, производные
 величины (`lambda0`, `dx`, `dt`, `omega0`) считаются из конфига.
 
-Помимо `default.toml` в репозитории есть вспомогательные конфиги:
+Помимо `base.toml` в репозитории есть вспомогательные конфиги:
 
-- `smoke.toml` — то же, что `default.toml`, но `Nz = 16` (тонкий срез по Z);
+- `smoke.toml` — то же, что `base.toml`, но `Nz = 16` (тонкий срез по Z);
 - `nano.toml` — минимальная сетка (`40×32×16`, 30 шагов) для быстрой проверки;
-- `default_x2.toml`, `default_x3.toml` — `default`, но с удлинённым по X боксом
+- `base_x2.toml`, `base_x3.toml` — `base`, но с удлинённым по X боксом
   (`Nx = 600`/`900`) и пропорциональным числом шагов — более тяжёлые прогоны;
-- `vacuum.toml` — `default` без плазмы (`density_gradient = 0`, `ne ≡ 0`):
+- `vacuum.toml` — `base` без плазмы (`density_gradient = 0`, `ne ≡ 0`):
   контрольный прогон «чистого» FDTD Максвелла (`J ≡ 0`) в том же боксе, что и
-  `default` — пара «с плазмой / без плазмы»;
+  `base` — пара «с плазмой / без плазмы»;
 - `vacuum_nano.toml` — то же на сетке `nano` (40×32×16, 30 шагов): быстрый
   вакуумный прогон на несколько секунд для регулярных проверок;
 - `vacuum_a15.toml` — `vacuum`, но с полоидальным углом пучка 15°: наклонное
@@ -162,13 +162,13 @@ uv sync
 - `x_mode_vacuum.toml`, `x_mode_vacuum_a15.toml` — тот же срез и бокс без плазмы
   (`density_gradient = 0`, `ne ≡ 0`): контрольные пары «с плазмой / без
   плазмы» к `x_mode_medium` / `x_mode_medium_a15`;
-- `x_mode_3d.toml` — 3D-сосед семейства: `default` с полем Т-15МД, заданным
+- `x_mode_3d.toml` — 3D-сосед семейства: `base` с полем Т-15МД, заданным
   явно (`b0 = 2.0`, `b0_grad = 1/R0`).
 
 ```powershell
 uv run python -m plasma_fdtd3d smoke
 uv run python -m plasma_fdtd3d nano
-uv run python -m plasma_fdtd3d default_x2
+uv run python -m plasma_fdtd3d base_x2
 uv run python -m plasma_fdtd3d x_mode_3d
 uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUDA-устройство
 ```
@@ -215,10 +215,10 @@ X–Z и X–Y и текстовую сводку (сетка, `dx`, `dt`, уг�
 ## Запуск
 
 ```powershell
-# конфиг по умолчанию: configs/default.toml
-uv run python -m plasma_fdtd3d
+# базовый конфиг: configs/base.toml
+uv run python -m plasma_fdtd3d base
 
-# другой конфиг: configs/my_config.toml
+# произвольный конфиг: configs/my_config.toml
 uv run python -m plasma_fdtd3d my_config
 ```
 
@@ -276,16 +276,16 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 │   ├── visualization.py  # анимация и графики
 │   └── configviz.py   # просмотр параметров (Tkinter)
 ├── configs/
-│   ├── default.toml   # конфигурация по умолчанию (обязательная)
-│   ├── smoke.toml     # default с Nz = 16 (тонкий срез по Z)
+│   ├── base.toml    # базовая конфигурация
+│   ├── smoke.toml     # base с Nz = 16 (тонкий срез по Z)
 │   ├── nano.toml      # минимальная сетка для быстрой проверки
-│   ├── x_mode_3d.toml     # default с полем Т-15МД, заданным явно
+│   ├── x_mode_3d.toml     # base с полем Т-15МД, заданным явно
 │   ├── x_mode_small.toml  # X-мода в 2D (Nz = 1), 15×20 см
 │   ├── x_mode_medium.toml # то же, основной бокс 22.5×40 см
 │   ├── x_mode_large.toml  # то же, бокс 30×80 см
 │   ├── x_mode_medium_a15.toml # то же, полоидальный угол пучка 15 град.
 │   ├── x_mode_medium_a45.toml # то же, полоидальный угол пучка 45 град.
-│   ├── vacuum.toml    # default без плазмы (ne = 0) — контрольный прогон
+│   ├── vacuum.toml    # base без плазмы (ne = 0) — контрольный прогон
 │   ├── vacuum_nano.toml  # то же на сетке nano — быстрая проверка
 │   ├── vacuum_a15.toml   # vacuum с полоидальным углом пучка 15 град.
 │   ├── x_mode_vacuum.toml    # x_mode_medium без плазмы — контрольный прогон

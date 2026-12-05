@@ -12,9 +12,8 @@
 | --- | --- |
 | `CONFIG_DIR` | `Path` к каталогу `configs/` в корне репозитория. |
 | `MACHINE_DIR` | `Path` к каталогу `configs/machines/`. |
-| `DEFAULT_CONFIG` | Имя конфига по умолчанию (`"default"`). |
 | `resolve_config_path(name) -> Path` | Имя конфига → путь в `configs/`; добавляет `.toml`, если расширения нет. |
-| `load_config(name=DEFAULT_CONFIG) -> dict` | Читает TOML через `tomllib`. Если файла нет — `FileNotFoundError` с полным путём. |
+| `load_config(name) -> dict` | Читает TOML через `tomllib` по имени (обязательно). Если файла нет — `FileNotFoundError` с полным путём. |
 | `load_machine(name) -> dict` | Читает параметры установки `configs/machines/<name>.toml`. Если файла нет — `FileNotFoundError`. |
 | `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — пустые строки и пустой список `tags`. |
 | `META_TAGS` | Допустимые значения `[meta].tags` (набор меток назначения, см. `docs/config.md`). |
@@ -24,7 +23,7 @@
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
 | `normalize_axis_aspect(raw) -> tuple[float, float]` | Приводит `axis_aspect` к паре `(x, y)`; `(0, 0)` — авто, частичный ноль и отрицательные значения → `ValueError`. |
 | `axis_aspect(cfg) -> tuple[float, float]` | Пара масштабов осей из `[visualization]` (см. `normalize_axis_aspect`). |
-| `parse_args(argv=None) -> Namespace` | `argparse` с одним позиционным аргументом `config` (необязательный, по умолчанию `default`). |
+| `parse_args(argv=None) -> Namespace` | `argparse` с одним обязательным позиционным аргументом `config`. |
 
 Пример:
 

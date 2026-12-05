@@ -4,10 +4,9 @@ import argparse
 import tomllib
 from pathlib import Path
 
-# Каталог конфигураций (в корне репозитория) и имя конфига по умолчанию
+# Каталог конфигураций (в корне репозитория)
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
 MACHINE_DIR = CONFIG_DIR / "machines"
-DEFAULT_CONFIG = "default"
 
 
 # Значения необязательной секции [meta] по умолчанию
@@ -34,8 +33,8 @@ def resolve_config_path(name):
     return CONFIG_DIR / filename
 
 
-def load_config(name=DEFAULT_CONFIG):
-    """Читает TOML-конфигурацию симуляции. Файл обязателен."""
+def load_config(name):
+    """Читает TOML-конфигурацию симуляции по имени. Файл обязателен."""
     path = resolve_config_path(name)
     if not path.is_file():
         raise FileNotFoundError(f"Не найден файл конфигурации: {path}")
@@ -161,9 +160,7 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "config",
-        nargs="?",
-        default=DEFAULT_CONFIG,
-        help=f"имя файла конфигурации в configs/ (по умолчанию: {DEFAULT_CONFIG})",
+        help="имя файла конфигурации в configs/ (обязательно; .toml можно опускать)",
     )
     parser.add_argument(
         "--gpu",

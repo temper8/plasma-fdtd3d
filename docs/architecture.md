@@ -74,7 +74,7 @@ simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
 
 Физические параметры можно задавать двумя способами:
 
-- напрямую в `[physics]` (конфиги `default` / `smoke` / `nano`);
+- напрямую в `[physics]` (конфиги `base` / `smoke` / `nano`);
 - через необязательную секцию `[tokamak].machine` — тогда `config.resolve_physics()`
   выводит `b0 = B0` и `b0_grad = 1/R0` из `configs/machines/<machine>.toml`, а
   явные ключи `[physics]` их переопределяют.

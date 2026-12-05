@@ -52,7 +52,7 @@ class SimParams:
 def prepare(cfg):
     """Строит профили плазмы и безразмерные коэффициенты (CPU, FP64).
 
-    :param cfg: словарь конфигурации (см. ``configs/default.toml``).
+    :param cfg: словарь конфигурации (см. ``configs/base.toml``).
     :returns: заполненный :class:`SimParams`.
     """
     grid = cfg["grid"]

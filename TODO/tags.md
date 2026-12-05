@@ -24,10 +24,10 @@
 | --- | --- |
 | `3d` / `2d` | размерность постановки |
 | `plasma` / `vacuum` | плазма есть / отсутствует (`ne ≡ 0`) |
-| `reference` | эталон (`default`) |
+| `reference` | эталон (`base`) |
 | `control` | контрольная пара без плазмы |
 | `regression` | быстрый прогон (`nano`, `smoke`, `vacuum_nano`) |
-| `perf` | тяжёлый прогон (`default_x2`, `default_x3`) |
+| `perf` | тяжёлый прогон (`base_x2`, `base_x3`) |
 | `physics` | физическая проверка (все `x_mode_*`) |
 | `oblique` | наклонный пучок |
 
@@ -35,9 +35,9 @@
 
 | Конфиг | `tags` |
 | --- | --- |
-| `default` | `3d, plasma, reference` |
-| `default_x2` | `3d, plasma, perf` |
-| `default_x3` | `3d, plasma, perf` |
+| `base` | `3d, plasma, reference` |
+| `base_x2` | `3d, plasma, perf` |
+| `base_x3` | `3d, plasma, perf` |
 | `nano` | `3d, plasma, regression` |
 | `smoke` | `3d, plasma, regression` |
 | `vacuum` | `3d, vacuum, control` |

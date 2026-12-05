@@ -19,7 +19,7 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
-from .config import (CONFIG_DIR, DEFAULT_CONFIG, contour_levels, load_config,
+from .config import (CONFIG_DIR, contour_levels, load_config,
                      meta, resolve_config_path, resolve_physics)
 from .plasma import E_CHARGE, EPS0, M_E, prepare
 
@@ -410,8 +410,8 @@ def _parse_args(argv=None):
         prog="python -m plasma_fdtd3d.configviz",
         description="Просмотр параметров конфигурации (Tkinter)",
     )
-    parser.add_argument("config", nargs="?", default=DEFAULT_CONFIG,
-                        help=f"имя конфига в configs/ (по умолчанию: {DEFAULT_CONFIG})")
+    parser.add_argument("config",
+                        help="имя конфига в configs/ (обязательно; .toml можно опускать)")
     return parser.parse_args(argv)
 
 

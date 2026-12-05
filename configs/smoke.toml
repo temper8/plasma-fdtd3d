@@ -1,16 +1,16 @@
-# Smoke-конфиг: как default.toml, но с тонким срезом по Z (Nz = 16).
+# Smoke-конфиг: как base.toml, но с тонким срезом по Z (Nz = 16).
 # Запуск: uv run python -m plasma_fdtd3d smoke
-# Отличие от default.toml — только Nz и pml_width (ось Z периодическая).
+# Отличие от base.toml — только Nz и pml_width (ось Z периодическая).
 
 [meta]
 name = "Тонкий срез по Z (smoke)"
-title = "Smoke: default с Nz = 16"
+title = "Smoke: base с Nz = 16"
 description = """
-Как default, но по Z всего 16 слоёв вместо 200 и ось Z периодическая
+Как base, но по Z всего 16 слоёв вместо 200 и ось Z периодическая
 (pml_width[2] = 0, как в квази-2D-срезах): быстрый прогон для регрессионных
-проверок. Сетка по X и Y, шаги, физика и источник совпадают с default.
+проверок. Сетка по X и Y, шаги, физика и источник совпадают с base.
 """
-derived_from = "default"
+derived_from = "base"
 tags = ["3d", "plasma", "regression"]
 
 [grid]

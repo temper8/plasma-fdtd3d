@@ -15,13 +15,13 @@ DIFF_SECTIONS = ("grid", "time", "physics", "source", "absorber")
 # Ожидаемое отличие производного конфига от базы: {«секция.ключ»: (база, производный)}.
 # Благодаря этой таблице [meta].derived_from проверяется, а не остаётся подписью.
 DERIVED_DIFFS = {
-    "default_x2": {"grid.Nx": (300, 600), "time.n_steps": (900, 1800)},
-    "default_x3": {"grid.Nx": (300, 900), "time.n_steps": (900, 2700)},
+    "base_x2": {"grid.Nx": (300, 600), "time.n_steps": (900, 1800)},
+    "base_x3": {"grid.Nx": (300, 900), "time.n_steps": (900, 2700)},
     "nano": {"absorber.pml_width": (20, 5), "grid.Nx": (300, 40),
              "grid.Ny": (200, 32), "grid.Nz": (200, 16),
              "source.ramp_steps": (60, 5), "time.n_steps": (900, 30)},
     "smoke": {"absorber.pml_width": (20, [20, 20, 0]), "grid.Nz": (200, 16)},
-    # У семейства x_mode плотность начинается с 2 см, у базы default — с 1.5 см,
+    # У семейства x_mode плотность начинается с 2 см, у базы base — с 1.5 см,
     # а поле задано явно (b0 = 2.0 Тл, b0_grad = 1/R0).
     "x_mode_3d": {"physics.b0": (1.8, 2.0),
                   "physics.b0_grad": (0.3, 0.6756756756756757),
@@ -118,20 +118,20 @@ class TestConfig(unittest.TestCase):
     def test_resolve_config_path(self):
         self.assertEqual(config.resolve_config_path("foo").name, "foo.toml")
         self.assertEqual(config.resolve_config_path("foo.toml").name, "foo.toml")
-        self.assertEqual(config.resolve_config_path("default"),
-                         config.CONFIG_DIR / "default.toml")
+        self.assertEqual(config.resolve_config_path("base"),
+                         config.CONFIG_DIR / "base.toml")
 
-    def test_parse_args_default(self):
-        args = config.parse_args([])
-        self.assertEqual(args.config, config.DEFAULT_CONFIG)
+    def test_config_argument_is_required(self):
+        with self.assertRaises(SystemExit):
+            config.parse_args([])
 
     def test_parse_args_explicit(self):
         args = config.parse_args(["smoke"])
         self.assertEqual(args.config, "smoke")
 
     def test_parse_args_gpu(self):
-        self.assertIsNone(config.parse_args([]).gpu)
-        self.assertEqual(config.parse_args(["--gpu", "1"]).gpu, 1)
+        self.assertIsNone(config.parse_args(["nano"]).gpu)
+        self.assertEqual(config.parse_args(["nano", "--gpu", "1"]).gpu, 1)
         self.assertEqual(config.parse_args(["smoke", "--gpu", "3"]).gpu, 3)
 
 
@@ -181,8 +181,8 @@ class TestVacuumConfig(unittest.TestCase):
     """Контрольные прогоны без плазмы: ne == 0 и та же геометрия, что у базы."""
 
     # Полноразмерная пара, быстрый nano-аналог и наклонный вариант
-    PAIRS = (("vacuum", "default"), ("vacuum_nano", "nano"),
-             ("vacuum_a15", "default"))
+    PAIRS = (("vacuum", "base"), ("vacuum_nano", "nano"),
+             ("vacuum_a15", "base"))
 
     def test_all_configs_have_no_plasma(self):
         from plasma_fdtd3d.plasma import prepare
@@ -247,7 +247,7 @@ class TestVacuum2DConfig(unittest.TestCase):
         """Наклонный пучок и его пятно должны укладываться в бокс без PML.
 
         Именно из-за этого 2D-конфиги взяли полоидальный бокс x_mode_medium
-        (40 см по y), а не бокс default (5 см).
+        (40 см по y), а не бокс base (5 см).
         """
         from plasma_fdtd3d.plasma import prepare
 

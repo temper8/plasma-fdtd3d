@@ -7,9 +7,9 @@ title = "X-мода, 3D: отражение с полем Т-15МД"
 description = """
 3D X-мода с полем, заданным явно (b0 = 2.0 Тл, b0_grad = 1/R0,
 R0 = 1.48 м) — те же значения, что давала установка Т-15МД, но без ссылки на
-configs/machines. Геометрия и шаги совпадают с default.
+configs/machines. Геометрия и шаги совпадают с base.
 """
-derived_from = "default"
+derived_from = "base"
 tags = ["3d", "plasma", "physics"]
 
 [grid]

@@ -100,23 +100,27 @@ def update_EJ_kernel(
 @cuda.jit
 def apply_damping_and_source_kernel(
     Ex, Ey, Ez, Bx, By, Bz,
-    damping_mask, src_cos, src_sin, src_x, amp_s, amp_c,
+    damping_mask, src_cos, src_sin, src_x,
+    amp_s_y, amp_c_y, amp_s_z, amp_c_z,
     Nx, Ny, Nz
 ):
     """Простой поглощающий слой на границах + мягкий источник наклонного пучка.
 
     ``src_cos``/``src_sin`` — гауссов профиль пучка, умноженный на ``cos``/``sin``
-    поперечной фазы волнового фронта; ``amp_s``/``amp_c`` — множители
-    ``amplitude·ramp·sin(ωt)`` и ``amplitude·ramp·cos(ωt)``. Их сумма даёт
-    ``src_profile·sin(ωt + φ(y,z))`` — источник с наклонным фронтом
-    (θ = 0 даёт прежний ненаклонённый пучок).
+    поперечной фазы волнового фронта. ``amp_s_k``/``amp_c_k`` — множители
+    ``amplitude_k·ramp·sin(ωt + ψ_k)`` и ``amplitude_k·ramp·cos(ωt + ψ_k)``
+    для компоненты ``k``. Инжектируются обе поперечные компоненты: ``Ey`` —
+    X-мода, ``Ez`` — O-мода. Набегание фазы ``ψ_z − ψ_y`` задаёт поляризацию
+    (при равных амплитудах и ``ψ_z − ψ_y = ±90°`` — круговая).
     """
     # cuda.grid(3) = (x, y, z): самый быстрый поток (x) — вдоль непрерывной оси Z
     k, j, i = cuda.grid(3)
     if i < Nx and j < Ny and k < Nz:
-        # 1. Мягкий источник (возбуждаем Ey для X-моды при B0 вдоль Z)
+        # 1. Мягкий источник на плоскости x = src_x:
+        #    Ey — X-мода (B0 вдоль Z), Ez — O-мода (E вдоль B0).
         if i == src_x:
-            Ey[i, j, k] += amp_s * src_cos[j, k] + amp_c * src_sin[j, k]
+            Ey[i, j, k] += amp_s_y * src_cos[j, k] + amp_c_y * src_sin[j, k]
+            Ez[i, j, k] += amp_s_z * src_cos[j, k] + amp_c_z * src_sin[j, k]
 
         # 2. Поглощение у границ бокса (адиабатический поглотитель)
         d = damping_mask[i, j, k]

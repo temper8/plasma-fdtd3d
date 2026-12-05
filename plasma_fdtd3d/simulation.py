@@ -51,9 +51,10 @@ class SimResult:
 
     params: SimParams
     fields: dict        # имя компоненты -> numpy-массив (Nx, Ny, Nz)
-    frames: np.ndarray  # (n_frames, Nx, Ny) — центральные срезы Ey, либо None
+    frames: np.ndarray  # (n_frames, Nx, Ny) — срезы plot_component, либо None
     elapsed: float
     mcells_per_sec: float
+    plot_component: str = "Ey"  # компонента кадров и финального графика
 
 
 def run(params, cfg):
@@ -67,6 +68,7 @@ def run(params, cfg):
     S = params.S
     threads_per_block = params.threads_per_block
     frame_every = cfg["output"]["frame_every"]
+    plot_component = cfg["output"].get("plot_component", "Ey")
     source = cfg["source"]
 
     device_index = _select_device(cfg)
@@ -86,6 +88,15 @@ def run(params, cfg):
     Ex, Ey, Ez = zeros(), zeros(), zeros()
     Bx, By, Bz = zeros(), zeros(), zeros()
     Jx, Jy, Jz = zeros(), zeros(), zeros()
+
+    # Кадры и финальный график берутся с выбранной компоненты: для X-моды
+    # это Ey, для O-моды — Ez (иначе срезы остались бы нулевыми).
+    device_fields = {"Ex": Ex, "Ey": Ey, "Ez": Ez, "Bx": Bx, "By": By,
+                     "Bz": Bz, "Jx": Jx, "Jy": Jy, "Jz": Jz}
+    if plot_component not in device_fields:
+        raise ValueError(f"Неизвестная компонента [output].plot_component: "
+                         f"{plot_component!r}")
+    frame_field = device_fields[plot_component]
 
     wp2_eff = cp.asarray(params.wp2_eff, dtype=cp.float32)
     Ox, Oy = zeros(), zeros()
@@ -113,8 +124,16 @@ def run(params, cfg):
         # пучка идут в ядро раздельно: sin(ωt + φ) = sin(ωt)·cos φ + cos(ωt)·sin φ.
         ramp = min(1.0, step / source["ramp_steps"])
         phase = params.omega0 * step * params.dt
-        amp_s = np.float32(source["amplitude"] * ramp * math.sin(phase))
-        amp_c = np.float32(source["amplitude"] * ramp * math.cos(phase))
+        # Амплитуды компонент: A_ey — X-мода (Ey), A_ez — O-мода (Ez).
+        # Разность фаз ψz = phase_ez_deg между Ez и Ey задаёт поляризацию:
+        # при ψz = ±90° и A_ey = A_ez источник круговой.
+        a_ey = source["amplitude_ey"]
+        a_ez = source.get("amplitude_ez", 0.0)
+        psi_z = math.radians(source.get("phase_ez_deg", 0.0))
+        amp_s_y = np.float32(a_ey * ramp * math.sin(phase))
+        amp_c_y = np.float32(a_ey * ramp * math.cos(phase))
+        amp_s_z = np.float32(a_ez * ramp * math.sin(phase + psi_z))
+        amp_c_z = np.float32(a_ez * ramp * math.cos(phase + psi_z))
 
         update_B_kernel[blocks_per_grid, threads_per_block](
             Ex, Ey, Ez, Bx, By, Bz, np.float32(S), Nx, Ny, Nz, px, py, pz
@@ -126,13 +145,14 @@ def run(params, cfg):
         )
         apply_damping_and_source_kernel[blocks_per_grid, threads_per_block](
             Ex, Ey, Ez, Bx, By, Bz,
-            damping_mask, src_cos, src_sin, params.src_x, amp_s, amp_c,
+            damping_mask, src_cos, src_sin, params.src_x,
+            amp_s_y, amp_c_y, amp_s_z, amp_c_z,
             Nx, Ny, Nz
         )
 
-        # Сохраняем центральный срез для анимации
+        # Сохраняем центральный срез выбранной компоненты для анимации
         if step % frame_every == 0:
-            frames.append(cp.asnumpy(Ey[:, :, Nz // 2]))
+            frames.append(cp.asnumpy(frame_field[:, :, Nz // 2]))
 
     cuda.synchronize()
     logger.debug("Временной цикл завершён")
@@ -158,4 +178,5 @@ def run(params, cfg):
         frames=frames_arr,
         elapsed=elapsed,
         mcells_per_sec=mcells_per_sec,
+        plot_component=plot_component,
     )

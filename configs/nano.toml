@@ -34,7 +34,9 @@ nu = 1.0e8
 [source]
 offset_from_pml = 5
 waist_lambda = 2.0
-amplitude = 0.05
+amplitude_ey = 0.05        # амплитуда Ey (X-мода)
+amplitude_ez = 0.0         # амплитуда Ez (O-мода); >0 — примесь O
+phase_ez_deg = 0.0         # фаза Ez относительно Ey; ±90 при A_ey=A_ez — круговая
 ramp_steps = 5
 poloidal_angle_deg = 0.0
 toroidal_angle_deg = 0.0

@@ -229,11 +229,12 @@ def _draw_density_contours(ax, contour_x, contour_y, ne_slice, vis):
     return cs
 
 
-def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fps):
-    """Сохраняет анимацию центрального среза Ey в ``ey_animation.mp4``.
+def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fps,
+                   component="Ey"):
+    """Сохраняет анимацию центрального среза ``component`` в ``<name>_animation.mp4``.
 
     ``vis`` — секция ``[visualization]`` (шкала, контуры), ``meta`` — секция
-    ``[meta]`` (заголовок графика).
+    ``[meta]`` (заголовок графика), ``component`` — имя поля (``"Ey"``, ``"Ez"``).
     """
     extent, contour_x, contour_y = _axes(params)
     title = meta["title"]
@@ -243,7 +244,7 @@ def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fp
     fig, ax = plt.subplots(figsize=_figure_size(vis, extent), dpi=FIG_DPI)
     im = ax.imshow(frames[0].T, origin='lower', extent=extent, cmap='RdBu_r',
                    vmin=vmin, vmax=vmax, aspect=aspect)
-    fig.colorbar(im, ax=ax, label='Поле Ey (безразм.)')
+    fig.colorbar(im, ax=ax, label=f'Поле {component} (безразм.)')
     # Контуры плотности (и их легенда) статичны — рисуем один раз
     _draw_density_contours(ax, contour_x, contour_y, ne_slice, vis)
     _draw_beam_arrow(ax, params, extent)
@@ -263,21 +264,22 @@ def save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fp
     ax.set_title(frame_title(0))
     anim = FuncAnimation(fig, update, frames=len(frames), interval=1000.0 / fps, blit=False)
     fig.tight_layout()
-    path = os.path.join(run_dir, 'ey_animation.mp4')
+    path = os.path.join(run_dir, f'{component.lower()}_animation.mp4')
     # То же разрешение, что у финального PNG: размер холста плюс ``FIG_DPI``
     anim.save(path, fps=fps, dpi=FIG_DPI)
     plt.close(fig)
     return path
 
 
-def plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None):
-    """Рисует финальный срез Ey; при ``save_path`` сохраняет PNG, при ``show`` — показывает."""
+def plot_final(field_slice, ne_slice, params, vis, meta, show=False, save_path=None,
+               component="Ey"):
+    """Рисует финальный срез ``component``; ``save_path`` — PNG, ``show`` — окно."""
     extent, contour_x, contour_y = _axes(params)
-    vmin, vmax = _resolve_range(vis, ey_slice)
+    vmin, vmax = _resolve_range(vis, field_slice)
     fig = plt.figure(figsize=_figure_size(vis, extent))
-    plt.imshow(ey_slice.T, origin='lower', extent=extent, cmap='RdBu_r',
+    plt.imshow(field_slice.T, origin='lower', extent=extent, cmap='RdBu_r',
                vmin=vmin, vmax=vmax, aspect=_axis_aspect(vis))
-    plt.colorbar(label='Поле Ey (безразм.)')
+    plt.colorbar(label=f'Поле {component} (безразм.)')
     # Контуры плотности — те же цветные линии и легенда, что и в анимации
     _draw_density_contours(plt.gca(), contour_x, contour_y, ne_slice, vis)
     _draw_beam_arrow(plt.gca(), params, extent)

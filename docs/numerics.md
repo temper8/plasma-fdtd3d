@@ -122,12 +122,16 @@ damping = 1 - damping_coef · ((pml_width - dist) / pml_width)²
 
   ```text
   ramp = min(1, step / ramp_steps)
-  Ey(src_x, y, z) += amplitude · ramp · src_profile(y,z) · sin(ω0 · step · dt + φ(y,z))
+  Ey(src_x, y, z) += A_ey · ramp · src_profile(y,z) · sin(ω0 · step · dt + φ(y,z))
+  Ez(src_x, y, z) += A_ez · ramp · src_profile(y,z) · sin(ω0 · step · dt + φ(y,z) + ψz)
   ```
 
-  В ядре это считается как `sin(ωt)·cos φ + cos(ωt)·sin φ` (`src_cos`/`src_sin`).
-  При `θ_p = θ_t = 0` (`cos φ = 1`, `sin φ = 0`) источник точно совпадает с
-  прежним ненаклонённым пучком. Возбуждается компонента `Ey` (X-мода при `B0 ∥ Z`).
+  где `A_ey = amplitude_ey`, `A_ez = amplitude_ez`, `ψz = phase_ez_deg` — сдвиг
+  фазы `Ez` относительно `Ey`. В ядре это считается как
+  `sin(ωt)·cos φ + cos(ωt)·sin φ` (`src_cos`/`src_sin`). При `θ_p = θ_t = 0`
+  (`cos φ = 1`, `sin φ = 0`) источник точно совпадает с прежним ненаклонённым
+  пучком. `Ey` возбуждает X-моду, `Ez` — O-моду (при `B0 ∥ Z`); при
+  `A_ey = A_ez` и `ψz = ±90°` источник круговой.
 
 Проверка наклонного источника (`x_mode_vacuum_2d_900x1600x1_a15`, 15°, широкий пучок `w0 = 10 см`):
 поперечный шаг фазы в поле даёт `k_y = 325.3 1/м` против заданного

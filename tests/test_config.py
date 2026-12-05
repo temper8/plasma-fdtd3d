@@ -45,6 +45,15 @@ DERIVED_DIFFS = {
         "physics.density_x_start": (0.02, 0.015),
     },
     "x_mode_vacuum_2d_900x1600x1_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+    # O-мода и круговая: та же геометрия/плазма, отличие — поляризация источника.
+    "o_mode_2d_900x1600x1": {
+        "source.amplitude_ey": (0.05, 0.0),
+        "source.amplitude_ez": (0.0, 0.05),
+    },
+    "circ_vacuum_2d_900x1600x1": {
+        "source.amplitude_ez": (0.0, 0.05),
+        "source.phase_ez_deg": (0.0, 90.0),
+    },
 }
 
 
@@ -275,7 +284,7 @@ class TestPlasma2DConfig(unittest.TestCase):
 
     FAMILY = ("x_mode_2d_600x800x1", "x_mode_2d_900x1600x1",
               "x_mode_2d_1200x3200x1", "x_mode_2d_900x1600x1_a15",
-              "x_mode_2d_900x1600x1_a45")
+              "x_mode_2d_900x1600x1_a45", "o_mode_2d_900x1600x1")
 
     def test_family_is_honest_2d(self):
         from plasma_fdtd3d.plasma import prepare
@@ -289,6 +298,25 @@ class TestPlasma2DConfig(unittest.TestCase):
                 self.assertEqual(params.Nz, 1)
                 self.assertEqual(params.periodic, (False, False, True))
                 self.assertGreater(float(params.ne.max()), 0.0)
+
+
+class TestPolarizationConfig(unittest.TestCase):
+    """Поляризация источника: O-мода (Ez) и круговая (Ey + Ez, сдвиг 90°)."""
+
+    def test_o_mode_drives_ez(self):
+        cfg = config.load_config("o_mode_2d_900x1600x1")
+        self.assertIn("o-mode", config.meta(cfg)["tags"])
+        self.assertEqual(cfg["source"]["amplitude_ey"], 0.0)
+        self.assertGreater(cfg["source"]["amplitude_ez"], 0.0)
+        # Кадры и финальный график должны брать возбуждённую компоненту.
+        self.assertEqual(cfg["output"]["plot_component"], "Ez")
+
+    def test_circular_has_equal_amplitudes_and_quarter_phase(self):
+        cfg = config.load_config("circ_vacuum_2d_900x1600x1")
+        src = cfg["source"]
+        self.assertGreater(src["amplitude_ey"], 0.0)
+        self.assertAlmostEqual(src["amplitude_ey"], src["amplitude_ez"])
+        self.assertAlmostEqual(src["phase_ez_deg"], 90.0)
 
 
 class TestContourLevels(unittest.TestCase):

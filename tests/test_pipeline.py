@@ -56,6 +56,16 @@ class TestPipeline(unittest.TestCase):
             self.assertTrue(np.array_equal(baseline.fields[name], tilted.fields[name]),
                             name)
 
+    def test_plot_component_selects_field(self):
+        """[output].plot_component задаёт компоненту кадров (для O-моды — Ez)."""
+        from plasma_fdtd3d.simulation import run
+
+        base = config.load_config("nano")
+        cfg = {**base, "output": {**base["output"], "plot_component": "Ez"}}
+        result = run(prepare(cfg), cfg)
+        self.assertEqual(result.plot_component, "Ez")
+        self.assertEqual(result.frames.shape[1:], (result.params.Nx, result.params.Ny))
+
     def test_beam_poloidal_angle_changes_field(self):
         """Ненулевой полоидальный угол наклоняет фронт и меняет поле."""
         from plasma_fdtd3d.simulation import run

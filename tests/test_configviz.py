@@ -77,7 +77,8 @@ class TestConfigFigure(unittest.TestCase):
                      "x_mode_vacuum_2d_900x1600x1_a15",
                      "x_mode_3d_300x200x200", "x_mode_2d_600x800x1",
                      "x_mode_2d_900x1600x1", "x_mode_2d_1200x3200x1",
-                     "x_mode_2d_900x1600x1_a15", "x_mode_2d_900x1600x1_a45"):
+                     "x_mode_2d_900x1600x1_a15", "x_mode_2d_900x1600x1_a45",
+                     "o_mode_2d_900x1600x1", "circ_vacuum_2d_900x1600x1"):
             self.assertIn(name, names)
 
     def test_title_from_config(self):

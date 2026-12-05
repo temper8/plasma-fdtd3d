@@ -129,8 +129,8 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 | Функция | Описание |
 | --- | --- |
-| `save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fps) -> str` | Собирает `FuncAnimation` и сохраняет `ey_animation.mp4`; заголовок — из `meta["title"]`. |
-| `plot_final(ey_slice, ne_slice, params, vis, meta, show=False, save_path=None) -> str` | Финальный срез `Ey` с контурами плотности; сохраняет PNG и/или показывает окно. |
+| `save_animation(run_dir, frames, ne_slice, params, vis, meta, frame_every, fps, component="Ey") -> str` | Собирает `FuncAnimation` и сохраняет `<component>_animation.mp4`; заголовок — из `meta["title"]`. |
+| `plot_final(field_slice, ne_slice, params, vis, meta, show=False, save_path=None, component="Ey") -> str` | Финальный срез `component` с контурами плотности; сохраняет PNG и/или показывает окно. |
 | `_title_text(title, params, suffix=None) -> str` | Заголовок графика: `title` из `[meta]` или исторический авто-текст; `suffix` — например, номер шага. |
 | `_final_title(title, params) -> str` | Заголовок финального PNG: заданный `title` либо исторический «… от замагниченной плазмы». |
 | `_axis_aspect(vis) -> float или "auto"` | Аргумент `aspect` для `imshow`: отношение `y / x` из пары `axis_aspect` либо `"auto"` при `[0, 0]`. |

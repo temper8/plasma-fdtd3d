@@ -1,0 +1,83 @@
+# Круговая поляризация, вакуум 2D: репер источника (честное 2D, ne == 0).
+# Бокс и геометрия как у x_mode_vacuum_2d_900x1600x1 (Nz = 1, ось Z периодическая).
+# Источник возбуждает Ey и Ez с равными амплитудами и сдвигом фазы 90°: в вакууме
+# поле остаётся круговым. В плазме круговая не собственная мода — X- и O-части
+# расходятся, поэтому это тест источника, а не физики мод.
+# Запуск: uv run python -m plasma_fdtd3d circ_vacuum_2d_900x1600x1
+
+[meta]
+name = "Круговая поляризация, вакуум 2D: репер источника"
+title = "Круговая поляризация, вакуум 2D (ne == 0)"
+description = """
+Репер источника с круговой поляризацией: та же честная 2D-геометрия (Nz = 1),
+что и x_mode_vacuum_2d_900x1600x1, но Ey и Ez возбуждаются с равными амплитудами
+и phase_ez_deg = 90. Без плазмы круговая сохраняется; в плазме она распадается на
+X- и O-моды.
+"""
+derived_from = "x_mode_vacuum_2d_900x1600x1"
+tags = ["2d", "vacuum", "physics"]
+
+[grid]
+# Размеры бокса в ячейках (22.5 x 40.0 x 0.25 мм; по Z — один слой)
+Nx = 900
+Ny = 1600
+Nz = 1
+
+[time]
+n_steps = 3000     # как у x_mode_vacuum_2d_900x1600x1: ~4 круга до отсечки и обратно
+courant = 0.5      # число Куранта S
+
+[physics]
+freq = 60.0e9              # частота зондирования, Гц (lambda_0 = 5 мм)
+cells_per_wavelength = 20.0
+density_x_start = 0.015    # начало роста плотности, м (инертно при ne == 0)
+density_gradient = 0.0     # плазмы нет: ne == 0, J == 0 (чистый FDTD Максвелла)
+b0 = 2.0                       # Тл; инертно при ne == 0, как у x_mode_vacuum_2d_900x1600x1
+b0_grad = 0.6756756756756757   # 1/м; = 1/R0 (R0 = 1.48 м); инертно при ne == 0
+nu = 1.0e8                 # инертно при ne == 0, оставлено как у x_mode_vacuum_2d_900x1600x1
+
+[source]
+offset_from_pml = 5        # src_x = pml_width[0] + offset
+waist_lambda = 2.0         # перетяжка пучка w0 = waist_lambda * lambda0
+amplitude_ey = 0.05        # амплитуда Ey (X-мода); = A_ez → круговая
+amplitude_ez = 0.05        # амплитуда Ez (O-мода); = A_ey → круговая
+phase_ez_deg = 90.0        # фаза Ez относительно Ey: 90° → круговая поляризация
+ramp_steps = 60            # длительность плавного включения, шагов
+poloidal_angle_deg = 0.0   # входной полоидальный угол пучка (наклон фронта, +y)
+toroidal_angle_deg = 0.0   # в 2D не имеет смысла: k_z = 0, оставлено для схемы
+
+[absorber]
+pml_width = [20, 20, 0]    # 0 по Z — ось периодическая (честное 2D)
+damping = 0.015            # коэффициент квадратичного затухания
+
+[output]
+dir = "output"             # корневая папка результатов
+frame_every = 10           # сохранять кадр анимации каждые N шагов
+fps = 30                   # частота кадров MP4
+# Компоненты, сохраняемые в fields.npz ([] — не сохранять поля):
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true         # сохранять кадры (в 2D это весь полоидальный срез)
+save_animation = true      # сохранять MP4
+show_plot = false          # открывать окно matplotlib в конце
+
+[visualization]
+vmin = 0.0
+vmax = 0.0
+# Масштаб осей: [x, y]; [0, 0] — авто, [1, 1] — 1 см по X = 1 см по Y,
+# [2, 1] — единица X вдвое шире единицы Y (вертикаль сжата вдвое)
+axis_aspect = [2, 1]
+# Уровни контуров плотности: value (м⁻³), color (hex), label (подпись в легенде)
+# инертны при ne == 0, как у x_mode_vacuum_2d_900x1600x1
+contour_levels = [
+    { value = 0.3e19,   color = "#1b9e77", label = "R-отсечка X-моды" },
+    { value = 1.0e19,   color = "#7570b3", label = "" },
+    { value = 2.0e19,   color = "#e6ab02", label = "" },
+    { value = 3.0e19,   color = "#66a61e", label = "" },
+]
+
+[compute]
+threads_per_block = [8, 8, 8]
+
+[logging]
+level = "INFO"   # DEBUG / INFO / WARNING / ERROR
+file = true      # писать output/<timestamp>/run.log

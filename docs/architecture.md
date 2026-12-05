@@ -66,8 +66,8 @@ plasma.prepare(cfg) ───────► SimParams  (CPU, FP64)
 simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
    │
    ├─► output.save_fields()           fields.npz
-   ├─► visualization.save_animation() ey_animation.mp4
-   └─► visualization.plot_final()     final_ey.png  (+ окно при show_plot)
+   ├─► visualization.save_animation() <component>_animation.mp4
+   └─► visualization.plot_final()     final_<component>.png  (+ окно при show_plot)
 ```
 
 ## Слои параметров

@@ -59,7 +59,7 @@ def main(argv=None):
                 result.elapsed, result.mcells_per_sec)
 
     ne_slice = params.ne[:, :, params.Nz // 2]
-    ey_slice = result.fields["Ey"][:, :, params.Nz // 2]
+    field_slice = result.fields[result.plot_component][:, :, params.Nz // 2]
 
     # --- Сохранение полей и кадров ---
     components = out_cfg.get("save_fields", [])
@@ -83,14 +83,16 @@ def main(argv=None):
         mp4 = visualization.save_animation(
             run_dir, result.frames, ne_slice, params,
             cfg["visualization"], run_meta, out_cfg["frame_every"], out_cfg["fps"],
+            component=result.plot_component,
         )
         logger.info("Анимация сохранена: %s", mp4)
 
     # --- Финальный график ---
     png = visualization.plot_final(
-        ey_slice, ne_slice, params, cfg["visualization"], run_meta,
+        field_slice, ne_slice, params, cfg["visualization"], run_meta,
         show=out_cfg.get("show_plot", False),
-        save_path=f"{run_dir}/final_ey.png",
+        save_path=f"{run_dir}/final_{result.plot_component.lower()}.png",
+        component=result.plot_component,
     )
     logger.info("Финальный кадр: %s", png)
 

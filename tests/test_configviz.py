@@ -157,7 +157,7 @@ class TestCutoffStyle(unittest.TestCase):
         panel = [ax for ax in fig.axes if ax.get_title() == "Плотность и отсечки"][0]
         labels = [text.get_text() for text in panel.get_legend().get_texts()]
         self.assertIn("R-отсечка X-моды (0.30e19)", labels)
-        self.assertIn("O-мода", labels)  # O-отсечки в этом боксе нет — прежняя подпись
+        self.assertIn("O-отсечка (4.46e19)", labels)
 
 
 if __name__ == "__main__":

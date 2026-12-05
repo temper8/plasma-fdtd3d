@@ -26,7 +26,7 @@ DERIVED_DIFFS = {
     "x_mode_3d": {"physics.b0": (1.8, 2.0),
                   "physics.b0_grad": (0.3, 0.6756756756756757),
                   "physics.density_x_start": (0.015, 0.02)},
-    # Лестница x_mode_* целиком считает на density_gradient = 0.2e21 и начале
+    # Лестница x_mode_* целиком считает на density_gradient = 0.5e21 и начале
     # роста плотности density_x_start = 0.02: малый и большой боксы отличаются от
     # среднего только сеткой, а x_mode_vacuum — тем, что градиент обнулён (ne ≡ 0),
     # поэтому там density_x_start оставлен историческим 0.015.
@@ -37,7 +37,7 @@ DERIVED_DIFFS = {
     "vacuum": {"physics.density_gradient": (1.5e21, 0.0)},
     "vacuum_nano": {"physics.density_gradient": (1.5e21, 0.0)},
     "vacuum_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
-    "x_mode_vacuum": {"physics.density_gradient": (0.2e21, 0.0),
+    "x_mode_vacuum": {"physics.density_gradient": (0.5e21, 0.0),
                       "physics.density_x_start": (0.02, 0.015)},
     "x_mode_vacuum_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
 }

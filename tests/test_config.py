@@ -56,6 +56,11 @@ DERIVED_DIFFS = {
         "source.amplitude_ez": (0.0, 0.05),
         "source.phase_ez_deg": (0.0, 90.0),
     },
+    "circ_2d_900x1600x1": {
+        "source.amplitude_ez": (0.0, 0.05),
+        "source.phase_ez_deg": (0.0, 90.0),
+    },
+    "circ_2d_900x1600x1_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
 }
 
 
@@ -287,7 +292,8 @@ class TestPlasma2DConfig(unittest.TestCase):
     FAMILY = ("x_mode_2d_600x800x1", "x_mode_2d_900x1600x1",
               "x_mode_2d_1200x3200x1", "x_mode_2d_900x1600x1_a15",
               "x_mode_2d_900x1600x1_a45", "o_mode_2d_900x1600x1",
-              "o_mode_2d_900x1600x1_a15", "o_mode_2d_900x1600x1_a45")
+              "o_mode_2d_900x1600x1_a15", "o_mode_2d_900x1600x1_a45",
+              "circ_2d_900x1600x1", "circ_2d_900x1600x1_a15")
 
     def test_family_is_honest_2d(self):
         from plasma_fdtd3d.plasma import prepare
@@ -338,6 +344,26 @@ class TestPolarizationConfig(unittest.TestCase):
         self.assertAlmostEqual(src["phase_ez_deg"], 90.0)
         # У круговой показаны обе поперечные компоненты.
         self.assertEqual(cfg["output"]["plot_components"], ["Ey", "Ez"])
+
+    def test_circular_in_plasma_keeps_polarization_and_has_plasma(self):
+        from plasma_fdtd3d.plasma import prepare
+
+        base = config.load_config("circ_2d_900x1600x1")
+        src = base["source"]
+        self.assertGreater(src["amplitude_ey"], 0.0)
+        self.assertAlmostEqual(src["amplitude_ey"], src["amplitude_ez"])
+        self.assertAlmostEqual(src["phase_ez_deg"], 90.0)
+        self.assertEqual(src["poloidal_angle_deg"], 0.0)
+        self.assertEqual(base["output"]["plot_components"], ["Ey", "Ez"])
+        self.assertGreater(float(prepare(base).ne.max()), 0.0)
+
+        tilted = config.load_config("circ_2d_900x1600x1_a15")
+        self.assertEqual(tilted["source"]["poloidal_angle_deg"], 15.0)
+        self.assertAlmostEqual(tilted["source"]["amplitude_ez"],
+                               src["amplitude_ez"])
+        self.assertIn("oblique", config.meta(tilted)["tags"])
+        self.assertEqual(tilted["output"]["plot_components"], ["Ey", "Ez"])
+        self.assertGreater(float(prepare(tilted).ne.max()), 0.0)
 
 
 class TestPlotComponents(unittest.TestCase):

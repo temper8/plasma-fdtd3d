@@ -35,14 +35,16 @@ CUDA-устройства, по умолчанию `0`; пример —
 | `o_mode_2d_900x1600x1_a15` | `o_mode_2d_900x1600x1`, но `poloidal_angle_deg = 15` |
 | `o_mode_2d_900x1600x1_a45` | `o_mode_2d_900x1600x1`, но `poloidal_angle_deg = 45` |
 | `circ_vacuum_2d_900x1600x1` | круговая поляризация в вакууме: `amplitude_ey = amplitude_ez`, `phase_ez_deg = 90`, `plot_components = ["Ey", "Ez"]` |
+| `circ_2d_900x1600x1` | круговая в плазме: `x_mode_2d_900x1600x1`, но `amplitude_ey = amplitude_ez`, `phase_ez_deg = 90`, `plot_components = ["Ey", "Ez"]` |
+| `circ_2d_900x1600x1_a15` | `circ_2d_900x1600x1`, но `poloidal_angle_deg = 15` |
 
 **Соглашение об именах.** Имя физического конфига собирается из атрибутов:
 `<режим>[_vacuum]_{2d|3d}_{Nx}x{Ny}x{Nz}[_a<угол>]` — режим волны (`x_mode`,
 `o_mode`) или поляризация (`circ`), отсутствие плазмы (`vacuum` при `ne ≡ 0`),
 размерность, размер сетки в ячейках и полоидальный угол пучка. Так устроены
-семейства `x_mode_*` (включая 3D-сосед) и `o_mode_*`; служебные конфиги (`base`,
-`base_x2/x3`, `nano`, `smoke`, `vacuum`, `vacuum_a15`, `vacuum_nano`) сохраняют
-исторические имена-роли.
+семейства `x_mode_*` (включая 3D-сосед), `o_mode_*` и `circ_*`; служебные конфиги
+(`base`, `base_x2/x3`, `nano`, `smoke`, `vacuum`, `vacuum_a15`, `vacuum_nano`)
+сохраняют исторические имена-роли.
 
 `vacuum` отличается от `base` ровно одним параметром: нулевым градиентом
 плотности, то есть `ne = max(0, (x − density_x_start)·0) ≡ 0` во всём боксе. При

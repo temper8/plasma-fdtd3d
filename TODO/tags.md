@@ -4,7 +4,9 @@
 задел на будущее (отбор конфигов по назначению) и на расчёт не влияют. Состав
 словаря и правила расстановки ещё не решены — эта заметка для того, чтобы это
 обдумать. Переименование семейства в `x_mode_*`, инлайн поля и сами теги
-внесены одним коммитом 2026-12-05.
+внесены одним коммитом 2026-12-05. Вторым коммитом 2026-12-05 имена 2D/3D
+семейства переведены на схему `<режим>[_vacuum]_{2d|3d}_{Nx}x{Ny}x{Nz}[_a<угол>]`,
+а в словарь добавлены режимные теги `x-mode` / `o-mode` (см. `docs/config.md`).
 
 ## Кратко
 
@@ -24,6 +26,7 @@
 | --- | --- |
 | `3d` / `2d` | размерность постановки |
 | `plasma` / `vacuum` | плазма есть / отсутствует (`ne ≡ 0`) |
+| `x-mode` / `o-mode` | режим волны (сейчас везде `x-mode`; `o-mode` — задел) |
 | `reference` | эталон (`base`) |
 | `control` | контрольная пара без плазмы |
 | `regression` | быстрый прогон (`nano`, `smoke`, `vacuum_nano`) |
@@ -43,20 +46,24 @@
 | `vacuum` | `3d, vacuum, control` |
 | `vacuum_a15` | `3d, vacuum, control, oblique` |
 | `vacuum_nano` | `3d, vacuum, control, regression` |
-| `x_mode_3d` | `3d, plasma, physics` |
-| `x_mode_small` | `2d, plasma, physics` |
-| `x_mode_medium` | `2d, plasma, physics` |
-| `x_mode_large` | `2d, plasma, physics` |
-| `x_mode_medium_a15` | `2d, plasma, physics, oblique` |
-| `x_mode_medium_a45` | `2d, plasma, physics, oblique` |
-| `x_mode_vacuum` | `2d, vacuum, physics, control` |
-| `x_mode_vacuum_a15` | `2d, vacuum, physics, control, oblique` |
+| `x_mode_3d_300x200x200` | `3d, plasma, physics, x-mode` |
+| `x_mode_2d_600x800x1` | `2d, plasma, physics, x-mode` |
+| `x_mode_2d_900x1600x1` | `2d, plasma, physics, x-mode` |
+| `x_mode_2d_1200x3200x1` | `2d, plasma, physics, x-mode` |
+| `x_mode_2d_900x1600x1_a15` | `2d, plasma, physics, oblique, x-mode` |
+| `x_mode_2d_900x1600x1_a45` | `2d, plasma, physics, oblique, x-mode` |
+| `x_mode_vacuum_2d_900x1600x1` | `2d, vacuum, physics, control, x-mode` |
+| `x_mode_vacuum_2d_900x1600x1_a15` | `2d, vacuum, physics, control, oblique, x-mode` |
 
 ## Открытые вопросы
 
+- **Режимный тег и O-мода.** Введены `x-mode` / `o-mode`, но `o-mode` пока
+  никем не используется: источник возбуждает только `Ey` (X-мода), поэтому
+  конфига O-моды ещё нет. Тег — задел под её появление (потребуется инжекция
+  `Ez`).
 - **`physics` + `control` на вакуумных 2D.** Формулировка «`physics` — все
   `x_mode_*`» и «`control` — контрольная пара без плазмы» накладываются: у
-  `x_mode_vacuum` / `x_mode_vacuum_a15` сейчас стоят оба. Варианты:
+  `x_mode_vacuum_2d_900x1600x1` / `x_mode_vacuum_2d_900x1600x1_a15` сейчас стоят оба. Варианты:
   (а) оставить оба (вакуумные — и физика, и контроль);
   (б) убрать `physics` с вакуумных (физика — только там, где есть плазма);
   (в) свести роль к одному тегу, например `role = ...`.
@@ -79,6 +86,9 @@
 - [x] Состав коммита: переименование `t15md_2d_*` / `vacuum_2d*` →
   `x_mode_*`, инлайн поля (`b0`, `b0_grad`, снятие `[tokamak]`) и теги внесены
   одним коммитом 2026-12-05.
+- [x] 2026-12-05: имена X-семейства переведены на схему
+  `<режим>[_vacuum]_{2d|3d}_{Nx}x{Ny}x{Nz}[_a<угол>]`; в словарь добавлены
+  `x-mode` / `o-mode`.
 
 ## Замечания
 

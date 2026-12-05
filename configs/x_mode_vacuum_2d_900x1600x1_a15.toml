@@ -1,21 +1,21 @@
 # X-мода, вакуум 2D с наклоном: полоидальный срез без плазмы, полоидальный угол 15 градусов.
-# Это x_mode_vacuum ровно с одним изменённым параметром: poloidal_angle_deg = 15.0.
+# Это x_mode_vacuum_2d_900x1600x1 ровно с одним изменённым параметром: poloidal_angle_deg = 15.0.
 # Плазмы нет (ne == 0, J == 0), поэтому это наклонное падение на пустую среду
 # в честном 2D (Nz = 1, ось Z периодическая, мода (Ex, Ey, Bz)).
 # Репер для всего, что не связано с плазмой: геометрия падения под углом,
 # работа поглотителя при наклонном падении, подписи угла в configviz.
-# Запуск: uv run python -m plasma_fdtd3d x_mode_vacuum_a15
+# Запуск: uv run python -m plasma_fdtd3d x_mode_vacuum_2d_900x1600x1_a15
 
 [meta]
 name = "X-мода, вакуум 2D, наклон 15°: контроль без плазмы"
 title = "X-мода, вакуум 2D: полоидальный срез без плазмы (ne == 0), полоидальный угол 15°"
 description = """
-x_mode_vacuum с полоидальным углом 15°: наклонное падение
-на пустую среду в честном 2D. Отличие от x_mode_vacuum ровно одно —
+x_mode_vacuum_2d_900x1600x1 с полоидальным углом 15°: наклонное падение
+на пустую среду в честном 2D. Отличие от x_mode_vacuum_2d_900x1600x1 ровно одно —
 poloidal_angle_deg = 15.0.
 """
-derived_from = "x_mode_vacuum"
-tags = ["2d", "vacuum", "physics", "control", "oblique"]
+derived_from = "x_mode_vacuum_2d_900x1600x1"
+tags = ["2d", "vacuum", "physics", "control", "oblique", "x-mode"]
 
 [grid]
 # Размеры бокса в ячейках (22.5 x 40.0 x 0.25 мм; по Z — один слой)
@@ -24,7 +24,7 @@ Ny = 1600
 Nz = 1
 
 [time]
-n_steps = 3000     # как у x_mode_medium: ~4 круга до отсечки и обратно
+n_steps = 3000     # как у x_mode_2d_900x1600x1: ~4 круга до отсечки и обратно
 courant = 0.5      # число Куранта S
 
 [physics]
@@ -32,9 +32,9 @@ freq = 60.0e9              # частота зондирования, Гц (lamb
 cells_per_wavelength = 20.0
 density_x_start = 0.015    # начало роста плотности, м (инертно при ne == 0)
 density_gradient = 0.0     # плазмы нет: ne == 0, J == 0 (чистый FDTD Максвелла)
-b0 = 2.0                       # Тл; инертно при ne == 0, как у x_mode_medium
+b0 = 2.0                       # Тл; инертно при ne == 0, как у x_mode_2d_900x1600x1
 b0_grad = 0.6756756756756757   # 1/м; = 1/R0 (R0 = 1.48 м); инертно при ne == 0
-nu = 1.0e8                 # инертно при ne == 0, оставлено как у x_mode_medium
+nu = 1.0e8                 # инертно при ne == 0, оставлено как у x_mode_2d_900x1600x1
 
 [source]
 offset_from_pml = 5        # src_x = pml_width[0] + offset
@@ -65,7 +65,7 @@ vmax = 0.0
 # [2, 1] — единица X вдвое шире единицы Y (вертикаль сжата вдвое)
 axis_aspect = [2, 1]
 # Уровни контуров плотности: value (м⁻³), color (hex), label (подпись в легенде)
-# инертны при ne == 0, как у x_mode_medium
+# инертны при ne == 0, как у x_mode_2d_900x1600x1
 contour_levels = [
     { value = 0.3e19,   color = "#1b9e77", label = "R-отсечка X-моды" },
     { value = 1.0e19,   color = "#7570b3", label = "" },

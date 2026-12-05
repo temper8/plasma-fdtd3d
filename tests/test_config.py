@@ -23,23 +23,28 @@ DERIVED_DIFFS = {
     "smoke": {"absorber.pml_width": (20, [20, 20, 0]), "grid.Nz": (200, 16)},
     # У семейства x_mode плотность начинается с 2 см, у базы base — с 1.5 см,
     # а поле задано явно (b0 = 2.0 Тл, b0_grad = 1/R0).
-    "x_mode_3d": {"physics.b0": (1.8, 2.0),
-                  "physics.b0_grad": (0.3, 0.6756756756756757),
-                  "physics.density_x_start": (0.015, 0.02)},
+    "x_mode_3d_300x200x200": {
+        "physics.b0": (1.8, 2.0),
+        "physics.b0_grad": (0.3, 0.6756756756756757),
+        "physics.density_x_start": (0.015, 0.02),
+    },
     # Лестница x_mode_* целиком считает на density_gradient = 0.5e21 и начале
-    # роста плотности density_x_start = 0.02: малый и большой боксы отличаются от
-    # среднего только сеткой, а x_mode_vacuum — тем, что градиент обнулён (ne ≡ 0),
-    # поэтому там density_x_start оставлен историческим 0.015.
-    "x_mode_small": {"grid.Nx": (900, 600), "grid.Ny": (1600, 800)},
-    "x_mode_large": {"grid.Nx": (900, 1200), "grid.Ny": (1600, 3200)},
-    "x_mode_medium_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
-    "x_mode_medium_a45": {"source.poloidal_angle_deg": (0.0, 45.0)},
+    # роста плотности density_x_start = 0.02: малый и большой боксы отличаются
+    # от среднего только сеткой, а x_mode_vacuum_2d_900x1600x1 — тем, что
+    # градиент обнулён (ne ≡ 0), поэтому там density_x_start оставлен
+    # историческим 0.015.
+    "x_mode_2d_600x800x1": {"grid.Nx": (900, 600), "grid.Ny": (1600, 800)},
+    "x_mode_2d_1200x3200x1": {"grid.Nx": (900, 1200), "grid.Ny": (1600, 3200)},
+    "x_mode_2d_900x1600x1_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+    "x_mode_2d_900x1600x1_a45": {"source.poloidal_angle_deg": (0.0, 45.0)},
     "vacuum": {"physics.density_gradient": (1.5e21, 0.0)},
     "vacuum_nano": {"physics.density_gradient": (1.5e21, 0.0)},
     "vacuum_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
-    "x_mode_vacuum": {"physics.density_gradient": (0.5e21, 0.0),
-                      "physics.density_x_start": (0.02, 0.015)},
-    "x_mode_vacuum_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+    "x_mode_vacuum_2d_900x1600x1": {
+        "physics.density_gradient": (0.5e21, 0.0),
+        "physics.density_x_start": (0.02, 0.015),
+    },
+    "x_mode_vacuum_2d_900x1600x1_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
 }
 
 
@@ -168,9 +173,9 @@ class TestResolvePhysics(unittest.TestCase):
             for key in ("R0", "a", "B0", "kappa", "delta"):
                 self.assertIn(key, machine, f"{name}: нет ключа {key}")
 
-    def test_x_mode_3d_field_matches_machine(self):
-        """Поле x_mode_3d задано явно и совпадает со значениями установки t15md."""
-        cfg = config.load_config("x_mode_3d")
+    def test_x_mode_3d_300x200x200_field_matches_machine(self):
+        """Поле x_mode_3d_300x200x200 задано явно и совпадает со значениями установки t15md."""
+        cfg = config.load_config("x_mode_3d_300x200x200")
         physics = config.resolve_physics(cfg)
         machine = config.load_machine("t15md")
         self.assertAlmostEqual(physics["b0"], machine["B0"])
@@ -225,8 +230,8 @@ class TestVacuumConfig(unittest.TestCase):
 class TestVacuum2DConfig(unittest.TestCase):
     """Честное 2D: один слой по Z, ось Z периодическая, ne == 0."""
 
-    PAIRS = (("x_mode_vacuum", "x_mode_medium"),
-             ("x_mode_vacuum_a15", "x_mode_medium_a15"))
+    PAIRS = (("x_mode_vacuum_2d_900x1600x1", "x_mode_2d_900x1600x1"),
+             ("x_mode_vacuum_2d_900x1600x1_a15", "x_mode_2d_900x1600x1_a15"))
 
     def test_is_honest_2d_and_has_no_plasma(self):
         from plasma_fdtd3d.plasma import prepare
@@ -246,7 +251,7 @@ class TestVacuum2DConfig(unittest.TestCase):
     def test_tilted_beam_fits_the_box(self):
         """Наклонный пучок и его пятно должны укладываться в бокс без PML.
 
-        Именно из-за этого 2D-конфиги взяли полоидальный бокс x_mode_medium
+        Именно из-за этого 2D-конфиги взяли полоидальный бокс x_mode_2d_900x1600x1
         (40 см по y), а не бокс base (5 см).
         """
         from plasma_fdtd3d.plasma import prepare
@@ -268,8 +273,9 @@ class TestVacuum2DConfig(unittest.TestCase):
 class TestPlasma2DConfig(unittest.TestCase):
     """Полоидальные 2D-конфиги X-моды: Nz = 1, ось Z периодическая, плазма есть."""
 
-    FAMILY = ("x_mode_small", "x_mode_medium", "x_mode_large",
-              "x_mode_medium_a15", "x_mode_medium_a45")
+    FAMILY = ("x_mode_2d_600x800x1", "x_mode_2d_900x1600x1",
+              "x_mode_2d_1200x3200x1", "x_mode_2d_900x1600x1_a15",
+              "x_mode_2d_900x1600x1_a45")
 
     def test_family_is_honest_2d(self):
         from plasma_fdtd3d.plasma import prepare

@@ -154,22 +154,24 @@ uv sync
   вакуумный прогон на несколько секунд для регулярных проверок;
 - `vacuum_a15.toml` — `vacuum`, но с полоидальным углом пучка 15°: наклонное
   падение в вакууме (репер для геометрии падения и работы PML под углом);
-- `x_mode_small.toml`, `x_mode_medium.toml`, `x_mode_large.toml` —
-  X-мода в честном 2D (`Nz = 1`, ось Z периодическая, мода `Ex, Ey, Bz`) в
-  боксах 15.0×20.0, 22.5×40.0 и 30.0×80.0 см; поле задано явно (`b0`, `b0_grad`);
-- `x_mode_medium_a15.toml`, `x_mode_medium_a45.toml` — тот же срез со
-  средним боксом и полоидальным углом пучка 15° и 45°;
-- `x_mode_vacuum.toml`, `x_mode_vacuum_a15.toml` — тот же срез и бокс без плазмы
+- `x_mode_2d_600x800x1.toml`, `x_mode_2d_900x1600x1.toml`,
+  `x_mode_2d_1200x3200x1.toml` — X-мода в честном 2D (`Nz = 1`, ось Z
+  периодическая, мода `Ex, Ey, Bz`) в боксах 15.0×20.0, 22.5×40.0 и
+  30.0×80.0 см; поле задано явно (`b0`, `b0_grad`);
+- `x_mode_2d_900x1600x1_a15.toml`, `x_mode_2d_900x1600x1_a45.toml` — тот же
+  средний бокс с полоидальным углом пучка 15° и 45°;
+- `x_mode_vacuum_2d_900x1600x1.toml`,
+  `x_mode_vacuum_2d_900x1600x1_a15.toml` — тот же срез и бокс без плазмы
   (`density_gradient = 0`, `ne ≡ 0`): контрольные пары «с плазмой / без
-  плазмы» к `x_mode_medium` / `x_mode_medium_a15`;
-- `x_mode_3d.toml` — 3D-сосед семейства: `base` с полем Т-15МД, заданным
-  явно (`b0 = 2.0`, `b0_grad = 1/R0`).
+  плазмы» к `x_mode_2d_900x1600x1` / `x_mode_2d_900x1600x1_a15`;
+- `x_mode_3d_300x200x200.toml` — 3D-сосед семейства: `base` с полем Т-15МД,
+  заданным явно (`b0 = 2.0`, `b0_grad = 1/R0`).
 
 ```powershell
 uv run python -m plasma_fdtd3d smoke
 uv run python -m plasma_fdtd3d nano
 uv run python -m plasma_fdtd3d base_x2
-uv run python -m plasma_fdtd3d x_mode_3d
+uv run python -m plasma_fdtd3d x_mode_3d_300x200x200
 uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUDA-устройство
 ```
 
@@ -199,7 +201,7 @@ uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUD
 Отдельный режим-визуализатор (Tkinter, без расчёта и без GPU):
 
 ```powershell
-uv run python -m plasma_fdtd3d.configviz x_mode_3d
+uv run python -m plasma_fdtd3d.configviz x_mode_3d_300x200x200
 ```
 
 Показывает 6 панелей: схему бокса (X–Z), профиль `ne(x)` с отсечками O- и
@@ -279,18 +281,18 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 │   ├── base.toml    # базовая конфигурация
 │   ├── smoke.toml     # base с Nz = 16 (тонкий срез по Z)
 │   ├── nano.toml      # минимальная сетка для быстрой проверки
-│   ├── x_mode_3d.toml     # base с полем Т-15МД, заданным явно
-│   ├── x_mode_small.toml  # X-мода в 2D (Nz = 1), 15×20 см
-│   ├── x_mode_medium.toml # то же, основной бокс 22.5×40 см
-│   ├── x_mode_large.toml  # то же, бокс 30×80 см
-│   ├── x_mode_medium_a15.toml # то же, полоидальный угол пучка 15 град.
-│   ├── x_mode_medium_a45.toml # то же, полоидальный угол пучка 45 град.
-│   ├── vacuum.toml    # base без плазмы (ne = 0) — контрольный прогон
-│   ├── vacuum_nano.toml  # то же на сетке nano — быстрая проверка
-│   ├── vacuum_a15.toml   # vacuum с полоидальным углом пучка 15 град.
-│   ├── x_mode_vacuum.toml    # x_mode_medium без плазмы — контрольный прогон
-│   ├── x_mode_vacuum_a15.toml  # то же с полоидальным углом пучка 15 град.
-│   └── machines/      # библиотека установок (R0, a, B0, kappa, delta)
+│   ├── x_mode_3d_300x200x200.toml        # base с полем Т-15МД, заданным явно
+│   ├── x_mode_2d_600x800x1.toml          # X-мода в 2D (Nz = 1), 15×20 см
+│   ├── x_mode_2d_900x1600x1.toml         # то же, основной бокс 22.5×40 см
+│   ├── x_mode_2d_1200x3200x1.toml        # то же, бокс 30×80 см
+│   ├── x_mode_2d_900x1600x1_a15.toml     # то же, полоидальный угол 15 град.
+│   ├── x_mode_2d_900x1600x1_a45.toml     # то же, полоидальный угол 45 град.
+│   ├── vacuum.toml                       # base без плазмы (ne = 0) — контрольный прогон
+│   ├── vacuum_nano.toml                  # то же на сетке nano — быстрая проверка
+│   ├── vacuum_a15.toml                   # vacuum с полоидальным углом 15 град.
+│   ├── x_mode_vacuum_2d_900x1600x1.toml  # x_mode_2d_900x1600x1 без плазмы
+│   ├── x_mode_vacuum_2d_900x1600x1_a15.toml  # то же с полоидальным углом 15 град.
+│   └── machines/                         # библиотека установок (R0, a, B0, kappa, delta)
 ├── pyproject.toml     # метаданные проекта и зависимости
 ├── uv.lock            # зафиксированные версии зависимостей
 ├── .python-version    # версия интерпретатора (3.14)

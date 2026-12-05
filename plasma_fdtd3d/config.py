@@ -16,8 +16,8 @@ META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": "",
 # Допустимые значения [meta].tags — назначение конфига для фильтрации/выборок.
 # Тег — это метка, а не переключатель: на расчёт он не влияет.
 META_TAGS = frozenset({
-    "3d", "2d", "plasma", "vacuum", "reference", "control",
-    "regression", "perf", "physics", "oblique",
+    "3d", "2d", "plasma", "vacuum", "x-mode", "o-mode",
+    "reference", "control", "regression", "perf", "physics", "oblique",
 })
 
 # Поля записи уровня контуров в [visualization].contour_levels

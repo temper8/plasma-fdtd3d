@@ -7,7 +7,7 @@
 
 Устройство для расчёта выбирается **флагом CLI** `--gpu N` (индекс
 CUDA-устройства, по умолчанию `0`; пример —
-`python -m plasma_fdtd3d smoke --gpu 1`). Недоступный индекс → `ValueError`.
+`pfdtd smoke --gpu 1`). Недоступный индекс → `ValueError`.
 Ключ `[compute].device` в конфиге необязателен и нужен только для программного
 запуска; `--gpu` его перекрывает.
 
@@ -353,14 +353,14 @@ save_animation = false
 show_plot = false
 ```
 
-Запуск: `uv run python -m plasma_fdtd3d my_config`.
+Запуск: `uv run pfdtd my_config`.
 
 ## Просмотр параметров
 
 Проверить конфигурацию до расчёта можно отдельным режимом:
 
 ```powershell
-uv run python -m plasma_fdtd3d.configviz my_config
+uv run pfdtd-viz my_config
 ```
 
 Он строит панели со схемой бокса, профилями `ne(x)` (с отсечками O- и X-мод),

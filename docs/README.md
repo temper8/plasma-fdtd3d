@@ -27,7 +27,7 @@
 
 | Файл | Назначение |
 | --- | --- |
-| [`plasma_fdtd3d/__main__.py`](../plasma_fdtd3d/__main__.py) | точка входа `python -m plasma_fdtd3d [config]` |
+| [`plasma_fdtd3d/__main__.py`](../plasma_fdtd3d/__main__.py) | точка входа `pfdtd [config]` |
 | [`plasma_fdtd3d/config.py`](../plasma_fdtd3d/config.py) | загрузка TOML и CLI |
 | [`plasma_fdtd3d/log.py`](../plasma_fdtd3d/log.py) | настройка логирования |
 | [`plasma_fdtd3d/kernels.py`](../plasma_fdtd3d/kernels.py) | ядра Numba CUDA MLIR |

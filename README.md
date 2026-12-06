@@ -179,11 +179,11 @@ uv sync
   заданным явно (`b0 = 2.0`, `b0_grad = 1/R0`).
 
 ```powershell
-uv run python -m plasma_fdtd3d smoke
-uv run python -m plasma_fdtd3d nano
-uv run python -m plasma_fdtd3d base_x2
-uv run python -m plasma_fdtd3d x_mode_3d_300x200x200
-uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUDA-устройство
+uv run pfdtd smoke
+uv run pfdtd nano
+uv run pfdtd base_x2
+uv run pfdtd x_mode_3d_300x200x200
+uv run pfdtd smoke --gpu 1   # выбрать второе CUDA-устройство
 ```
 
 Секция `[compute]` задаёт `threads_per_block`; устройство на много-GPU машине
@@ -214,7 +214,7 @@ uv run python -m plasma_fdtd3d smoke --gpu 1   # выбрать второе CUD
 Отдельный режим-визуализатор (Tkinter, без расчёта и без GPU):
 
 ```powershell
-uv run python -m plasma_fdtd3d.configviz x_mode_3d_300x200x200
+uv run pfdtd-viz x_mode_3d_300x200x200
 ```
 
 Показывает 6 панелей: схему бокса (X–Z), профиль `ne(x)` с отсечками O- и
@@ -231,10 +231,10 @@ X–Z и X–Y и текстовую сводку (сетка, `dx`, `dt`, уг�
 
 ```powershell
 # базовый конфиг: configs/base.toml
-uv run python -m plasma_fdtd3d base
+uv run pfdtd base
 
 # произвольный конфиг: configs/my_config.toml
-uv run python -m plasma_fdtd3d my_config
+uv run pfdtd my_config
 ```
 
 Результаты сохраняются в `output/<YYYY-MM-DD_HH-MM-SS>/`:
@@ -283,7 +283,7 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 ```text
 .
 ├── plasma_fdtd3d/     # пакет-решатель
-│   ├── __main__.py    # точка входа (python -m plasma_fdtd3d)
+│   ├── __main__.py    # точка входа (pfdtd)
 │   ├── config.py      # загрузка TOML и CLI
 │   ├── log.py         # настройка логирования
 │   ├── kernels.py     # ядра Numba CUDA MLIR

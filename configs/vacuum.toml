@@ -1,5 +1,5 @@
 # Вакуумный прогон-репер: плазмы нет, среда чистая (ne == 0).
-# Запуск: uv run python -m plasma_fdtd3d vacuum
+# Запуск: uv run pfdtd vacuum
 #
 # Отличие от base.toml ровно одно — density_gradient = 0.0, поэтому
 # ne = max(0, (x - density_x_start) * 0.0) == 0 во всём боксе. Следствия:

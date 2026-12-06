@@ -1,5 +1,5 @@
 # Вакуумный nano-конфиг: быстрая проверка вакуумной ветки (секунды на GPU).
-# Запуск: uv run python -m plasma_fdtd3d vacuum_nano
+# Запуск: uv run pfdtd vacuum_nano
 #
 # Отличие от nano.toml ровно одно — density_gradient = 0.0, поэтому
 # ne = max(0, (x - density_x_start) * 0.0) == 0 во всём боксе. Следствия:

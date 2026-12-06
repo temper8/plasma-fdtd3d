@@ -9,7 +9,7 @@
 # x_mode_2d_900x1600x1 / x_mode_vacuum_2d_900x1600x1 и
 # x_mode_2d_900x1600x1_a15 / x_mode_vacuum_2d_900x1600x1_a15 образуют
 # контроль «с плазмой / без плазмы» в 2D.
-# Запуск: uv run python -m plasma_fdtd3d x_mode_vacuum_2d_900x1600x1
+# Запуск: uv run pfdtd x_mode_vacuum_2d_900x1600x1
 
 [meta]
 name = "X-мода, вакуум 2D: контроль без плазмы"

@@ -3,7 +3,7 @@
 # все производные по z тождественно нулю — живёт только мода (Ex, Ey, Bz).
 # Отличие от x_mode_2d_900x1600x1_absorb ровно одно — poloidal_angle_deg = 45.0.
 # Бокс: 22.5 x 40.0 см (один слой по Z). Поле задано явно (b0, b0_grad).
-# Запуск: uv run python -m plasma_fdtd3d x_mode_2d_900x1600x1_absorb_a45
+# Запуск: uv run pfdtd x_mode_2d_900x1600x1_absorb_a45
 
 [meta]
 name = "X-мода, 2D: усиленное поглощение, пучок 45°"

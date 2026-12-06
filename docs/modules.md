@@ -178,7 +178,7 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `draw_config(fig, cfg, config_label="", show_absorber_heatmap=False)` | Рисует 6 панелей в готовую `Figure`. |
 | `build_figure(cfg, config_label="", show_absorber_heatmap=False) -> Figure` | Новая фигура без GUI (для тестов/сохранения PNG). |
 | `ConfigViewer(name)` | Приложение Tkinter: список конфигов, кнопка «Обновить», чекбокс «Поглотитель тепловой картой», встроенная фигура и панель навигации. |
-| `main(argv=None)` | Точка входа `python -m plasma_fdtd3d.configviz [config]`. |
+| `main(argv=None)` | Точка входа `pfdtd-viz [config]`. |
 
 Панели: схема бокса (X–Z), профиль `ne(x)` с отсечками O- и X-мод (R/L),
 профиль `B0_z(x)`, профиль пучка `src_profile(y,z)`, схемы бокса X–Z и X–Y и
@@ -196,7 +196,7 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 ## `__main__.py`
 
-Точка входа `python -m plasma_fdtd3d [config]`. Функция `main(argv=None)`
+Точка входа `pfdtd [config]`. Функция `main(argv=None)`
 связывает модули: `parse_args → load_config → prepare → run → output/visualization`.
 Если в конфиге есть `[meta]`, его имя и заголовок пишутся в лог при старте.
 `description` — только документация к конфигу, в лог он не идёт.

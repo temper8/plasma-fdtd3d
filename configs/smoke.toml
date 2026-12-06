@@ -1,5 +1,5 @@
 # Smoke-конфиг: как base.toml, но с тонким срезом по Z (Nz = 16).
-# Запуск: uv run python -m plasma_fdtd3d smoke
+# Запуск: uv run pfdtd smoke
 # Отличие от base.toml — только Nz и pml_width (ось Z периодическая).
 
 [meta]

@@ -30,7 +30,7 @@ CUDA_VISIBLE_DEVICES=1 uv run python plasma_scratch/e7_steady.py   # втора�
 | --- | --- | --- |
 | `bench.py` | обвязка: `cfg_of`, `run_loop`, `goerzel` (комплексная амплитуда на частоте), `spectrum` (ДПФ по шагам), маски поглотителя | — |
 | `e1_absorber.py` | качество квадратичного поглощающего слоя в вакууме: `R(pw, damping, форма профиля)` при нормальном падении, 3-цикловой импульс | [`../docs/history/absorber-tuning.md`](../docs/history/absorber-tuning.md) |
-| `e2_leak.py` | «пол» в запрещённой зоне X-моды при разных поглотителях; отдельно `|A(f0)|` (Гёрцель) и широкополосный фон | [`../docs/history/leak-floor-mechanism.md`](../docs/history/leak-floor-mechanism.md) |
+| `e2_leak.py` | фон в запрещённой зоне X-моды при разных поглотителях; отдельно `|A(f0)|` (Гёрцель) и широкополосный фон | [`../docs/history/leak-floor-mechanism.md`](../docs/history/leak-floor-mechanism.md) |
 | `e3_kappa.py` | холодноплазменная карта `n²_X`, `S`, `D`, `R`, `L`: срезы, ВГР, запрещённые зоны, прозрачные окна по частоте | п. 1 раздела «Механизм» |
 | `e4_transfer.py` | WKB `∫κ dx` по зонам + (неустойчивая) матрица переноса; использованы только числа WKB | там же |
 | `e6_floor.py` | сходимость по сетке (`cpw` 20/40), длинный прогон (3000/12000 шагов), поглотитель, длительность фронта источника | п. 2 |

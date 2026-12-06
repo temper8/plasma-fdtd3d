@@ -18,7 +18,7 @@
 | Ветка `migration-to-cupy-cuda-c` закрыта как измерительная (2026-12-03) | [cupy-cuda-c-branch.md](cupy-cuda-c-branch.md) |
 | Устойчивость схемы E-J: найдено и исправлено (2026-12-02) | [ej-stability.md](ej-stability.md) |
 | Входной угол наклона пучка (2026-12-03) | [beam-angle.md](beam-angle.md) |
-| Механизм «пола» в запрещённой зоне X-моды: переходный процесс + шум `float32` (2026-12-06) | [leak-floor-mechanism.md](leak-floor-mechanism.md) |
+| Природа фона в запрещённой зоне X-моды: переходный процесс + шум `float32` (2026-12-06) | [leak-floor-mechanism.md](leak-floor-mechanism.md) |
 | Настройка квадратичного поглотителя: −69 и −90 дБ (2026-12-06) | [absorber-tuning.md](absorber-tuning.md) |
 
 Детальный разбор кодогенерации `numba-cuda-mlir` — в [mlir-perf.md](mlir-perf.md).

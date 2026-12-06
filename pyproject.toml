@@ -15,6 +15,7 @@ dependencies = [
 [project.scripts]
 pfdtd = "plasma_fdtd3d.__main__:main"
 pfdtd-viz = "plasma_fdtd3d.configviz:main"
+pfdtd-live = "plasma_fdtd3d.live:main"
 
 [build-system]
 requires = ["hatchling"]

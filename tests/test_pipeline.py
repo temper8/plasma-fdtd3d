@@ -1,5 +1,6 @@
 """End-to-end smoke-тест расчёта на конфиге ``nano`` (требует CUDA)."""
 
+import math
 import os
 import tempfile
 import unittest
@@ -90,6 +91,31 @@ class TestPipeline(unittest.TestCase):
             run(params, cfg)
         self.assertTrue(any("GPU:" in message for message in logs.output),
                         logs.output)
+
+    def test_simulation_step_frame_and_angle(self):
+        """Класс Simulation: пошаговое продвижение, срез и смена угла на ходу."""
+        from plasma_fdtd3d.simulation import Simulation
+
+        cfg = config.load_config("nano")
+        sim = Simulation(prepare(cfg), cfg)
+        self.assertEqual(sim.step_index, 0)
+
+        sim.step(5)
+        self.assertEqual(sim.step_index, 5)
+        frame = sim.frame("Ey")
+        self.assertEqual(frame.shape, (sim.Nx, sim.Ny))
+        self.assertTrue(np.isfinite(frame).all())
+
+        before = float(sim.src_cos.sum())
+        sim.set_source_angle(poloidal_deg=10.0)
+        after = float(sim.src_cos.sum())
+        self.assertNotAlmostEqual(before, after)
+        self.assertAlmostEqual(sim.params.theta_p, math.radians(10.0))
+
+        sim.sync()
+        fields = sim.fields()
+        self.assertEqual(set(fields), {"Ex", "Ey", "Ez", "Bx", "By", "Bz",
+                                        "Jx", "Jy", "Jz"})
 
     def test_bad_gpu_index_raises(self):
         from plasma_fdtd3d.simulation import _select_device

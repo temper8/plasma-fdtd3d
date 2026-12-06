@@ -35,3 +35,5 @@
 | [`src/plasma_fdtd3d/simulation.py`](../src/plasma_fdtd3d/simulation.py) | аллокация на GPU и временной цикл |
 | [`src/plasma_fdtd3d/output.py`](../src/plasma_fdtd3d/output.py) | сохранение результатов |
 | [`src/plasma_fdtd3d/visualization.py`](../src/plasma_fdtd3d/visualization.py) | анимация и графики |
+| [`src/plasma_fdtd3d/configviz.py`](../src/plasma_fdtd3d/configviz.py) | просмотр параметров (`pfdtd-viz`) |
+| [`src/plasma_fdtd3d/live.py`](../src/plasma_fdtd3d/live.py) | расчёт в реальном времени (`pfdtd-live`) |

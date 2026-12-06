@@ -94,7 +94,25 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 ## `simulation.py`
 
-Запуск расчёта на GPU. Визуализацией не занимается.
+Запуск расчёта на GPU. Визуализацией не занимается. Пошаговое продвижение
+вынесено в класс `Simulation`, поверх которого собран пакетный `run`.
+
+### `Simulation(params, cfg)`
+
+Расчёт с пошаговым продвижением — точка интеграции вьювера. Держит поля и
+безразмерные коэффициенты в VRAM, прогревает JIT в конструкторе.
+
+| Метод | Описание |
+| --- | --- |
+| `step(n=1)` | Продвигает время на `n` шагов (три ядра на шаг). |
+| `sync()` | `cuda.synchronize()` — дожидается ядер. |
+| `frame(component) -> ndarray` | Центральный срез `(Nx, Ny)` компоненты на CPU, без накопления. |
+| `fields() -> dict` | Все девять компонент на CPU (numpy, float32). |
+| `set_source_angle(poloidal_deg=None, toroidal_deg=None)` | Меняет угол пучка на ходу: пересчитывает `src_cos`/`src_sin` и `params.theta_p`, не требует повторного `prepare()`. Угол ≥ 90° по модулю → `ValueError`. |
+| `run(collect_frames=True) -> SimResult` | Пакетный прогон всех `n_steps` шагов. |
+
+Атрибуты: `step_index`, `n_steps`, `params`, `source` (живой словарь
+`cfg["source"]` — амплитуды и `phase_ez_deg` читаются ядром на каждом шаге).
 
 ### `SimResult`
 
@@ -103,6 +121,9 @@ damping_mask, src_profile, src_cos, src_sin`.
 `plot_components` (кортеж имён выводимых компонент).
 
 ### `run(params, cfg) -> SimResult`
+
+Пакетная обёртка над `Simulation` — `Simulation(params, cfg).run()`; поведение
+прежнее. Дальше описан полный цикл:
 
 1. Вычисляет сетку блоков `(⌈Nz/bx⌉, ⌈Ny/by⌉, ⌈Nx/bz⌉)` по `threads_per_block`.
 2. Аллоцирует поля и коэффициенты в VRAM (`cupy.zeros` / `cupy.asarray`, FP32).
@@ -191,6 +212,30 @@ damping_mask, src_profile, src_cos, src_sin`.
 Кривые отсечек берут цвет и подпись из `contour_levels`, если уровень совпал с
 плотностью отсечки: так один и тот же уровень выглядит одинаково в дашборде и
 на полевых графиках.
+
+---
+
+## `live.py`
+
+Вьювер расчёта в реальном времени (Tkinter, без сохранения результатов). Папка
+`output/` не создаётся. Точка входа — `pfdtd-live [config]`.
+
+| Объект | Описание |
+| --- | --- |
+| `LiveViewer(config_name=None, gpu=None)` | Окно: выбор конфига, пуск/пауза, один шаг, сброс, скорость (шагов/кадр), прореживание ×2, выбор компоненты (`\|E\|`, `Ey`, `Ez`, `Ex`) и слайдеры источника. |
+| `LiveViewer.load_config(name)` | Перезагружает конфиг: `prepare` + новый `Simulation`, пересобирает фигуру. |
+| `LiveViewer.run()` | `Tk.mainloop()`. |
+| `main(argv=None)` | Точка входа `pfdtd-live [config] [--gpu N]`. |
+
+Продвижение — пошагово `Simulation.step()`, кадры — через `Simulation.frame()`
+(без накопления). Отрисовка идёт в главном потоке через `root.after` (без
+потоков); шкала поля растёт монотонно, чтобы картинка не «дрожала». Угол
+применяется на ходу (`set_source_angle`), амплитуды и `phase_ez_deg` читает
+ядро каждый шаг. Физика (`freq`, `b0`, профиль плотности, поглотитель) на ходу
+не меняется — только сменой конфига. В статусной строке показывается FPS.
+
+Реиспользует рисующие помощники `visualization.py` (`_axes`,
+`_draw_density_contours`, `_beam_axis`).
 
 ---
 

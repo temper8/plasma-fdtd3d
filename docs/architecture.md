@@ -20,10 +20,11 @@ src/plasma_fdtd3d/
 ├── log.py             # настройка логирования
 ├── kernels.py         # ядра Numba CUDA MLIR
 ├── plasma.py          # SimParams + prepare() (CPU, FP64)
-├── simulation.py      # SimResult + run() (GPU, FP32)
+├── simulation.py      # Simulation + run() (GPU, FP32)
 ├── output.py          # папка запуска, копия конфига, fields.npz
 ├── visualization.py   # MP4-анимация и финальный график
-└── configviz.py       # отдельный режим: просмотр параметров (Tkinter)
+├── configviz.py       # отдельный режим: просмотр параметров (Tkinter)
+└── live.py            # отдельный режим: расчёт в реальном времени (Tkinter)
 ```
 
 ## Граф зависимостей
@@ -46,6 +47,10 @@ __main__
 
 `configviz` — независимый режим: он использует `config` и `plasma.prepare()`,
 но не `simulation`, поэтому работает без GPU.
+
+`live` — тоже отдельный режим (своя точка входа `pfdtd-live`): использует
+`config`, `plasma.prepare()`, `simulation.Simulation` и рисующие помощники
+`visualization`, но ничего не сохраняет.
 
 ## Поток данных
 
@@ -103,6 +108,13 @@ simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
   `threads_per_block`;
 - безразмерные профили: `ne`, `wp2_eff`, `Oz`, `alpha`, `inv_1_O2`,
   `damping_mask`, `src_profile`.
+
+### `Simulation` (`simulation.py`)
+
+Пошаговый расчёт: держит поля и коэффициенты в VRAM, прогревает JIT и продвигает
+время методом `step(n)`. Центральный срез для показа берётся через `frame()`
+(без накопления), угол пучка меняется на ходу через `set_source_angle()`; на нём
+построен вьювер `live`. Пакетный `run()` — тонкая обёртка над этим классом.
 
 ### `SimResult` (`simulation.py`)
 

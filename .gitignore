@@ -8,3 +8,6 @@ __pycache__/
 *.log
 /output/
 /results/
+
+# Результаты замерных скриптов (plasma_scratch/) — в репозиторий не идут
+plasma_scratch/*.json

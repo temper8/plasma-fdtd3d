@@ -16,5 +16,7 @@
 | Раскладка потоков в CUDA-ядрах (2026-12-03) — ускорение ×1.4…×5 | [cuda-performance.md](cuda-performance.md) |
 | Выбор GPU, флаг `--gpu` (2026-12-03) | [cuda-performance.md](cuda-performance.md) |
 | Ветка `migration-to-cupy-cuda-c` закрыта как измерительная (2026-12-03) | [cupy-cuda-c-branch.md](cupy-cuda-c-branch.md) |
+| Устойчивость схемы E-J: найдено и исправлено (2026-12-02) | [ej-stability.md](ej-stability.md) |
+| Входной угол наклона пучка (2026-12-03) | [beam-angle.md](beam-angle.md) |
 
 Детальный разбор кодогенерации `numba-cuda-mlir` — в [mlir-perf.md](mlir-perf.md).

@@ -1,7 +1,7 @@
 # Устойчивость схемы E-J (проблема и исправление)
 
 Статус: **найдено и исправлено 2026-12-02.** Правка внесена в `kernels.py`,
-закреплена тестами [`tests/test_stability.py`](../tests/test_stability.py)
+закреплена тестами [`tests/test_stability.py`](../../tests/test_stability.py)
 (фон-Неймановский анализ + длинный прогон с плазмой).
 
 ## Кратко
@@ -56,7 +56,7 @@
 
 ## Причина
 
-В [`kernels.py`](../plasma_fdtd3d/kernels.py) (`update_EJ_kernel`):
+В [`kernels.py`](../../plasma_fdtd3d/kernels.py) (`update_EJ_kernel`):
 
 ```python
 # Средний ток на полушаге n + 1/2
@@ -113,12 +113,12 @@ jz_half = jz_new
 - **Амплитуды изменятся**: часть прежнего «сигнала» была артефактом роста.
   `base`/`smoke`/`x_mode_3d_300x200x200` надо перепрогнать и сверить.
 - Схема становится нейтрально устойчивой (`|λ| = 1`), а не диссипативной. Полное
-  подавление отражений — задача CPML (см. [`numerics.md`](../docs/numerics.md)),
+  подавление отражений — задача CPML (см. [`numerics.md`](../numerics.md)),
   отдельно.
 
 ## Тесты
 
-Правка закреплена в [`tests/test_stability.py`](../tests/test_stability.py):
+Правка закреплена в [`tests/test_stability.py`](../../tests/test_stability.py):
 
 - `TestNeumann` — фон-Неймановский анализ (чистый NumPy, без CUDA): схема с
   `J^{n+1/2}` нейтрально устойчива (`max|λ| = 1`), усреднённая — нет;
@@ -127,7 +127,7 @@ jz_half = jz_new
 
 ## Ссылки
 
-- Код: [`plasma_fdtd3d/kernels.py`](../plasma_fdtd3d/kernels.py),
-  [`plasma_fdtd3d/plasma.py`](../plasma_fdtd3d/plasma.py).
-- Схема и коэффициенты: [`numerics.md`](../docs/numerics.md).
-- План работ: [`README.md`](README.md).
+- Код: [`plasma_fdtd3d/kernels.py`](../../plasma_fdtd3d/kernels.py),
+  [`plasma_fdtd3d/plasma.py`](../../plasma_fdtd3d/plasma.py).
+- Схема и коэффициенты: [`numerics.md`](../numerics.md).
+- Индекс закрытых вех: [`README.md`](README.md).

@@ -152,7 +152,7 @@ leapfrog для трёхмерной задачи (`S ≤ 1/√3`).
 `0.5·(J^n + J^{n+1/2})` давало `max|λ| > 1`, причём рост
 `max|λ| − 1 ∝ wp2_eff = wp²·dt²`: при `wp2_eff ≈ 10⁻²` это ~0.4 % за шаг,
 что на тысячах шагов приводит к взрывному росту поля. Полный разбор и
-диагностика — в [`TODO/stability.md`](../TODO/stability.md); регрессия
+диагностика — в [`docs/history/ej-stability.md`](../docs/history/ej-stability.md); регрессия
 закреплена тестом [`tests/test_stability.py`](../tests/test_stability.py).
 
 ## Производительность

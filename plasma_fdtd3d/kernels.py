@@ -78,7 +78,7 @@ def update_EJ_kernel(
 
                 # Ток на шаге n + 1/2: закон Ампера на этом шаге требует именно
                 # J^{n+1/2}, а не среднее J^n и J^{n+1/2}. Усреднение даёт ошибку
-                # на полшага и линейную неустойчивость (см. TODO/stability.md).
+                # на полшага и линейную неустойчивость (см. docs/history/ej-stability.md).
                 jx_half = jx_new
                 jy_half = jy_new
                 jz_half = jz_new

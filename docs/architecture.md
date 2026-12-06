@@ -13,7 +13,7 @@
 ## Структура пакета
 
 ```text
-plasma_fdtd3d/
+src/plasma_fdtd3d/
 ├── __init__.py        # реэкспорт prepare / run
 ├── __main__.py        # точка входа: CLI → расчёт → сохранение
 ├── config.py          # загрузка TOML и разбор аргументов

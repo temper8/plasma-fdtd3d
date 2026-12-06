@@ -282,16 +282,17 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 
 ```text
 .
-├── plasma_fdtd3d/     # пакет-решатель
-│   ├── __main__.py    # точка входа (pfdtd)
-│   ├── config.py      # загрузка TOML и CLI
-│   ├── log.py         # настройка логирования
-│   ├── kernels.py     # ядра Numba CUDA MLIR
-│   ├── plasma.py      # профили и безразмерные коэффициенты (CPU, FP64)
-│   ├── simulation.py  # аллокация на GPU и временной цикл
-│   ├── output.py      # сохранение результатов
-│   ├── visualization.py  # анимация и графики
-│   └── configviz.py   # просмотр параметров (Tkinter)
+├── src/
+│   └── plasma_fdtd3d/     # пакет-решатель
+│       ├── __main__.py    # точка входа (pfdtd)
+│       ├── config.py      # загрузка TOML и CLI
+│       ├── log.py         # настройка логирования
+│       ├── kernels.py     # ядра Numba CUDA MLIR
+│       ├── plasma.py      # профили и безразмерные коэффициенты (CPU, FP64)
+│       ├── simulation.py  # аллокация на GPU и временной цикл
+│       ├── output.py      # сохранение результатов
+│       ├── visualization.py  # анимация и графики
+│       └── configviz.py   # просмотр параметров (Tkinter)
 ├── configs/
 │   ├── base.toml    # базовая конфигурация
 │   ├── smoke.toml     # base с Nz = 16 (тонкий срез по Z)

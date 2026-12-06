@@ -198,7 +198,7 @@ def resolve_physics(cfg):
 def parse_args(argv=None):
     """Разбирает аргументы командной строки."""
     parser = argparse.ArgumentParser(
-        prog="plasma_fdtd3d",
+        prog="pfdtd",
         description="3D FDTD: распространение и отражение X-моды в замагниченной плазме",
     )
     parser.add_argument(

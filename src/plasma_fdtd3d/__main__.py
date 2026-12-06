@@ -1,4 +1,4 @@
-"""Точка входа: ``python -m plasma_fdtd3d [config]``."""
+"""Точка входа: ``pfdtd [config]``."""
 
 import logging
 import os

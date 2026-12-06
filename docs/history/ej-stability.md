@@ -56,7 +56,7 @@
 
 ## Причина
 
-В [`kernels.py`](../../plasma_fdtd3d/kernels.py) (`update_EJ_kernel`):
+В [`kernels.py`](../../src/plasma_fdtd3d/kernels.py) (`update_EJ_kernel`):
 
 ```python
 # Средний ток на полушаге n + 1/2
@@ -127,7 +127,7 @@ jz_half = jz_new
 
 ## Ссылки
 
-- Код: [`plasma_fdtd3d/kernels.py`](../../plasma_fdtd3d/kernels.py),
-  [`plasma_fdtd3d/plasma.py`](../../plasma_fdtd3d/plasma.py).
+- Код: [`src/plasma_fdtd3d/kernels.py`](../../src/plasma_fdtd3d/kernels.py),
+  [`src/plasma_fdtd3d/plasma.py`](../../src/plasma_fdtd3d/plasma.py).
 - Схема и коэффициенты: [`numerics.md`](../numerics.md).
 - Индекс закрытых вех: [`README.md`](README.md).

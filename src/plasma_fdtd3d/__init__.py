@@ -8,7 +8,7 @@
 - ``output``        — сохранение результатов;
 - ``visualization`` — анимация и графики.
 
-Точка входа: ``python -m plasma_fdtd3d [config]``.
+Точка входа: ``pfdtd [config]``.
 """
 
 from .plasma import SimParams, prepare

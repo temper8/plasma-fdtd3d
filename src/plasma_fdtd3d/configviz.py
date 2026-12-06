@@ -407,7 +407,7 @@ class ConfigViewer:
 
 def _parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        prog="python -m plasma_fdtd3d.configviz",
+        prog="pfdtd-viz",
         description="Просмотр параметров конфигурации (Tkinter)",
     )
     parser.add_argument("config",

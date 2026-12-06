@@ -27,11 +27,11 @@
 
 | Файл | Назначение |
 | --- | --- |
-| [`plasma_fdtd3d/__main__.py`](../plasma_fdtd3d/__main__.py) | точка входа `pfdtd [config]` |
-| [`plasma_fdtd3d/config.py`](../plasma_fdtd3d/config.py) | загрузка TOML и CLI |
-| [`plasma_fdtd3d/log.py`](../plasma_fdtd3d/log.py) | настройка логирования |
-| [`plasma_fdtd3d/kernels.py`](../plasma_fdtd3d/kernels.py) | ядра Numba CUDA MLIR |
-| [`plasma_fdtd3d/plasma.py`](../plasma_fdtd3d/plasma.py) | профили и безразмерные коэффициенты (CPU, FP64) |
-| [`plasma_fdtd3d/simulation.py`](../plasma_fdtd3d/simulation.py) | аллокация на GPU и временной цикл |
-| [`plasma_fdtd3d/output.py`](../plasma_fdtd3d/output.py) | сохранение результатов |
-| [`plasma_fdtd3d/visualization.py`](../plasma_fdtd3d/visualization.py) | анимация и графики |
+| [`src/plasma_fdtd3d/__main__.py`](../src/plasma_fdtd3d/__main__.py) | точка входа `pfdtd [config]` |
+| [`src/plasma_fdtd3d/config.py`](../src/plasma_fdtd3d/config.py) | загрузка TOML и CLI |
+| [`src/plasma_fdtd3d/log.py`](../src/plasma_fdtd3d/log.py) | настройка логирования |
+| [`src/plasma_fdtd3d/kernels.py`](../src/plasma_fdtd3d/kernels.py) | ядра Numba CUDA MLIR |
+| [`src/plasma_fdtd3d/plasma.py`](../src/plasma_fdtd3d/plasma.py) | профили и безразмерные коэффициенты (CPU, FP64) |
+| [`src/plasma_fdtd3d/simulation.py`](../src/plasma_fdtd3d/simulation.py) | аллокация на GPU и временной цикл |
+| [`src/plasma_fdtd3d/output.py`](../src/plasma_fdtd3d/output.py) | сохранение результатов |
+| [`src/plasma_fdtd3d/visualization.py`](../src/plasma_fdtd3d/visualization.py) | анимация и графики |

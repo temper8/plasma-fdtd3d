@@ -68,7 +68,7 @@ R-отсечкой и ВГР.
 о порядке величины: `K ≫ 1` — барьер практически непрозрачен.
 
 Плотности R- и L-отсечек для локального `B0` в коде уже считаются —
-`x_mode_cutoff_densities` и `o_mode_cutoff_density` в `plasma_fdtd3d/configviz.py`
+`x_mode_cutoff_densities` и `o_mode_cutoff_density` в `src/plasma_fdtd3d/configviz.py`
 (см. [`modules.md`](modules.md)). Сами кривые `n_X(x)`, положение ВГР и
 WKB-интеграл в решателе **не** вычисляются: это только внешний разбор.
 

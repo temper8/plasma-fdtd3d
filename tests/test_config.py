@@ -39,6 +39,9 @@ DERIVED_DIFFS = {
     "x_mode_2d_900x1600x1_a45": {"source.poloidal_angle_deg": (0.0, 45.0)},
     # Вариант с усиленным поглотителем: отличается только демпфированием.
     "x_mode_2d_900x1600x1_absorb": {"absorber.damping": (0.015, 0.3)},
+    # Наклонные варианты с усиленным поглотителем: отличается только угол пучка.
+    "x_mode_2d_900x1600x1_absorb_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+    "x_mode_2d_900x1600x1_absorb_a45": {"source.poloidal_angle_deg": (0.0, 45.0)},
     "vacuum": {"physics.density_gradient": (1.5e21, 0.0)},
     "vacuum_nano": {"physics.density_gradient": (1.5e21, 0.0)},
     "vacuum_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
@@ -298,6 +301,8 @@ class TestPlasma2DConfig(unittest.TestCase):
     FAMILY = ("x_mode_2d_600x800x1", "x_mode_2d_900x1600x1",
               "x_mode_2d_1200x3200x1", "x_mode_2d_900x1600x1_a15",
               "x_mode_2d_900x1600x1_a45", "x_mode_2d_900x1600x1_absorb",
+              "x_mode_2d_900x1600x1_absorb_a15",
+              "x_mode_2d_900x1600x1_absorb_a45",
               "o_mode_2d_900x1600x1",
               "o_mode_2d_900x1600x1_a15", "o_mode_2d_900x1600x1_a45",
               "circ_2d_900x1600x1", "circ_2d_900x1600x1_a15")

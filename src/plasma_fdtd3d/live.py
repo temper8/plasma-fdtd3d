@@ -158,6 +158,11 @@ class LiveViewer:
         tk.Checkbutton(row, text="Полное разрешение", variable=self._full_res_var,
                        command=self.render).pack(side=tk.LEFT, padx=8)
 
+        # Бесконечный прогон (только на текущую сессию вьювера)
+        self._unlimited_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(row, text="Бесконечно (до ⏹)", variable=self._unlimited_var,
+                       command=self._update_status).pack(side=tk.LEFT, padx=8)
+
         # Слайдеры: скорость и параметры источника
         sliders = tk.Frame(bar)
         sliders.pack(side=tk.TOP, fill=tk.X, padx=6, pady=2)
@@ -404,7 +409,10 @@ class LiveViewer:
 
     def _update_status(self):
         steps = self.sim.step_index if self.sim else 0
-        total = self.sim.n_steps if self.sim else 0
+        if self.sim is not None and self._unlimited_var.get():
+            total = "∞"
+        else:
+            total = self.sim.n_steps if self.sim else 0
         angle = self._angle_scale.get()
         stride = 1 if self._full_res_var.get() else self._auto_stride
         self._status.config(
@@ -419,10 +427,12 @@ class LiveViewer:
         self._apply_pending_angle()
 
         t0 = time.perf_counter()
+        unlimited = self._unlimited_var.get()
         n_used = 0
-        if self.sim is not None and self.sim.step_index < self.sim.n_steps:
+        if self.sim is not None and (unlimited or self.sim.step_index < self.sim.n_steps):
             n = self._steps_for_tick()
-            n = min(n, self.sim.n_steps - self.sim.step_index)
+            if not unlimited:
+                n = min(n, self.sim.n_steps - self.sim.step_index)
             self.sim.step(n)
             self.sim.sync()
             n_used = n
@@ -438,7 +448,8 @@ class LiveViewer:
         if dt > 0:
             self._fps = 0.7 * self._fps + 0.3 * (1.0 / dt)
 
-        if self.sim is not None and self.sim.step_index >= self.sim.n_steps:
+        if (self.sim is not None and not unlimited
+                and self.sim.step_index >= self.sim.n_steps):
             self.running = False
             self._run_btn.config(text="▶")
             self._update_status()
@@ -459,10 +470,12 @@ class LiveViewer:
             return
         self._apply_pending_angle()
         t0 = time.perf_counter()
+        unlimited = self._unlimited_var.get()
         n_used = 0
-        if self.sim is not None and self.sim.step_index < self.sim.n_steps:
-            n = min(self._steps_for_tick(),
-                    self.sim.n_steps - self.sim.step_index)
+        if self.sim is not None and (unlimited or self.sim.step_index < self.sim.n_steps):
+            n = self._steps_for_tick()
+            if not unlimited:
+                n = min(n, self.sim.n_steps - self.sim.step_index)
             self.sim.step(n)
             self.sim.sync()
             n_used = n

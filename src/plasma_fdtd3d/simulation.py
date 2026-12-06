@@ -132,13 +132,16 @@ class Simulation:
         self._warmup()
 
     def _warmup(self):
-        """Прогрев JIT-компиляции ядер перед основным циклом."""
+        """Прогрев JIT-компиляции всех трёх ядер перед основным циклом.
+
+        Выполняется один шаг, но поля стартуют нулевыми, а источник на шаге 0
+        ещё выключен (``ramp = 0``), поэтому результат остаётся нулевым —
+        компилируются все ядра, а детерминизм не нарушается. ``step_index``
+        возвращается к нулю.
+        """
         logger.debug("Прогрев JIT-компиляции")
-        update_B_kernel[self.blocks_per_grid, self.threads_per_block](
-            self.Ex, self.Ey, self.Ez, self.Bx, self.By, self.Bz,
-            np.float32(self.S), self.Nx, self.Ny, self.Nz,
-            self.px, self.py, self.pz,
-        )
+        self._advance_one()
+        self.step_index = 0
         cuda.synchronize()
 
     def set_source_angle(self, poloidal_deg=None, toroidal_deg=None):
@@ -219,6 +222,19 @@ class Simulation:
     def frame(self, component):
         """Центральный срез ``(Nx, Ny)`` компоненты на CPU (numpy, float32)."""
         return cp.asnumpy(self._fields[component][:, :, self.Nz // 2])
+
+    def frame_magnitude(self, components=("Ex", "Ey", "Ez")):
+        """Модуль поля на центральном срезе, посчитанный на GPU.
+
+        Один перенос device→host вместо переноса каждой компоненты по
+        отдельности — используется вьювером для отображения ``|E|``.
+        """
+        acc = None
+        for name in components:
+            v = self._fields[name][:, :, self.Nz // 2]
+            term = v * v
+            acc = term if acc is None else acc + term
+        return cp.asnumpy(cp.sqrt(acc))
 
     def fields(self):
         """Финальные поля всех компонент на CPU (numpy, float32)."""

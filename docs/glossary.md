@@ -4,6 +4,9 @@
 терминология измерений. Формулы — те же, что в [`physics.md`](physics.md) и
 [`numerics.md`](numerics.md); при расхождении приоритет у этих двух файлов.
 
+Как называть по-русски термины, которые не переводятся один-в-один (`leak floor`,
+`leapfrog`, `waist`), — в [`glossary-translation.md`](glossary-translation.md).
+
 ## Физика плазмы
 
 | Термин | Значение |

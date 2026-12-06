@@ -132,6 +132,6 @@ if __name__ == "__main__":
             if m.sum():
                 print(f"  |Ey| {tag}: max {Ey[m].max():.3e}  в конце окна {Ey[m][-1]:.3e}")
         print(f"  пик падающей стоячей волны = {inc:.4f}; "
-              f"отношение канал/пападающая = {np.max(Ey[(x>0.036)&(x<0.183)])/inc:.3e}")
+              f"отношение канал/падающая = {np.max(Ey[(x>0.036)&(x<0.183)])/inc:.3e}")
         np.savez(os.path.join(HERE, f"e8_{label.replace(' ','_').replace(',','')}.npz"),
                  x=x, Ey=Ey, n2=np.real(n2), ne=ne)

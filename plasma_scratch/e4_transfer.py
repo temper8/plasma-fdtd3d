@@ -79,7 +79,7 @@ def transfer(cfg, f, nu=None, npts=200001):
     for i in range(len(x) - 1):
         di = k[i] * d
         ep, em = np.exp(1j * di), np.exp(-1j * di)
-        #Propagation через слой i
+        # Propagation через слой i
         a00, a01, a10, a11 = m00 * ep, m01 * em, m10 * ep, m11 * em
         # согласование на границе i -> i+1
         s = 0.5 * (1.0 + n[i] / n[i + 1])

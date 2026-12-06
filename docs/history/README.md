@@ -1,0 +1,20 @@
+# История — закрытые вехи
+
+Завершённые вехи проекта: что было сделано, каким механизмом, с какими
+измерениями. Здесь лежит только **закрытое**; актуальные открытые задачи — в
+[`../../TODO/README.md`](../../TODO/README.md).
+
+- Общее описание проекта — корневой [`README.md`](../../README.md).
+- Текущее устройство кода — [`../README.md`](../README.md).
+
+## Содержание
+
+| Веха | Файл |
+| --- | --- |
+| Инженерный каркас: TOML-конфиг, CLI, модульный пакет, вывод полей и анимации, логирование, `configviz`, smoke-тесты | [engineering-skeleton.md](engineering-skeleton.md) |
+| Регресс производительности `numba-cuda` → `numba-cuda-mlir` (2026-12-02) — принят как цена перехода | [cuda-performance.md](cuda-performance.md) |
+| Раскладка потоков в CUDA-ядрах (2026-12-03) — ускорение ×1.4…×5 | [cuda-performance.md](cuda-performance.md) |
+| Выбор GPU, флаг `--gpu` (2026-12-03) | [cuda-performance.md](cuda-performance.md) |
+| Ветка `migration-to-cupy-cuda-c` закрыта как измерительная (2026-12-03) | [cupy-cuda-c-branch.md](cupy-cuda-c-branch.md) |
+
+Детальный разбор кодогенерации `numba-cuda-mlir` — в [mlir-perf.md](mlir-perf.md).

@@ -4,8 +4,8 @@ import argparse
 import tomllib
 from pathlib import Path
 
-# Каталог конфигураций (в корне репозитория)
-CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
+# Каталог конфигураций (в корне репозитория; код лежит в src/plasma_fdtd3d/)
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 MACHINE_DIR = CONFIG_DIR / "machines"
 
 

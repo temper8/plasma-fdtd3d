@@ -614,7 +614,7 @@ wheels = [
 [[package]]
 name = "plasma-fdtd3d"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "cuda-core", extra = ["cu13"] },
     { name = "cupy-cuda13x" },

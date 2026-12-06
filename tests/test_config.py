@@ -52,7 +52,11 @@ DERIVED_DIFFS = {
         "source.amplitude_ey": (0.05, 0.0),
         "source.amplitude_ez": (0.0, 0.05),
     },
-    "o_mode_2d_900x1600x1_a15": {"source.poloidal_angle_deg": (0.0, 15.0)},
+    # a15 считался с увеличенным n_steps (6000) — отличие задокументировано.
+    "o_mode_2d_900x1600x1_a15": {
+        "source.poloidal_angle_deg": (0.0, 15.0),
+        "time.n_steps": (3000, 6000),
+    },
     "o_mode_2d_900x1600x1_a45": {"source.poloidal_angle_deg": (0.0, 45.0)},
     "circ_vacuum_2d_900x1600x1": {
         "source.amplitude_ez": (0.0, 0.05),

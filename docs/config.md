@@ -33,7 +33,7 @@ CUDA-устройства, по умолчанию `0`; пример —
 | `x_mode_vacuum_2d_900x1600x1` | `x_mode_2d_900x1600x1`, но `density_gradient = 0` — плазмы нет (`ne ≡ 0`) |
 | `x_mode_vacuum_2d_900x1600x1_a15` | `x_mode_vacuum_2d_900x1600x1`, но `poloidal_angle_deg = 15` — наклон в 2D |
 | `o_mode_2d_900x1600x1` | O-мода в честном 2D: `x_mode_2d_900x1600x1`, но источник возбуждает `Ez` (`plot_components = ["Ez"]`) |
-| `o_mode_2d_900x1600x1_a15` | `o_mode_2d_900x1600x1`, но `poloidal_angle_deg = 15` |
+| `o_mode_2d_900x1600x1_a15` | `o_mode_2d_900x1600x1`, но `poloidal_angle_deg = 15` и `n_steps = 6000` |
 | `o_mode_2d_900x1600x1_a45` | `o_mode_2d_900x1600x1`, но `poloidal_angle_deg = 45` |
 | `circ_vacuum_2d_900x1600x1` | круговая поляризация в вакууме: `amplitude_ey = amplitude_ez`, `phase_ez_deg = 90`, `plot_components = ["Ey", "Ez"]` |
 | `circ_2d_900x1600x1` | круговая в плазме: `x_mode_2d_900x1600x1`, но `amplitude_ey = amplitude_ez`, `phase_ez_deg = 90`, `plot_components = ["Ey", "Ez"]` |

@@ -198,5 +198,42 @@ class TestMachineGeometryLabels(unittest.TestCase):
         self.assertNotIn("Установка    : —", summary)
 
 
+class TestGeometryPanel(unittest.TestCase):
+    """Панель «Геометрия»: сечение Миллера, заглушки, отрисовка без GUI."""
+
+    def test_miller_boundary_is_closed_and_scaled(self):
+        machine = {"R0": 1.48, "a": 0.67, "kappa": 1.7, "delta": 0.3}
+        R, Z = configviz.miller_boundary(machine)
+        self.assertAlmostEqual(R[0], R[-1])
+        self.assertAlmostEqual(Z[0], Z[-1])
+        self.assertAlmostEqual(max(abs(Z)), 1.7 * 0.67, places=2)
+
+    def test_plasma_geometry_for_machine_config(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        fig = configviz.build_geometry_figure(
+            cfg, "Плазма", "t15md_2d/x_mode_2d_900x1600x1")
+        self.addCleanup(fig.clear)
+        labels = [line.get_label() for ax in fig.axes for line in ax.get_lines()]
+        self.assertIn("граница плазмы", labels)
+        self.assertIn("магнитная ось", labels)
+        FigureCanvasAgg(fig)
+
+    def test_geometry_without_machine_is_stub(self):
+        cfg = config.load_config("box_3d/nano")
+        fig = configviz.build_geometry_figure(cfg, "Плазма")
+        self.addCleanup(fig.clear)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Нет установки", texts)
+
+    def test_unimplemented_variant_is_stub(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        variant = configviz.GEOMETRY_VARIANTS[1]
+        fig = configviz.build_geometry_figure(cfg, variant)
+        self.addCleanup(fig.clear)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("заглушка", texts)
+        self.assertIn(variant, fig.get_suptitle())
+
+
 if __name__ == "__main__":
     unittest.main()

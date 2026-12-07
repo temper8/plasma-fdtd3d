@@ -9,7 +9,8 @@ X-мод, профиль ``B0(x)``, профиль пучка, поглотит�
 карта — по чекбоксу) и текстовую сводку параметров. Рисуется по разрешённой
 физике (с учётом ``[machine]`` / ``[geometry]`` / ``[tokamak]``), т.е.
 совпадает с тем, что реально пойдёт в расчёт. Конфиг выбирается двумя
-списками: сначала связка, затем прогон внутри неё.
+списками: сначала связка, затем прогон внутри неё. Дашборд — вкладка
+«Параметры», полоидальное сечение установки — вкладка «Геометрия».
 """
 
 import argparse
@@ -29,6 +30,9 @@ C = 2.99792458e8
 
 # Относительный допуск сопоставления уровня контуров с плотностью отсечки
 CUTOFF_MATCH_RTOL = 0.01
+
+# Варианты панели «Геометрия»: первый реализован, остальные — заглушки
+GEOMETRY_VARIANTS = ("Плазма", "Плазма + сосуд", "Плазма + лимитер")
 
 
 def o_mode_cutoff_density(freq):
@@ -214,6 +218,76 @@ def _summary_text(cfg, params, config_label):
     return "\n".join(lines)
 
 
+def miller_boundary(machine, n=361):
+    """Граница плазмы в приближении Миллера: массивы ``R(θ)``, ``Z(θ)`` (м).
+
+    ``R = R0 + a·cos(θ + asin(δ)·sin θ)``, ``Z = κ·a·sin θ``; параметры берутся
+    из секции ``[machine]`` (``R0``, ``a``, ``kappa``, ``delta``).
+    """
+    theta = np.linspace(0.0, 2.0 * np.pi, n)
+    R = machine["R0"] + machine["a"] * np.cos(
+        theta + np.arcsin(machine["delta"]) * np.sin(theta))
+    Z = machine["kappa"] * machine["a"] * np.sin(theta)
+    return R, Z
+
+
+def _draw_geometry_stub(ax, note):
+    """Заглушка на панели геометрии: сообщение вместо картинки."""
+    ax.set_axis_off()
+    ax.text(0.5, 0.5, note, ha="center", va="center", transform=ax.transAxes,
+            fontsize=11, color="0.35")
+
+
+def _draw_plasma_geometry(ax, cfg):
+    """Полоидальное сечение (R–Z, м): граница плазмы, ось, рамка бокса."""
+    machine = cfg["machine"]
+    R_b, Z_b = miller_boundary(machine)
+    ax.plot(R_b, Z_b, color="tab:blue", lw=1.5, label="граница плазмы")
+    ax.plot([machine["R0"]], [0.0], marker="+", color="tab:red", markersize=12,
+            markeredgewidth=1.6, label="магнитная ось")
+
+    physics = resolve_physics(cfg)
+    dx = (C / physics["freq"]) / physics["cells_per_wavelength"]
+    Lx, Ly = cfg["grid"]["Nx"] * dx, cfg["grid"]["Ny"] * dx
+    geometry = cfg.get("geometry") or {}
+    r_start = geometry.get("R_start", machine["R0"])
+    z_start = geometry.get("Z_start", 0.0)
+    ax.add_patch(Rectangle((r_start, z_start - Ly / 2.0), Lx, Ly,
+                           fill=False, ec="k", lw=1.6, label="бокс"))
+    ax.annotate(f"бокс {Lx * 1e2:.1f}×{Ly * 1e2:.1f} см",
+                xy=(r_start + Lx, z_start), xytext=(10, 12),
+                textcoords="offset points", fontsize=8,
+                arrowprops=dict(arrowstyle="-", color="0.5", lw=0.8))
+
+    ax.set_xlabel("R, м")
+    ax.set_ylabel("Z, м")
+    ax.set_aspect("equal")
+    ax.legend(fontsize=8, loc="upper right")
+
+
+def draw_geometry(fig, cfg, variant=GEOMETRY_VARIANTS[0], config_label=""):
+    """Рисует полоидальное сечение установки в существующую ``fig`` (очищая её).
+
+    Реализован вариант ``GEOMETRY_VARIANTS[0]`` («Плазма»): граница плазмы
+    (Миллер), магнитная ось и рамка бокса по ``[geometry]`` + ``[grid]``.
+    Остальные варианты — заглушки; конфиг без ``[machine]`` тоже даёт заглушку.
+    """
+    fig.clear()
+    tail = meta(cfg)["title"] or config_label
+    head = f"Геометрия: {variant}"
+    fig.suptitle(f"{head} — {tail}" if tail else head, fontsize=13)
+    ax = fig.add_subplot(111)
+    if variant != GEOMETRY_VARIANTS[0]:
+        _draw_geometry_stub(
+            ax, f"«{variant}» — заглушка: что рисовать, решим позже")
+    elif "machine" not in cfg:
+        _draw_geometry_stub(
+            ax, "Нет установки: в конфиге нет секции [machine]")
+    else:
+        _draw_plasma_geometry(ax, cfg)
+    return fig
+
+
 def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     """Рисует все панели в существующую ``fig`` (очищая её).
 
@@ -383,13 +457,20 @@ def build_figure(cfg, config_label="", show_absorber_heatmap=False):
     return fig
 
 
+def build_geometry_figure(cfg, variant=GEOMETRY_VARIANTS[0], config_label=""):
+    """Создаёт фигуру геометрии без GUI (для тестов/сохранения)."""
+    fig = Figure(figsize=(9, 9), constrained_layout=True)
+    draw_geometry(fig, cfg, variant, config_label)
+    return fig
+
+
 def _available_configs():
     """Идентификаторы доступных прогонов (``<setup>/<имя>``)."""
     return available_configs()
 
 
 class ConfigViewer:
-    """Приложение Tkinter: выбор конфига и дашборд параметров."""
+    """Приложение Tkinter: выбор конфига, дашборд параметров и геометрия."""
 
     def __init__(self, config_name):
         import tkinter as tk
@@ -400,6 +481,7 @@ class ConfigViewer:
         self._tk = tk
         self._messagebox = messagebox
         self._fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._geom_fig = Figure(figsize=(9, 9), constrained_layout=True)
 
         self.root = tk.Tk()
         self.root.title("plasma_fdtd3d — параметры расчёта")
@@ -428,10 +510,33 @@ class ConfigViewer:
         self._status = tk.Label(top, text="", anchor="w")
         self._status.pack(side=tk.LEFT, padx=8)
 
-        self._canvas = FigureCanvasTkAgg(self._fig, master=self.root)
+        notebook = ttk.Notebook(self.root)
+        notebook.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+
+        # Вкладка «Параметры» — прежний дашборд
+        params_tab = tk.Frame(notebook)
+        notebook.add(params_tab, text="Параметры")
+        self._canvas = FigureCanvasTkAgg(self._fig, master=params_tab)
         self._canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        toolbar = NavigationToolbar2Tk(self._canvas, self.root)
+        toolbar = NavigationToolbar2Tk(self._canvas, params_tab)
         toolbar.update()
+
+        # Вкладка «Геометрия» — полоидальное сечение установки (R–Z)
+        geom_tab = tk.Frame(notebook)
+        notebook.add(geom_tab, text="Геометрия")
+        geom_bar = tk.Frame(geom_tab)
+        geom_bar.pack(side=tk.TOP, fill=tk.X)
+        tk.Label(geom_bar, text="Вариант:").pack(side=tk.LEFT, padx=(6, 2))
+        self._geom_var = tk.StringVar(value=GEOMETRY_VARIANTS[0])
+        geom_combo = ttk.Combobox(geom_bar, textvariable=self._geom_var,
+                                  state="readonly", width=24,
+                                  values=list(GEOMETRY_VARIANTS))
+        geom_combo.pack(side=tk.LEFT, padx=4)
+        geom_combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
+        self._geom_canvas = FigureCanvasTkAgg(self._geom_fig, master=geom_tab)
+        self._geom_canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        geom_toolbar = NavigationToolbar2Tk(self._geom_canvas, geom_tab)
+        geom_toolbar.update()
 
         self.load()
 
@@ -457,6 +562,8 @@ class ConfigViewer:
         draw_config(self._fig, cfg, name,
                     show_absorber_heatmap=self._heatmap_var.get())
         self._canvas.draw()
+        draw_geometry(self._geom_fig, cfg, self._geom_var.get(), name)
+        self._geom_canvas.draw()
         self._status.config(text=f"загружено: {resolve_config_path(name)}")
 
     def run(self):

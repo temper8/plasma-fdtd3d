@@ -1,8 +1,7 @@
 # Заготовка связки t15md_2d: канонический 2D-прогон X-моды, средний бокс.
 # Скелет повторяет box_2d/runs/x_mode_2d_900x1600x1; поле Т-15МД задано явно
 # (b0 = 2.0, b0_grad = 1/R0) — позже должно выводиться из machine/default.toml.
-# Требует резолвера [include] (ещё не реализован).
-# Запуск (после резолвера): uv run pfdtd t15md_2d/runs/x_mode_2d_900x1600x1
+# Запуск: uv run pfdtd t15md_2d/x_mode_2d_900x1600x1
 
 [include]
 machine = "default"

@@ -8,6 +8,24 @@ from pathlib import Path
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 MACHINE_DIR = CONFIG_DIR / "machines"
 
+# Папка прогонов внутри связки: configs/<setup>/runs/<name>.toml. Связка —
+# папка-семейство (box_2d, t15md_3d, ...), хранящая конфиги по группам.
+RUNS_DIRNAME = "runs"
+
+# Группы, которые может подтянуть [include]: имя папки = имя секции TOML.
+GROUPS = frozenset({
+    "machine", "discharge", "grid", "physics", "source", "absorber",
+    "time", "output", "visualization", "compute", "logging",
+})
+
+# Секции, которые прогонный файл задаёт поверх [include]; переопределять
+# секции групп нельзя (решение 4 в TODO/config-layout-B.md).
+RUN_SECTIONS = ("output", "meta")
+
+# Секции, обязательные в собранном конфиге: без них расчёт не запустится.
+REQUIRED_SECTIONS = ("grid", "time", "physics", "source", "absorber",
+                     "output", "visualization", "compute")
+
 
 # Значения необязательной секции [meta] по умолчанию
 META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": "",
@@ -31,39 +49,117 @@ AXIS_ASPECT_AUTO = (0.0, 0.0)
 FIELD_COMPONENTS = ("Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz")
 
 
-def _search_config_dir(filename):
-    """Все файлы ``filename`` в ``configs/``, кроме машин (``configs/machines/``)."""
-    return sorted(p for p in CONFIG_DIR.rglob(filename)
-                  if MACHINE_DIR not in p.parents)
+def _read_toml(path):
+    """Читает TOML-файл."""
+    with path.open("rb") as f:
+        return tomllib.load(f)
 
 
 def resolve_config_path(name):
-    """Преобразует имя конфига в путь внутри ``configs/`` (с расширением .toml).
+    """Преобразует адрес конфига в путь внутри ``configs/``.
 
-    Имя может быть как полным путём относительно ``configs/``
-    (``box_2d/x_mode_2d_900x1600x1``), так и просто именем файла
-    (``x_mode_2d_900x1600x1``): во втором случае файл ищется по всем
-    подпапкам-связкам, кроме ``configs/machines/``. Совпадение имён в разных
-    связках — ошибка (нужен путь).
+    Адрес прогона — ``<setup>/<имя>`` (``box_2d/x_mode_2d_900x1600x1``): папка
+    ``runs/`` в пути опускается, но принимается и явно. Одиночное имя ищется по
+    всем связкам (``configs/*/runs/``); совпадение в разных связках — ошибка
+    (нужен адрес со связкой). Плоский файл в корне ``configs/`` тоже
+    поддерживается — для совместимости со старым режимом.
+
+    Абсолютные пути и ``..`` запрещены: имя остаётся внутри ``configs/``.
     """
-    filename = name if name.endswith(".toml") else f"{name}.toml"
-    direct = CONFIG_DIR / filename
-    if direct.is_file():
-        return direct
-    matches = _search_config_dir(filename)
+    name = name.replace("\\", "/")
+    if Path(name).is_absolute():
+        raise ValueError(f"Абсолютный путь недопустим: {name!r}")
+    parts = [p for p in name.split("/") if p not in ("", ".")]
+    if not parts or any(p == ".." for p in parts):
+        raise ValueError(f"Недопустимое имя конфигурации: {name!r}")
+    if parts[-1].endswith(".toml"):
+        parts[-1] = parts[-1][:-5]
+    if not parts[-1]:
+        raise ValueError(f"Недопустимое имя конфигурации: {name!r}")
+
+    if len(parts) >= 2:
+        setup, rest = parts[0], parts[1:]
+        if rest[0] == RUNS_DIRNAME:
+            rest = rest[1:]
+        if len(rest) != 1:
+            raise ValueError(f"Недопустимый адрес прогона: {name!r}")
+        return CONFIG_DIR / setup / RUNS_DIRNAME / f"{rest[0]}.toml"
+
+    run_name = parts[0]
+    matches = sorted(CONFIG_DIR.glob(f"*/{RUNS_DIRNAME}/{run_name}.toml"))
     if len(matches) > 1:
         found = ", ".join(str(p.relative_to(CONFIG_DIR)) for p in matches)
         raise ValueError(f"Неоднозначное имя конфигурации {name!r}: {found}")
-    return matches[0] if matches else direct
+    if matches:
+        return matches[0]
+    return CONFIG_DIR / f"{run_name}.toml"
+
+
+def available_configs():
+    """Идентификаторы доступных прогонов — ``<setup>/<имя>`` (относительно configs/).
+
+    Групповые файлы и ``machine.toml`` прогонами не считаются: в список попадают
+    только ``configs/*/runs/*.toml`` (и плоские файлы в корне ``configs/``).
+    """
+    names = [f"{p.parent.parent.name}/{p.stem}"
+             for p in CONFIG_DIR.glob(f"*/{RUNS_DIRNAME}/*.toml")]
+    names += [p.stem for p in CONFIG_DIR.glob("*.toml")]
+    return sorted(names)
+
+
+def _assemble_run(path, run_cfg):
+    """Собирает прогон: секции групп из ``[include]`` + ``[output]``/``[meta]``.
+
+    Секции берутся из ``configs/<setup>/<группа>/<вариант>.toml`` и мержатся в
+    один cfg. Прогонный файл добавляет поверх только ``[output]`` и ``[meta]``;
+    переопределять секции групп нельзя (иначе конфиг перестал бы быть сборкой из
+    переиспользуемых частей). Отсутствие обязательной секции — ошибка.
+    """
+    setup = path.relative_to(CONFIG_DIR).parts[0]
+    include = run_cfg["include"]
+    if not isinstance(include, dict):
+        raise ValueError(f"[include] должен быть таблицей: {path}")
+
+    cfg = {}
+    for group, variant in include.items():
+        if group not in GROUPS:
+            raise ValueError(f"Неизвестная группа [include]: {group!r} ({path})")
+        if not isinstance(variant, str):
+            raise ValueError(f"Вариант группы {group!r} должен быть строкой ({path})")
+        group_path = CONFIG_DIR / setup / group / f"{variant}.toml"
+        if not group_path.is_file():
+            raise FileNotFoundError(f"Не найден файл группы {group!r}: {group_path}")
+        for section, data in _read_toml(group_path).items():
+            if section in cfg:
+                raise ValueError(f"Секция {section!r} задана дважды (группа {group!r})")
+            cfg[section] = data
+
+    extra = sorted(set(run_cfg) - {"include"} - set(RUN_SECTIONS))
+    if extra:
+        raise ValueError(
+            f"Прогон может задавать только {list(RUN_SECTIONS)}: {extra} ({path})")
+    for section in RUN_SECTIONS:
+        if section in run_cfg:
+            if section in cfg:
+                raise ValueError(f"Секция {section!r} задана дважды ({path})")
+            cfg[section] = run_cfg[section]
+
+    missing = [s for s in REQUIRED_SECTIONS if s not in cfg]
+    if missing:
+        raise ValueError(
+            f"В собранном конфиге нет секций: {', '.join(missing)} ({path})")
+    return cfg
 
 
 def load_config(name):
-    """Читает TOML-конфигурацию симуляции по имени. Файл обязателен."""
+    """Читает конфигурацию: плоский TOML или прогон со сборкой ``[include]``."""
     path = resolve_config_path(name)
     if not path.is_file():
         raise FileNotFoundError(f"Не найден файл конфигурации: {path}")
-    with path.open("rb") as f:
-        return tomllib.load(f)
+    cfg = _read_toml(path)
+    if "include" not in cfg:
+        return cfg
+    return _assemble_run(path, cfg)
 
 
 def load_machine(name):
@@ -196,21 +292,25 @@ def plot_components(cfg):
 
 
 def resolve_physics(cfg):
-    """Возвращает низкоуровневые параметры ``[physics]`` с учётом ``[tokamak]``.
+    """Возвращает низкоуровневые параметры ``[physics]`` с учётом установки.
 
-    Без секции ``[tokamak]`` возвращает ``[physics]`` без изменений. Если задана
-    ``[tokamak].machine``, из параметров установки выводятся ``b0`` и ``b0_grad``
+    Установка берётся из секции ``[machine]`` (вариант B: группа ``machine/``)
+    или, для совместимости, из старой ``[tokamak].machine`` (файл в
+    ``configs/machines/``). Без установки возвращает ``[physics]`` без
+    изменений. Иначе из параметров установки выводятся ``b0`` и ``b0_grad``
     (``b0 = B0``, ``b0_grad = 1/R0``), а явно заданные ключи ``[physics]`` их
     переопределяют.
     """
     physics = dict(cfg.get("physics", {}))
-    tokamak = cfg.get("tokamak")
-    if tokamak is None:
-        return physics
-    if "machine" not in tokamak:
-        raise ValueError("Секция [tokamak] должна содержать ключ 'machine'")
+    machine = cfg.get("machine")
+    if machine is None:
+        tokamak = cfg.get("tokamak")
+        if tokamak is None:
+            return physics
+        if "machine" not in tokamak:
+            raise ValueError("Секция [tokamak] должна содержать ключ 'machine'")
+        machine = load_machine(tokamak["machine"])
 
-    machine = load_machine(tokamak["machine"])
     derived = {"b0": machine["B0"], "b0_grad": 1.0 / machine["R0"]}
     return {**derived, **physics}
 

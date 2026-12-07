@@ -72,15 +72,16 @@ class TestConfigFigure(unittest.TestCase):
 
     def test_available_configs(self):
         names = configviz._available_configs()
-        for name in ("base", "smoke", "nano", "vacuum", "vacuum_nano",
-                     "vacuum_a15", "x_mode_vacuum_2d_900x1600x1",
-                     "x_mode_vacuum_2d_900x1600x1_a15",
-                     "x_mode_3d_300x200x200", "x_mode_2d_600x800x1",
-                     "x_mode_2d_900x1600x1", "x_mode_2d_1200x3200x1",
-                     "x_mode_2d_900x1600x1_a15", "x_mode_2d_900x1600x1_a45",
-                     "o_mode_2d_900x1600x1", "o_mode_2d_900x1600x1_a15",
-                     "o_mode_2d_900x1600x1_a45", "circ_vacuum_2d_900x1600x1",
-                     "circ_2d_900x1600x1", "circ_2d_900x1600x1_a15"):
+        for name in ("box_3d/base", "box_3d/smoke", "box_3d/nano",
+                     "box_3d/vacuum", "box_3d/vacuum_nano",
+                     "box_3d/vacuum_a15", "box_2d/x_mode_vacuum_2d_900x1600x1",
+                     "box_2d/x_mode_vacuum_2d_900x1600x1_a15",
+                     "box_3d/x_mode_3d_300x200x200", "box_2d/x_mode_2d_600x800x1",
+                     "box_2d/x_mode_2d_900x1600x1", "box_2d/x_mode_2d_1200x3200x1",
+                     "box_2d/x_mode_2d_900x1600x1_a15", "box_2d/x_mode_2d_900x1600x1_a45",
+                     "box_2d/o_mode_2d_900x1600x1", "box_2d/o_mode_2d_900x1600x1_a15",
+                     "box_2d/o_mode_2d_900x1600x1_a45", "box_2d/circ_vacuum_2d_900x1600x1",
+                     "box_2d/circ_2d_900x1600x1", "box_2d/circ_2d_900x1600x1_a15"):
             self.assertIn(name, names)
 
     def test_title_from_config(self):
@@ -156,8 +157,8 @@ class TestCutoffStyle(unittest.TestCase):
         self.assertEqual((color, label), ("tab:purple", "X-мода L"))
 
     def test_dashboard_uses_config_cutoff_labels(self):
-        cfg = config.load_config("x_mode_2d_900x1600x1")
-        fig = configviz.build_figure(cfg, "x_mode_2d_900x1600x1")
+        cfg = config.load_config("box_2d/x_mode_2d_900x1600x1")
+        fig = configviz.build_figure(cfg, "box_2d/x_mode_2d_900x1600x1")
         self.addCleanup(fig.clear)
         panel = [ax for ax in fig.axes if ax.get_title() == "Плотность и отсечки"][0]
         labels = [text.get_text() for text in panel.get_legend().get_texts()]

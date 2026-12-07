@@ -6,10 +6,13 @@ import numpy as np
 
 from plasma_fdtd3d import config
 
-# Все конфиги репозитория (по файлам в configs/, кроме configs/machines/)
-ALL_CONFIGS = tuple(sorted(
-    p.stem for p in config.CONFIG_DIR.rglob("*.toml")
-    if config.MACHINE_DIR not in p.parents))
+# Все прогоны репозитория — идентификаторы ``<setup>/<имя>`` (configs/*/runs/).
+ALL_CONFIGS = tuple(config.available_configs())
+
+
+def _sibling(name, derived_from):
+    """Разрешает ``derived_from`` внутри той же связки, что и ``name``."""
+    return f"{name.split('/', 1)[0]}/{derived_from}"
 
 # Секции, задающие сам расчёт: вывод, визуализация и метаданные не в счёт
 DIFF_SECTIONS = ("grid", "time", "physics", "source", "absorber")
@@ -124,8 +127,9 @@ class TestMeta(unittest.TestCase):
             if not derived_from:
                 continue
             with self.subTest(config=name):
-                self.assertNotEqual(derived_from, name)
-                self.assertIn(derived_from, ALL_CONFIGS)
+                target = _sibling(name, derived_from)
+                self.assertNotEqual(target, name)
+                self.assertIn(target, ALL_CONFIGS)
 
     def test_derived_configs_differ_as_documented(self):
         """Отличие производного конфига от базы — ровно задокументированное."""
@@ -134,11 +138,12 @@ class TestMeta(unittest.TestCase):
             if not derived_from:
                 continue
             with self.subTest(config=name):
-                self.assertIn(name, DERIVED_DIFFS,
+                key = name.split("/", 1)[1]
+                self.assertIn(key, DERIVED_DIFFS,
                               f"{name}: опишите отличие от {derived_from}")
-                diff = _config_diff(config.load_config(derived_from),
+                diff = _config_diff(config.load_config(_sibling(name, derived_from)),
                                     config.load_config(name))
-                self.assertEqual(diff, DERIVED_DIFFS[name])
+                self.assertEqual(diff, DERIVED_DIFFS[key])
 
 
 class TestConfig(unittest.TestCase):
@@ -157,15 +162,30 @@ class TestConfig(unittest.TestCase):
     def test_resolve_config_path(self):
         self.assertEqual(config.resolve_config_path("foo").name, "foo.toml")
         self.assertEqual(config.resolve_config_path("foo.toml").name, "foo.toml")
-        # Имя файла ищется по папкам-связкам
+        # Одиночное имя ищется по папкам runs/ всех связок
         self.assertEqual(config.resolve_config_path("base"),
-                         config.CONFIG_DIR / "box_3d" / "base.toml")
-        # Путь относительно configs/ тоже принимается
+                         config.CONFIG_DIR / "box_3d" / "runs" / "base.toml")
+        # Адрес <setup>/<имя> указывает на configs/<setup>/runs/<имя>.toml
         self.assertEqual(
             config.resolve_config_path("box_2d/x_mode_2d_900x1600x1"),
-            config.CONFIG_DIR / "box_2d" / "x_mode_2d_900x1600x1.toml")
+            config.CONFIG_DIR / "box_2d" / "runs" / "x_mode_2d_900x1600x1.toml")
+        # runs/ можно указать и явно
+        self.assertEqual(
+            config.resolve_config_path("box_2d/runs/x_mode_2d_900x1600x1"),
+            config.CONFIG_DIR / "box_2d" / "runs" / "x_mode_2d_900x1600x1.toml")
         # Файлы установок конфигами не считаются
         self.assertFalse(config.resolve_config_path("t15md").is_file())
+
+    def test_resolve_ambiguous_bare_name_raises(self):
+        # Имя прогона повторяется в box_2d и t15md_2d — нужен адрес со связкой.
+        with self.assertRaises(ValueError):
+            config.resolve_config_path("x_mode_2d_900x1600x1")
+
+    def test_resolve_rejects_traversal_and_absolute(self):
+        for bad in ("../secrets", "box_2d/../../etc/passwd", "C:/Windows/system"):
+            with self.subTest(name=bad):
+                with self.assertRaises(ValueError):
+                    config.resolve_config_path(bad)
 
     def test_config_argument_is_required(self):
         with self.assertRaises(SystemExit):
@@ -203,6 +223,19 @@ class TestResolvePhysics(unittest.TestCase):
     def test_tokamak_without_machine_raises(self):
         with self.assertRaises(ValueError):
             config.resolve_physics({"physics": {}, "tokamak": {}})
+
+    def test_machine_section_derives_b0(self):
+        """Секция [machine] (вариант B) выводит b0/b0_grad, как [tokamak]."""
+        cfg = {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0}}
+        physics = config.resolve_physics(cfg)
+        self.assertAlmostEqual(physics["b0"], 2.0)
+        self.assertAlmostEqual(physics["b0_grad"], 1.0 / 1.48)
+
+    def test_t15md_bundle_derives_field_from_machine(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        physics = config.resolve_physics(cfg)
+        self.assertAlmostEqual(physics["b0"], cfg["machine"]["B0"])
+        self.assertAlmostEqual(physics["b0_grad"], 1.0 / cfg["machine"]["R0"])
 
     def test_missing_machine_raises(self):
         with self.assertRaises(FileNotFoundError):
@@ -271,7 +304,7 @@ class TestVacuumConfig(unittest.TestCase):
 class TestVacuum2DConfig(unittest.TestCase):
     """Честное 2D: один слой по Z, ось Z периодическая, ne == 0."""
 
-    PAIRS = (("x_mode_vacuum_2d_900x1600x1", "x_mode_2d_900x1600x1"),
+    PAIRS = (("x_mode_vacuum_2d_900x1600x1", "box_2d/x_mode_2d_900x1600x1"),
              ("x_mode_vacuum_2d_900x1600x1_a15", "x_mode_2d_900x1600x1_a15"))
 
     def test_is_honest_2d_and_has_no_plasma(self):
@@ -314,7 +347,7 @@ class TestVacuum2DConfig(unittest.TestCase):
 class TestPlasma2DConfig(unittest.TestCase):
     """Полоидальные 2D-конфиги X-моды: Nz = 1, ось Z периодическая, плазма есть."""
 
-    FAMILY = ("x_mode_2d_600x800x1", "x_mode_2d_900x1600x1",
+    FAMILY = ("x_mode_2d_600x800x1", "box_2d/x_mode_2d_900x1600x1",
               "x_mode_2d_1200x3200x1", "x_mode_2d_900x1600x1_a15",
               "x_mode_2d_900x1600x1_a45", "x_mode_2d_900x1600x1_weak",
               "x_mode_2d_900x1600x1_weak_a15",

@@ -11,14 +11,17 @@
 | Объект | Описание |
 | --- | --- |
 | `CONFIG_DIR` | `Path` к каталогу `configs/` в корне репозитория. |
-| `MACHINE_DIR` | `Path` к каталогу `configs/machines/`. |
-| `resolve_config_path(name) -> Path` | Имя конфига → путь в `configs/`; добавляет `.toml`, если расширения нет. |
-| `load_config(name) -> dict` | Читает TOML через `tomllib` по имени (обязательно). Если файла нет — `FileNotFoundError` с полным путём. |
+| `MACHINE_DIR` | `Path` к каталогу `configs/machines/` (старая библиотека установок). |
+| `RUNS_DIRNAME` | Имя папки прогонов внутри связки (`"runs"`). |
+| `GROUPS` | Допустимые группы `[include]` — имена папок, совпадающие с именами секций TOML. |
+| `resolve_config_path(name) -> Path` | Адрес `<связка>/<имя>` (или одиночное имя) → путь в `configs/`; папка `runs/` опускается. Абсолютные пути и `..` → `ValueError`, совпадение одиночного имени в разных связках → `ValueError`. |
+| `available_configs() -> list[str]` | Идентификаторы прогонов `<связка>/<имя>` (только `configs/*/runs/*.toml`). |
+| `load_config(name) -> dict` | Читает TOML по адресу; если есть `[include]` — собирает секции групп в один cfg. Если файла нет — `FileNotFoundError`; неизвестная группа, дубль секции, лишняя секция прогона или отсутствие обязательной секции → `ValueError`. |
 | `load_machine(name) -> dict` | Читает параметры установки `configs/machines/<name>.toml`. Если файла нет — `FileNotFoundError`. |
 | `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — пустые строки и пустой список `tags`. |
 | `META_TAGS` | Допустимые значения `[meta].tags` (набор меток назначения, см. `docs/config.md`). |
 | `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from` и пустой `tags`. |
-| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом необязательной `[tokamak]`: без неё — как есть; с `machine` — добавляет `b0 = B0`, `b0_grad = 1/R0` (явные ключи `[physics]` переопределяют). Пустая `[tokamak]` → `ValueError`. |
+| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]` (вариант B) или старая `[tokamak].machine`. Без установки — как есть; с установкой — добавляет `b0 = B0`, `b0_grad = 1/R0` (явные ключи `[physics]` переопределяют). Пустая `[tokamak]` → `ValueError`. |
 | `normalize_contour_levels(raw) -> list[dict]` | Приводит `contour_levels` к записям `{value, color, label}`; старый список чисел тоже принимается. Неизвестный ключ записи или отсутствие `value` → `ValueError`. |
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
 | `normalize_axis_aspect(raw) -> tuple[float, float]` | Приводит `axis_aspect` к паре `(x, y)`; `(0, 0)` — авто, частичный ноль и отрицательные значения → `ValueError`. |
@@ -32,7 +35,7 @@
 
 ```python
 from plasma_fdtd3d.config import load_config
-cfg = load_config("smoke")
+cfg = load_config("box_3d/smoke")
 ```
 
 ---
@@ -208,7 +211,7 @@ damping_mask, src_profile, src_cos, src_sin`.
 профиль `B0_z(x)`, профиль пучка `src_profile(y,z)`, схемы бокса X–Z и X–Y и
 текстовая сводка. Поглотитель на схемах рисуется штриховкой, либо тепловой
 картой маски (через `show_absorber_heatmap=True`; в GUI — чекбоксом). Рисуется
-через `prepare()`, поэтому совпадает с параметрами расчёта (включая `[tokamak]`).
+через `prepare()`, поэтому совпадает с параметрами расчёта (включая `[machine]` / `[tokamak]`).
 Если задан `[meta].title`, заголовок дашборда подписывается
 `<title> — <конфиг>`, а в текстовую сводку добавляются строки «Имя»,
 «Описание», «Производный» (`derived_from`) и «Метки» (`tags`); без `[meta]` вывод прежний.

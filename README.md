@@ -132,12 +132,17 @@ uv sync
 
 ## Конфигурация
 
-Все параметры симуляции вынесены в TOML-конфиг (секции `meta`,
-`grid`, `time`, `physics`, `source`, `absorber`, `output`, `visualization`,
-`compute`, `logging`). Имя конфига
-задаётся первым позиционным аргументом CLI — он **обязателен** (автозагрузки
-нет); файл ищется в `configs/`, расширение `.toml` можно опускать. Если файла
-нет, расчёт завершается с ошибкой `FileNotFoundError`.
+Все параметры симуляции вынесены в TOML-конфиг (секции `meta`, `grid`, `time`,
+`physics`, `source`, `absorber`, `output`, `visualization`, `compute`,
+`logging`). Конфиги разложены по папкам-связкам (`configs/box_2d/`,
+`configs/box_3d/`, `configs/t15md_2d/`, ...): внутри связки лежат
+переиспользуемые группы (`grid/`, `physics/`, `source/`, ...) и папка `runs/`
+с тонкими прогонами, которые собираются из групп через `[include]`. Адрес
+прогона — `<связка>/<имя>` (`box_2d/x_mode_2d_900x1600x1`), папку `runs/` в
+адресе опускают; одиночное имя тоже принимается, но при совпадении в разных
+связках нужен адрес. Расширение `.toml` необязательно. Первый позиционный
+аргумент CLI **обязателен** (автозагрузки нет); если файла нет — расчёт
+завершается с ошибкой `FileNotFoundError`.
 Фундаментальные константы (`c`, `eps0`, `e`, `m_e`) остаются в коде, производные
 величины (`lambda0`, `dx`, `dt`, `omega0`) считаются из конфига.
 
@@ -179,20 +184,23 @@ uv sync
   заданным явно (`b0 = 2.0`, `b0_grad = 1/R0`).
 
 ```powershell
-uv run pfdtd smoke
-uv run pfdtd nano
-uv run pfdtd base_x2
-uv run pfdtd x_mode_3d_300x200x200
-uv run pfdtd smoke --gpu 1   # выбрать второе CUDA-устройство
+uv run pfdtd box_3d/smoke
+uv run pfdtd box_3d/nano
+uv run pfdtd box_3d/base_x2
+uv run pfdtd box_3d/x_mode_3d_300x200x200
+uv run pfdtd box_3d/smoke --gpu 1   # выбрать второе CUDA-устройство
 ```
 
 Секция `[compute]` задаёт `threads_per_block`; устройство на много-GPU машине
 выбирается флагом `--gpu N` (по умолчанию — устройство 0).
 
-Секция `[tokamak]` (`machine = "t15md" | "globus_m2" | "ft2"`) необязательна:
-без неё `[physics]` используется как есть, а с ней `b0` и `b0_grad` берутся из
-установки (`configs/machines/<machine>.toml`, поля `R0, a, B0, kappa, delta`)
-как `b0 = B0`, `b0_grad = 1/R0` и могут быть переопределены в `[physics]`.
+Установка (машина) задаётся необязательной секцией `[machine]` — это обычная
+группа связки (`configs/<связка>/machine/<вариант>.toml`), которую прогон
+подтягивает через `[include] machine = "..."`. Из неё `resolve_physics()`
+выводит `b0 = B0` и `b0_grad = 1/R0` (поля `R0, a, B0, kappa, delta`); явные
+ключи `[physics]` их переопределяют. Старая форма `[tokamak].machine`
+(`configs/machines/<machine>.toml`, установки `t15md`, `globus_m2`, `ft2`)
+сохранена для совместимости.
 
 Секция `[output]` управляет сохранением: `save_fields` — список компонент для
 `fields.npz` (`[]` — не сохранять поля), `save_frames` — кадры центрального
@@ -214,7 +222,7 @@ uv run pfdtd smoke --gpu 1   # выбрать второе CUDA-устройст
 Отдельный режим-визуализатор (Tkinter, без расчёта и без GPU):
 
 ```powershell
-uv run pfdtd-viz x_mode_3d_300x200x200
+uv run pfdtd-viz box_3d/x_mode_3d_300x200x200
 ```
 
 Показывает 6 панелей: схему бокса (X–Z), профиль `ne(x)` с отсечками O- и
@@ -233,8 +241,8 @@ X–Z и X–Y и текстовую сводку (сетка, `dx`, `dt`, уг�
 сохранения результатов и без папки `output/`):
 
 ```powershell
-uv run pfdtd-live x_mode_2d_900x1600x1
-uv run pfdtd-live            # первый конфиг из configs/
+uv run pfdtd-live box_2d/x_mode_2d_900x1600x1
+uv run pfdtd-live            # первый прогон из configs/
 ```
 
 Панель управления: выбор конфига, пуск/пауза, один шаг, сброс, логарифмический
@@ -252,11 +260,11 @@ uv run pfdtd-live            # первый конфиг из configs/
 ## Запуск
 
 ```powershell
-# базовый конфиг: configs/base.toml
-uv run pfdtd base
+# базовый прогон: configs/box_3d/runs/base.toml
+uv run pfdtd box_3d/base
 
-# произвольный конфиг: configs/my_config.toml
-uv run pfdtd my_config
+# произвольный прогон: configs/<связка>/runs/<имя>.toml
+uv run pfdtd box_2d/x_mode_2d_900x1600x1
 ```
 
 Результаты сохраняются в `output/<YYYY-MM-DD_HH-MM-SS>/`:
@@ -317,27 +325,19 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 │       ├── configviz.py   # просмотр параметров (Tkinter)
 │       └── live.py        # расчёт в реальном времени (Tkinter)
 ├── configs/
-│   ├── base.toml    # базовая конфигурация
-│   ├── smoke.toml     # base с Nz = 16 (тонкий срез по Z)
-│   ├── nano.toml      # минимальная сетка для быстрой проверки
-│   ├── x_mode_3d_300x200x200.toml        # base с полем Т-15МД, заданным явно
-│   ├── x_mode_2d_600x800x1.toml          # X-мода в 2D (Nz = 1), 15×20 см
-│   ├── x_mode_2d_900x1600x1.toml         # то же, основной бокс 22.5×40 см
-│   ├── x_mode_2d_1200x3200x1.toml        # то же, бокс 30×80 см
-│   ├── x_mode_2d_900x1600x1_a15.toml     # то же, полоидальный угол 15 град.
-│   ├── x_mode_2d_900x1600x1_a45.toml     # то же, полоидальный угол 45 град.
-│   ├── vacuum.toml                       # base без плазмы (ne = 0) — контрольный прогон
-│   ├── vacuum_nano.toml                  # то же на сетке nano — быстрая проверка
-│   ├── vacuum_a15.toml                   # vacuum с полоидальным углом 15 град.
-│   ├── x_mode_vacuum_2d_900x1600x1.toml  # x_mode_2d_900x1600x1 без плазмы
-│   ├── x_mode_vacuum_2d_900x1600x1_a15.toml  # то же с полоидальным углом 15 град.
-│   ├── o_mode_2d_900x1600x1.toml         # X-бокс с Ez-источником (O-мода)
-│   ├── o_mode_2d_900x1600x1_a15.toml     # O-мода, полоидальный угол 15 град.
-│   ├── o_mode_2d_900x1600x1_a45.toml     # O-мода, полоидальный угол 45 град.
-│   ├── circ_vacuum_2d_900x1600x1.toml    # круговая поляризация в вакууме (репер)
-│   ├── circ_2d_900x1600x1.toml           # круговая поляризация в плазме
-│   ├── circ_2d_900x1600x1_a15.toml       # то же, полоидальный угол 15 град.
-│   └── machines/                         # библиотека установок (R0, a, B0, kappa, delta)
+│   ├── box_2d/          # плоские 2D-срезы: группы + runs/
+│   │   ├── grid/        #   переиспользуемые группы (grid, physics, source, ...)
+│   │   ├── physics/
+│   │   ├── source/
+│   │   └── runs/        #   тонкие прогоны: [include] групп + [output]/[meta]
+│   ├── box_3d/          # объёмные боксы: те же группы + runs/
+│   ├── t15md_2d/        # связка Т-15МД: группы + machine/ + runs/
+│   ├── t15md_3d/
+│   ├── globus_m2_2d/
+│   ├── globus_m2_3d/
+│   ├── ft2_2d/
+│   ├── ft2_3d/
+│   └── machines/        # старая библиотека установок ([tokamak], совместимость)
 ├── pyproject.toml     # метаданные проекта и зависимости
 ├── uv.lock            # зафиксированные версии зависимостей
 ├── .python-version    # версия интерпретатора (3.14)

@@ -38,7 +38,7 @@ import time
 import numpy as np
 from matplotlib.figure import Figure
 
-from .config import CONFIG_DIR, MACHINE_DIR, load_config, meta
+from .config import available_configs, load_config, meta
 from .plasma import prepare
 from .simulation import Simulation
 from .visualization import (_axes, _beam_axis, _draw_density_contours,
@@ -510,8 +510,7 @@ class LiveViewer:
 
     @staticmethod
     def _available_configs():
-        return sorted(p.stem for p in CONFIG_DIR.rglob("*.toml")
-                      if MACHINE_DIR not in p.parents)
+        return available_configs()
 
 
 def _parse_args(argv=None):

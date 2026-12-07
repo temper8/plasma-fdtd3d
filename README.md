@@ -198,7 +198,9 @@ uv run pfdtd box_3d/smoke --gpu 1   # выбрать второе CUDA-устр�
 группа связки (`configs/<связка>/machine/<вариант>.toml`), которую прогон
 подтягивает через `[include] machine = "..."`. Из неё `resolve_physics()`
 выводит `b0 = B0` и `b0_grad = 1/R0` (поля `R0, a, B0, kappa, delta`); явные
-ключи `[physics]` их переопределяют. Старая форма `[tokamak].machine`
+ключи `[physics]` их переопределяют. Необязательная группа `[geometry]`
+(`R_start`, `Z_start`) переносит якорь поля в начало бокса: `B(R) = B0·R0/R`,
+`R = R_start + x` (этап A реальной геометрии). Старая форма `[tokamak].machine`
 (`configs/machines/<machine>.toml`, установки `t15md`, `globus_m2`, `ft2`)
 сохранена для совместимости.
 
@@ -331,7 +333,7 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 │   │   ├── source/
 │   │   └── runs/        #   тонкие прогоны: [include] групп + [output]/[meta]
 │   ├── box_3d/          # объёмные боксы: те же группы + runs/
-│   ├── t15md_2d/        # связка Т-15МД: группы + machine/ + runs/
+│   ├── t15md_2d/        # связка Т-15МД: группы + machine/ + geometry/ + runs/
 │   ├── t15md_3d/
 │   ├── globus_m2_2d/
 │   ├── globus_m2_3d/

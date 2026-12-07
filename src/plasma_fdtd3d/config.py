@@ -14,7 +14,7 @@ RUNS_DIRNAME = "runs"
 
 # Группы, которые может подтянуть [include]: имя папки = имя секции TOML.
 GROUPS = frozenset({
-    "machine", "discharge", "grid", "physics", "source", "absorber",
+    "machine", "discharge", "geometry", "grid", "physics", "source", "absorber",
     "time", "output", "visualization", "compute", "logging",
 })
 
@@ -297,21 +297,39 @@ def resolve_physics(cfg):
     Установка берётся из секции ``[machine]`` (вариант B: группа ``machine/``)
     или, для совместимости, из старой ``[tokamak].machine`` (файл в
     ``configs/machines/``). Без установки возвращает ``[physics]`` без
-    изменений. Иначе из параметров установки выводятся ``b0`` и ``b0_grad``
-    (``b0 = B0``, ``b0_grad = 1/R0``), а явно заданные ключи ``[physics]`` их
-    переопределяют.
+    изменений. Иначе из параметров установки выводятся ``b0`` и ``b0_grad``,
+    а явно заданные ключи ``[physics]`` их переопределяют.
+
+    Необязательная секция ``[geometry]`` привязывает бокс к машинным
+    координатам: ``R_start`` задаёт большой радиус начала бокса (``x = 0``),
+    так что поле строится как ``B(R) = B0·R0/R``, ``R = R_start + x``. Это
+    равносильно ``b0 = B0·R0/R_start`` и ``b0_grad = 1/R_start``. Без
+    ``[geometry]`` якорь — ``R0`` (сегодняшнее поведение). ``[geometry]``
+    требует ``[machine]``.
     """
     physics = dict(cfg.get("physics", {}))
+    geometry = cfg.get("geometry")
     machine = cfg.get("machine")
     if machine is None:
         tokamak = cfg.get("tokamak")
-        if tokamak is None:
-            return physics
-        if "machine" not in tokamak:
-            raise ValueError("Секция [tokamak] должна содержать ключ 'machine'")
-        machine = load_machine(tokamak["machine"])
+        if tokamak is not None:
+            if "machine" not in tokamak:
+                raise ValueError("Секция [tokamak] должна содержать ключ 'machine'")
+            machine = load_machine(tokamak["machine"])
+    if machine is None:
+        if geometry is not None:
+            raise ValueError("Секция [geometry] требует секции [machine]")
+        return physics
 
-    derived = {"b0": machine["B0"], "b0_grad": 1.0 / machine["R0"]}
+    r_start = machine["R0"]
+    if geometry is not None:
+        r_start = geometry.get("R_start")
+        if isinstance(r_start, bool) or not isinstance(r_start, (int, float)):
+            raise ValueError("[geometry].R_start должен быть числом")
+        if r_start <= 0.0:
+            raise ValueError("[geometry].R_start должен быть больше нуля")
+    derived = {"b0": machine["B0"] * machine["R0"] / r_start,
+               "b0_grad": 1.0 / r_start}
     return {**derived, **physics}
 
 

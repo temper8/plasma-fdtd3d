@@ -231,6 +231,53 @@ class TestResolvePhysics(unittest.TestCase):
         self.assertAlmostEqual(physics["b0"], 2.0)
         self.assertAlmostEqual(physics["b0_grad"], 1.0 / 1.48)
 
+    def test_geometry_anchors_field_at_r_start(self):
+        """[geometry].R_start задаёт якорь поля: b0 = B0·R0/R_start."""
+        cfg = {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0},
+               "geometry": {"R_start": 1.48}}
+        physics = config.resolve_physics(cfg)
+        self.assertAlmostEqual(physics["b0"], 2.0)
+        self.assertAlmostEqual(physics["b0_grad"], 1.0 / 1.48)
+
+    def test_geometry_off_r0_shifts_the_field(self):
+        """Бокс, начатый не в R0, пересчитывает якорь b0 и b0_grad."""
+        cfg = {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0},
+               "geometry": {"R_start": 1.0}}
+        physics = config.resolve_physics(cfg)
+        self.assertAlmostEqual(physics["b0"], 2.0 * 1.48 / 1.0)
+        self.assertAlmostEqual(physics["b0_grad"], 1.0)
+
+    def test_physics_overrides_geometry(self):
+        cfg = {"physics": {"b0": 9.9},
+               "machine": {"R0": 1.48, "B0": 2.0},
+               "geometry": {"R_start": 1.0}}
+        physics = config.resolve_physics(cfg)
+        self.assertEqual(physics["b0"], 9.9)
+        self.assertAlmostEqual(physics["b0_grad"], 1.0)
+
+    def test_geometry_without_machine_raises(self):
+        with self.assertRaises(ValueError):
+            config.resolve_physics({"physics": {}, "geometry": {"R_start": 1.0}})
+
+    def test_geometry_bad_r_start_raises(self):
+        for geometry in ({}, {"R_start": 0.0}, {"R_start": -1.0},
+                         {"R_start": "1.48"}, {"R_start": True}):
+            with self.subTest(geometry=geometry):
+                with self.assertRaises(ValueError):
+                    config.resolve_physics(
+                        {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0},
+                         "geometry": geometry})
+
+    def test_t15md_bundle_uses_geometry(self):
+        """t15md_2d привязан к [geometry]; поле выводится, а не задано явно."""
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        self.assertIn("geometry", cfg)
+        self.assertNotIn("b0", cfg["physics"])
+        self.assertNotIn("b0_grad", cfg["physics"])
+        physics = config.resolve_physics(cfg)
+        self.assertAlmostEqual(physics["b0"], cfg["machine"]["B0"])
+        self.assertAlmostEqual(physics["b0_grad"], 1.0 / cfg["machine"]["R0"])
+
     def test_t15md_bundle_derives_field_from_machine(self):
         cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
         physics = config.resolve_physics(cfg)

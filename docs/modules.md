@@ -21,7 +21,7 @@
 | `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — пустые строки и пустой список `tags`. |
 | `META_TAGS` | Допустимые значения `[meta].tags` (набор меток назначения, см. `docs/config.md`). |
 | `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from` и пустой `tags`. |
-| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]` (вариант B) или старая `[tokamak].machine`. Без установки — как есть; с установкой — добавляет `b0 = B0`, `b0_grad = 1/R0` (явные ключи `[physics]` переопределяют). Пустая `[tokamak]` → `ValueError`. |
+| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]` (вариант B) или старая `[tokamak].machine`. Без установки — как есть; с установкой — добавляет `b0`, `b0_grad` (`b0 = B0`, `b0_grad = 1/R0`; с `[geometry]` якорь — `R_start`: `b0 = B0·R0/R_start`, `b0_grad = 1/R_start`), явные ключи `[physics]` переопределяют. `[geometry]` без `[machine]`, `R_start ≤ 0` и нечисловой → `ValueError`; пустая `[tokamak]` → `ValueError`. |
 | `normalize_contour_levels(raw) -> list[dict]` | Приводит `contour_levels` к записям `{value, color, label}`; старый список чисел тоже принимается. Неизвестный ключ записи или отсутствие `value` → `ValueError`. |
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
 | `normalize_axis_aspect(raw) -> tuple[float, float]` | Приводит `axis_aspect` к паре `(x, y)`; `(0, 0)` — авто, частичный ноль и отрицательные значения → `ValueError`. |

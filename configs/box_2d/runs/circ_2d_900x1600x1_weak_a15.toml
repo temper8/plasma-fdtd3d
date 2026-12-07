@@ -1,0 +1,37 @@
+# Круговая поляризация в плазме, 2D, полоидальный угол 15 град.
+# Бокс, плазма и поляризация как у circ_2d_900x1600x1, отличие — наклон фронта.
+# В плазме круговая не собственная мода — распадается на X (Ey, Ex) и O (Ez);
+# конфиг показывает обе поперечные компоненты (Ey, Ez).
+# Поглотитель ослаблен: damping = 0.015 (репер слабого поглощения).
+# Запуск: uv run pfdtd circ_2d_900x1600x1_weak_a15
+
+[include]
+grid = "900x1600"
+physics = "plasma"
+source = "circ_a15"
+absorber = "weak"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ey", "Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "Круговая поляризация, 2D: пучок 15° (слабое поглощение)"
+title = "Круговая поляризация, 2D (пучок 15°) (слабое поглощение)"
+description = """
+Круговая поляризация, 2D (пучок 15°) со слабым поглотителем: damping = 0.015 вместо 0.3
+(репер слабого поглощения). Отличие от circ_2d_900x1600x1_weak ровно одно —
+poloidal_angle_deg = 15.0.
+"""
+derived_from = "circ_2d_900x1600x1_weak"
+tags = ["2d", "plasma", "physics", "oblique"]

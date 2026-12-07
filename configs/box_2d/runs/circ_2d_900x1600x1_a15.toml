@@ -1,0 +1,38 @@
+# Круговая поляризация в плазме, 2D, полоидальный угол 15 град.
+# Бокс, плазма и поляризация как у circ_2d_900x1600x1, отличие — наклон фронта.
+# В плазме круговая не собственная мода — распадается на X (Ey, Ex) и O (Ez);
+# конфиг показывает обе поперечные компоненты (Ey, Ez).
+# Поглотитель усилен: damping = 0.3 (слабое поглощение 0.015 — в вариантах *_weak).
+# Запуск: uv run pfdtd circ_2d_900x1600x1_a15
+
+[include]
+grid = "900x1600"
+physics = "plasma"
+source = "circ_a15"
+absorber = "strong"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ey", "Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "Круговая поляризация, 2D: пучок 15°"
+title = "Круговая поляризация, 2D (пучок 15°)"
+description = """
+Честное 2D (Nz = 1, ось Z периодическая): полоидальный срез, 22.5 x 40.0 см,
+пучок наклонён на 15° к оси X (поперечная фаза источника, профиль амплитуды
+не сдвигается). Поляризация как у circ_2d_900x1600x1: amplitude_ey = amplitude_ez
+= 0.05, phase_ez_deg = 90.
+"""
+derived_from = "circ_2d_900x1600x1"
+tags = ["2d", "plasma", "physics", "oblique"]

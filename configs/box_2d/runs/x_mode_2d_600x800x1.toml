@@ -1,0 +1,37 @@
+# X-мода, честное 2D, малый бокс.
+# Честное 2D: один слой по Z (Nz = 1), PML по Z отключён (ось Z периодическая),
+# все производные по z тождественно нулю — живёт только мода (Ex, Ey, Bz).
+# Бокс: 15.0 x 20.0 см (один слой по Z). Поле задано явно (b0, b0_grad).
+# Поглотитель усилен: damping = 0.3 (слабое поглощение 0.015 — в вариантах *_weak).
+# Запуск: uv run pfdtd x_mode_2d_600x800x1
+
+[include]
+grid = "600x800"
+physics = "plasma"
+source = "xmode"
+absorber = "strong"
+time = "default"
+visualization = "small_box"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "X-мода, 2D: малый бокс"
+title = "X-мода, 2D: малый бокс"
+description = """
+Честное 2D (Nz = 1, ось Z периодическая): полоидальный срез,
+пучок вдоль X, малый бокс 15.0 x 20.0 см (600 x 800 ячеек). От среднего
+варианта отличается только сеткой — самый дешёвый в лестнице.
+"""
+derived_from = "x_mode_2d_900x1600x1"
+tags = ["2d", "plasma", "physics", "x-mode"]

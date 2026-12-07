@@ -1,0 +1,2 @@
+[compute]
+threads_per_block = [8, 8, 8]

@@ -1,0 +1,9 @@
+# Плазма X-моды (3D) с полем Т-15МД: b0 = 2.0 Тл, b0_grad = 1/R0, R0 = 1.48 м.
+[physics]
+freq = 60.0e9
+cells_per_wavelength = 20.0
+density_x_start = 0.02
+density_gradient = 1.5e21
+b0 = 2.0
+b0_grad = 0.6756756756756757
+nu = 1.0e8

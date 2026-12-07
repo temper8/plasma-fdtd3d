@@ -1,0 +1,37 @@
+# X-мода, честное 2D, средний бокс, полоидальный угол 45 град.
+# Честное 2D: один слой по Z (Nz = 1), PML по Z отключён (ось Z периодическая),
+# все производные по z тождественно нулю — живёт только мода (Ex, Ey, Bz).
+# Бокс: 22.5 x 40.0 см (один слой по Z). Поле задано явно (b0, b0_grad).
+# Поглотитель ослаблен: damping = 0.015 (репер слабого поглощения).
+# Запуск: uv run pfdtd x_mode_2d_900x1600x1_weak_a45
+
+[include]
+grid = "900x1600"
+physics = "plasma"
+source = "xmode_a45"
+absorber = "weak"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "X-мода, 2D: пучок 45° (слабое поглощение)"
+title = "X-мода, 2D: пучок 45° (слабое поглощение)"
+description = """
+X-мода, 2D: пучок 45° со слабым поглотителем: damping = 0.015 вместо 0.3
+(репер слабого поглощения). Отличие от x_mode_2d_900x1600x1_weak ровно одно —
+poloidal_angle_deg = 45.0.
+"""
+derived_from = "x_mode_2d_900x1600x1_weak"
+tags = ["2d", "plasma", "physics", "oblique", "x-mode"]

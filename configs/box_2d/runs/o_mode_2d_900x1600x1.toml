@@ -1,0 +1,38 @@
+# O-мода, честное 2D, средний бокс (бокс как у x_mode_2d_900x1600x1).
+# Честное 2D: один слой по Z (Nz = 1), PML по Z отключён (ось Z периодическая),
+# все производные по z тождественно нулю — живёт только мода (Ez, By).
+# Источник возбуждает Ez (E вдоль B0) — обыкновенная волна.
+# Поглотитель усилен: damping = 0.3 (слабое поглощение 0.015 — в вариантах *_weak).
+# Запуск: uv run pfdtd o_mode_2d_900x1600x1
+
+[include]
+grid = "900x1600"
+physics = "plasma"
+source = "omode"
+absorber = "strong"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "O-мода, 2D: средний бокс"
+title = "O-мода, 2D: средний бокс"
+description = """
+Честное 2D (Nz = 1, ось Z периодическая): полоидальный срез, 22.5 x 40.0 см,
+пучок вдоль X. Геометрия и плазма как у x_mode_2d_900x1600x1, отличается только
+поляризация источника: amplitude_ez > 0 возбуждает Ez (обыкновенную волну)
+вместо Ey (необыкновенной).
+"""
+derived_from = "x_mode_2d_900x1600x1"
+tags = ["2d", "plasma", "physics", "o-mode"]

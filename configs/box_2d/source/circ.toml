@@ -1,0 +1,10 @@
+# Круговая поляризация, вдоль X: Ey и Ez равны, Ez в квадратуре (90°).
+[source]
+offset_from_pml = 5
+waist_lambda = 2.0
+amplitude_ey = 0.05
+amplitude_ez = 0.05
+phase_ez_deg = 90.0
+ramp_steps = 60
+poloidal_angle_deg = 0.0
+toroidal_angle_deg = 0.0

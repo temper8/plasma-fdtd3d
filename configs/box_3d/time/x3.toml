@@ -1,0 +1,3 @@
+[time]
+n_steps = 2700
+courant = 0.5

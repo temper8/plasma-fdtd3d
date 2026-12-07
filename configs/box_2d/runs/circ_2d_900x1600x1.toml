@@ -1,0 +1,39 @@
+# Круговая поляризация в плазме, 2D: честное 2D (Nz = 1, ось Z периодическая).
+# Бокс, плазма и поле как у x_mode_2d_900x1600x1; отличается только поляризация
+# источника: Ey и Ez возбуждаются с равными амплитудами и сдвигом фазы 90°.
+# В плазме круговая не собственная мода — распадается на X (Ey, Ex) и O (Ez);
+# конфиг показывает обе поперечные компоненты (Ey, Ez).
+# Поглотитель усилен: damping = 0.3 (слабое поглощение 0.015 — в вариантах *_weak).
+# Запуск: uv run pfdtd circ_2d_900x1600x1
+
+[include]
+grid = "900x1600"
+physics = "plasma"
+source = "circ"
+absorber = "strong"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ey", "Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "Круговая поляризация, 2D: плазма"
+title = "Круговая поляризация, 2D (плазма)"
+description = """
+Честное 2D (Nz = 1, ось Z периодическая): полоидальный срез, 22.5 x 40.0 см,
+пучок вдоль X. Геометрия и плазма как у x_mode_2d_900x1600x1, но источник
+круговой: amplitude_ey = amplitude_ez = 0.05, phase_ez_deg = 90. В плазме
+круговая распадается на X- и O-моды (вакуумный репер — circ_vacuum_2d_900x1600x1).
+"""
+derived_from = "x_mode_2d_900x1600x1"
+tags = ["2d", "plasma", "physics"]

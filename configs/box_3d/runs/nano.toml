@@ -1,0 +1,34 @@
+# Nano-конфиг: минимальная сетка для быстрой проверки работоспособности.
+# Запуск: uv run pfdtd nano
+# Физика та же, что в base.toml; сильно уменьшены сетка, число шагов и PML.
+
+[include]
+grid = "40x32x16"
+physics = "plasma_b18"
+source = "nano"
+absorber = "pml_5"
+time = "nano"
+visualization = "default"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 2
+fps = 10
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "Быстрая проверка (nano)"
+title = "Nano: быстрая проверка пайплайна"
+description = """
+Минимальная сетка, мало шагов и тонкий PML: секунды на GPU.
+Физика та же, что в base, но профиль плотности и отражение разрешены
+грубо — годится для проверки работоспособности, не для измерений.
+"""
+derived_from = "base"
+tags = ["3d", "plasma", "regression"]

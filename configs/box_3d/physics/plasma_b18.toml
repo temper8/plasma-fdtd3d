@@ -1,0 +1,9 @@
+# Плазма 3D base-семейства: ne(x) линейно, поле b0 = 1.8 Тл с градиентом 0.3 1/м.
+[physics]
+freq = 60.0e9
+cells_per_wavelength = 20.0
+density_x_start = 0.015
+density_gradient = 1.5e21
+b0 = 1.8
+b0_grad = 0.3
+nu = 1.0e8

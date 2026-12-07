@@ -1,0 +1,37 @@
+# O-мода, честное 2D, средний бокс, полоидальный угол 15 град.
+# Честное 2D: один слой по Z (Nz = 1), PML по Z отключён (ось Z периодическая),
+# все производные по z тождественно нулю — живёт только мода (Ez, By).
+# Источник возбуждает Ez (E вдоль B0) — обыкновенная волна, наклонённая на 15°.
+# Запуск: uv run pfdtd o_mode_2d_900x1600x1_a15
+
+[include]
+grid = "900x1600"
+physics = "plasma"
+source = "omode_a15"
+absorber = "strong"
+time = "long"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "O-мода, 2D: пучок 15°"
+title = "O-мода, 2D: пучок 15°"
+description = """
+Честное 2D: полоидальный срез, пучок наклонён на 15° к оси X (поперечная фаза
+источника, профиль амплитуды не сдвигается). Геометрия и плазма как у
+x_mode_2d_900x1600x1, поляризация — как у o_mode_2d_900x1600x1: amplitude_ez > 0
+возбуждает Ez (обыкновенную волну) вместо Ey (необыкновенной).
+"""
+derived_from = "o_mode_2d_900x1600x1"
+tags = ["2d", "plasma", "physics", "oblique", "o-mode"]

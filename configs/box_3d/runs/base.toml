@@ -1,0 +1,33 @@
+# Базовая конфигурация симуляции plasma_fdtd3d.
+# Файл обязателен: при его отсутствии расчёт завершается с ошибкой.
+# Все физические величины — в СИ, если не указано иное.
+
+[include]
+grid = "300x200x200"
+physics = "plasma_b18"
+source = "default"
+absorber = "pml_20"
+time = "default"
+visualization = "default"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 5
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "Базовый расчёт (base)"
+title = "3D FDTD: отражение X-моды от плазмы"
+description = """
+Базовый 3D-прогон: X-мода входит в плазму с линейным профилем
+плотности ne(x) и отражается от области отсечки. Бокс 7.5 x 5.0 x 5.0 см,
+900 шагов. Остальные конфиги отличаются от этого в одном-двух параметрах.
+"""
+tags = ["3d", "plasma", "reference"]

@@ -1,0 +1,39 @@
+# X-мода, вакуум 2D с наклоном: полоидальный срез без плазмы, полоидальный угол 15 градусов.
+# Это x_mode_vacuum_2d_900x1600x1 ровно с одним изменённым параметром: poloidal_angle_deg = 15.0.
+# Плазмы нет (ne == 0, J == 0), поэтому это наклонное падение на пустую среду
+# в честном 2D (Nz = 1, ось Z периодическая, мода (Ex, Ey, Bz)).
+# Репер для всего, что не связано с плазмой: геометрия падения под углом,
+# работа поглотителя при наклонном падении, подписи угла в configviz.
+# Поглотитель усилен: damping = 0.3 (слабое поглощение 0.015 — в вариантах *_weak).
+# Запуск: uv run pfdtd x_mode_vacuum_2d_900x1600x1_a15
+
+[include]
+grid = "900x1600"
+physics = "vacuum"
+source = "xmode_a15"
+absorber = "strong"
+time = "default"
+visualization = "vacuum"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "X-мода, вакуум 2D, наклон 15°: контроль без плазмы"
+title = "X-мода, вакуум 2D: полоидальный срез без плазмы (ne == 0), полоидальный угол 15°"
+description = """
+x_mode_vacuum_2d_900x1600x1 с полоидальным углом 15°: наклонное падение
+на пустую среду в честном 2D. Отличие от x_mode_vacuum_2d_900x1600x1 ровно одно —
+poloidal_angle_deg = 15.0.
+"""
+derived_from = "x_mode_vacuum_2d_900x1600x1"
+tags = ["2d", "vacuum", "physics", "control", "oblique", "x-mode"]

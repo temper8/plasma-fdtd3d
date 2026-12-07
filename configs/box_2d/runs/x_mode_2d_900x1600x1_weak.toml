@@ -1,0 +1,37 @@
+# X-мода, честное 2D, средний бокс.
+# Честное 2D: один слой по Z (Nz = 1), PML по Z отключён (ось Z периодическая),
+# все производные по z тождественно нулю — живёт только мода (Ex, Ey, Bz).
+# Бокс: 22.5 x 40.0 см (один слой по Z). Поле задано явно (b0, b0_grad).
+# Поглотитель ослаблен: damping = 0.015 (репер слабого поглощения).
+# Запуск: uv run pfdtd x_mode_2d_900x1600x1_weak
+
+[include]
+grid = "900x1600"
+physics = "plasma"
+source = "xmode"
+absorber = "weak"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "X-мода, 2D: средний бокс (слабое поглощение)"
+title = "X-мода, 2D: средний бокс (слабое поглощение)"
+description = """
+X-мода, 2D: средний бокс со слабым поглотителем: damping = 0.015 вместо 0.3
+(репер слабого поглощения). Геометрия, сетка и источник
+совпадают с x_mode_2d_900x1600x1.
+"""
+derived_from = "x_mode_2d_900x1600x1"
+tags = ["2d", "plasma", "physics", "x-mode"]

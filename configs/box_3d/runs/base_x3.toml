@@ -1,0 +1,35 @@
+# Конфигурация симуляции plasma_fdtd3d: удлинённый по X вариант base (×3).
+# Физика и поперечные размеры как в base.toml; Nx втрое больше,
+# число шагов — пропорционально (та же длительность в проходах волны).
+# Размер бокса: 22.5 x 5.0 x 5.0 см.
+
+[include]
+grid = "900x200x200"
+physics = "plasma_b18"
+source = "default"
+absorber = "pml_20"
+time = "x3"
+visualization = "default"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 15
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "base с утроенным боксом по X"
+title = "3D FDTD: отражение X-моды, бокс x3 по X"
+description = """
+Как base, но бокс втрое длиннее по X (22.5 x 5.0 x 5.0 см)
+и во столько же раз больше шагов — та же длительность в проходах волны.
+Предельный вариант удлинения бокса по X.
+"""
+derived_from = "base"
+tags = ["3d", "plasma", "perf"]

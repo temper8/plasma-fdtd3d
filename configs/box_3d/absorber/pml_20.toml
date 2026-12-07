@@ -1,0 +1,4 @@
+# Стандартный PML: 20 ячеек по всем осям.
+[absorber]
+pml_width = 20
+damping = 0.015

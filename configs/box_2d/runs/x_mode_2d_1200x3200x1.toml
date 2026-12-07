@@ -1,0 +1,37 @@
+# X-мода, честное 2D, большой бокс.
+# Честное 2D: один слой по Z (Nz = 1), PML по Z отключён (ось Z периодическая),
+# все производные по z тождественно нулю — живёт только мода (Ex, Ey, Bz).
+# Бокс: 30.0 x 80.0 см (один слой по Z). Поле задано явно (b0, b0_grad).
+# Поглотитель усилен: damping = 0.3 (слабое поглощение 0.015 — в вариантах *_weak).
+# Запуск: uv run pfdtd x_mode_2d_1200x3200x1
+
+[include]
+grid = "1200x3200"
+physics = "plasma"
+source = "xmode"
+absorber = "strong"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 20
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "X-мода, 2D: большой бокс"
+title = "X-мода, 2D: большой бокс"
+description = """
+Честное 2D (Nz = 1, ось Z периодическая): полоидальный срез,
+30.0 x 80.0 см (1200 x 3200 ячеек). Самый большой запас по x и y — чтобы
+проверять независимость результата от близости PML.
+"""
+derived_from = "x_mode_2d_900x1600x1"
+tags = ["2d", "plasma", "physics", "x-mode"]

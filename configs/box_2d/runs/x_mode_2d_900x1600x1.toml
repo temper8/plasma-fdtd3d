@@ -1,0 +1,37 @@
+# X-мода, честное 2D, средний бокс.
+# Честное 2D: один слой по Z (Nz = 1), PML по Z отключён (ось Z периодическая),
+# все производные по z тождественно нулю — живёт только мода (Ex, Ey, Bz).
+# Бокс: 22.5 x 40.0 см (один слой по Z). Поле задано явно (b0, b0_grad).
+# Поглотитель усилен: damping = 0.3 (слабое поглощение 0.015 — в вариантах *_weak).
+# Запуск: uv run pfdtd x_mode_2d_900x1600x1
+
+[include]
+grid = "900x1600"
+physics = "plasma"
+source = "xmode"
+absorber = "strong"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "X-мода, 2D: средний бокс"
+title = "X-мода, 2D: средний бокс"
+description = """
+Честное 2D (Nz = 1, ось Z периодическая): полоидальный срез,
+22.5 x 40.0 см, пучок вдоль X. Основной 2D-конфиг: база для наклонных
+вариантов (a15/a45) и для вакуумных пар. Поглотитель усилен (damping = 0.3): отражение от стенки
+при pw = 20 падает с ~0.69 до ~6.5e-3 (см. docs/history/absorber-tuning.md).
+"""
+tags = ["2d", "plasma", "physics", "x-mode"]

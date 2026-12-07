@@ -1,0 +1,4 @@
+# Тонкий PML: 5 ячеек (для дешёвых nano-сеток).
+[absorber]
+pml_width = 5
+damping = 0.015

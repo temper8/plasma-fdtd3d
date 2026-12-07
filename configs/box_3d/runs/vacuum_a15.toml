@@ -1,0 +1,44 @@
+# Вакуумный репер с наклонным пучком: полоидальный угол 15 градусов.
+# Запуск: uv run pfdtd vacuum_a15
+#
+# Отличие от vacuum.toml ровно одно — poloidal_angle_deg = 15.0: фронт волны
+# наклонён, пучок идёт в +y под 15 градусов к оси X. Плазмы по-прежнему нет
+# (density_gradient = 0.0, ne == 0), поэтому это наклонное падение на пустую
+# среду: удобно как репер для эффектов, которые не связаны с плазмой, —
+# геометрии падения, работы PML под углом и подписей угла в configviz.
+#
+# Всё остальное (сетка, шаги, поглотитель, источник, описания) совпадает с
+# vacuum.toml, так что пары vacuum/vacuum_a15 сравнивают ровно эффект наклона
+# фронта, а vacuum_a15/base_a15 (если понадобится) — эффект плазмы при
+# наклонном падении.
+
+[include]
+grid = "300x200x200"
+physics = "vacuum"
+source = "a15"
+absorber = "pml_20"
+time = "default"
+visualization = "default"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 5
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = true
+plot_components = ["Ey"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "Вакуум, наклон 15°: контроль без плазмы"
+title = "Вакуум: контрольный прогон без плазмы (ne == 0), полоидальный угол 15°"
+description = """
+vacuum с полоидальным углом пучка 15°: наклонное падение на
+пустую среду. Репер для геометрии падения, работы PML под углом и подписей
+угла в configviz.
+"""
+derived_from = "vacuum"
+tags = ["3d", "vacuum", "control", "oblique"]

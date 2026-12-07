@@ -4,18 +4,20 @@
 
     pfdtd-viz [config]
 
-Строит дашборд: схему расчётного бокса, профиль плотности с отсечками O- и
-X-мод, профиль ``B0(x)``, профиль пучка, поглотитель (штриховка либо тепловая
-карта — по чекбоксу) и текстовую сводку параметров. Рисуется по разрешённой
-физике (с учётом ``[machine]`` / ``[geometry]`` / ``[tokamak]``), т.е.
-совпадает с тем, что реально пойдёт в расчёт. Конфиг выбирается двумя
-списками: сначала связка, затем прогон внутри неё. Дашборд — вкладка
-«Параметры», полоидальное сечение установки — вкладка «Геометрия».
+Окно — вкладки по физике: «Профили» (``ne(x)`` с отсечками O- и X-мод,
+``B0_z(x)``), «Источник» (профиль пучка), «Схемы» (бокс X–Z и X–Y,
+поглотитель — штриховка либо тепловая карта по чекбоксу), «Сводка»
+(текстовые параметры), «Геометрия» (полоидальное сечение установки),
+«Разряд» (заглушка под этап C) и «Конфиг» (собранный после ``[include]``
+TOML). Рисуется по разрешённой физике (с учётом ``[machine]`` / ``[geometry]``
+/ ``[tokamak]``), т.е. совпадает с тем, что реально пойдёт в расчёт. Конфиг
+выбирается двумя списками: сначала связка, затем прогон внутри неё.
 """
 
 import argparse
 import math
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 from matplotlib.figure import Figure
@@ -33,6 +35,9 @@ CUTOFF_MATCH_RTOL = 0.01
 
 # Варианты панели «Геометрия»: первый реализован, остальные — заглушки
 GEOMETRY_VARIANTS = ("Плазма", "Плазма + сосуд", "Плазма + лимитер")
+
+# Порядок панелей в прежнем общем дашборде (2×3) и ключи вкладок
+PANEL_ORDER = ("box_xz", "ne", "b0", "source", "box_xy", "summary")
 
 
 def o_mode_cutoff_density(freq):
@@ -288,35 +293,29 @@ def draw_geometry(fig, cfg, variant=GEOMETRY_VARIANTS[0], config_label=""):
     return fig
 
 
-def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
-    """Рисует все панели в существующую ``fig`` (очищая её).
-
-    При ``show_absorber_heatmap`` поглотитель на обеих схемах бокса (X–Z и X–Y)
-    рисуется тепловой картой маски; иначе — схематичной штриховкой.
-    """
-    params = prepare(cfg)
+def _field_data(cfg, params=None):
+    """Общие для панелей массивы и скаляры (считаются один раз на фигуру)."""
+    if params is None:
+        params = prepare(cfg)
     physics = resolve_physics(cfg)
-
-    dx, Nx, Ny, Nz = params.dx, params.Nx, params.Ny, params.Nz
-    x = np.arange(Nx) * dx
-    y = (np.arange(Ny) - Ny / 2.0) * dx
-    z = (np.arange(Nz) - Nz / 2.0) * dx
-
+    dx = params.dx
+    x = np.arange(params.Nx) * dx
+    y = (np.arange(params.Ny) - params.Ny / 2.0) * dx
+    z = (np.arange(params.Nz) - params.Nz / 2.0) * dx
     ne = params.ne[:, 0, 0]
     B0x = physics["b0"] / (1.0 + physics["b0_grad"] * x)
     neO = o_mode_cutoff_density(params.freq)
     neR, neL = x_mode_cutoff_densities(params.freq, B0x)
-    neR = np.where(np.asarray(B0x) * E_CHARGE / M_E < 2.0 * math.pi * params.freq, neR, np.nan)
+    neR = np.where(np.asarray(B0x) * E_CHARGE / M_E < 2.0 * math.pi * params.freq,
+                   neR, np.nan)
+    return SimpleNamespace(params=params, physics=physics, dx=dx, x=x, y=y, z=z,
+                           ne=ne, B0x=B0x, neO=neO, neR=neR, neL=neL)
 
-    fig.clear()
-    # Заголовок дашборда: описание расчёта из [meta].title (если задано)
-    title = meta(cfg)["title"]
-    fig.suptitle(f"{title} — {config_label}" if title
-                 else f"Параметры расчёта: {config_label}", fontsize=13)
-    gs = fig.add_gridspec(2, 3)
 
-    # 1. Схема бокса (X–Z)
-    ax = fig.add_subplot(gs[0, 0])
+def _panel_box_xz(ax, cfg, d, config_label, show_absorber_heatmap):
+    """Панель схемы бокса (X–Z): рамка, поглотитель, источник, ось пучка."""
+    params = d.params
+    dx, Nx, Ny, Nz = params.dx, params.Nx, params.Ny, params.Nz
     Lx, Lz = Nx * dx, Nz * dx
     Lx_cm, Lz_cm = Lx * 1e2, Lz * 1e2
     px, py, pz = _pml_width(cfg)
@@ -324,7 +323,7 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     ax.add_patch(Rectangle((0, -Lz_cm / 2), Lx_cm, Lz_cm, fill=False, ec="k", lw=1.5,
                            zorder=2))
     if show_absorber_heatmap:
-        _draw_mask_heatmap(fig, ax, params.damping_mask[:, Ny // 2, :],
+        _draw_mask_heatmap(ax.figure, ax, params.damping_mask[:, Ny // 2, :],
                            [0, Lx_cm, -Lz_cm / 2, Lz_cm / 2])
     else:
         bands = []
@@ -352,21 +351,22 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     ax.set_ylim(-Lz_cm * 0.6, Lz_cm * 0.6)
     ax.legend(fontsize=8, loc="upper right")
 
-    # 2. Профиль плотности и отсечки: цвета и подписи кривых берутся из уровней
-    # контуров, если те совпали с плотностью отсечки (см. _cutoff_style)
-    ax = fig.add_subplot(gs[0, 1])
+
+def _panel_ne(ax, cfg, d, config_label, show_absorber_heatmap):
+    """Панель профиля плотности с отсечками O- и X-мод."""
+    x, ne = d.x, d.ne
     levels = contour_levels(cfg)
-    neR0, neL0 = float(neR[0]), float(neL[0])  # отсечки на внутреннем крае (x = 0)
-    colorO, labelO = _cutoff_style(levels, neO, "tab:orange", "O-мода")
+    neR0, neL0 = float(d.neR[0]), float(d.neL[0])  # отсечки на внутреннем крае (x = 0)
+    colorO, labelO = _cutoff_style(levels, d.neO, "tab:orange", "O-мода")
     colorR, labelR = _cutoff_style(levels, neR0, "tab:green", "X-мода R")
     colorL, labelL = _cutoff_style(levels, neL0, "tab:purple", "X-мода L")
     ax.plot(x * 1e2, ne / 1e19, "k", lw=1.5, label="ne(x)")
-    ax.axhline(neO / 1e19, color=colorO, ls=":", label=labelO)
-    ax.plot(x * 1e2, neR / 1e19, color=colorR, ls="--", label=labelR)
-    ax.plot(x * 1e2, neL / 1e19, color=colorL, ls="--", label=labelL)
-    for curve, level, color in ((ne, neO, colorO),
-                                (ne, neR, colorR),
-                                (ne, neL, colorL)):
+    ax.axhline(d.neO / 1e19, color=colorO, ls=":", label=labelO)
+    ax.plot(x * 1e2, d.neR / 1e19, color=colorR, ls="--", label=labelR)
+    ax.plot(x * 1e2, d.neL / 1e19, color=colorL, ls="--", label=labelL)
+    for curve, level, color in ((ne, d.neO, colorO),
+                                (ne, d.neR, colorR),
+                                (ne, d.neL, colorL)):
         for xc in _crossings(x, curve, level):
             ax.plot(xc * 1e2, np.interp(xc, x, ne) / 1e19, "o", color=color, ms=5)
     ax.set_title("Плотность и отсечки")
@@ -374,19 +374,22 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     ax.set_ylabel("ne, 1e19 м⁻³")
     ax.legend(fontsize=8)
 
-    # 3. Профиль B0(x)
-    ax = fig.add_subplot(gs[0, 2])
-    ax.plot(x * 1e2, B0x, color="tab:blue")
+
+def _panel_b0(ax, cfg, d, config_label, show_absorber_heatmap):
+    """Панель профиля магнитного поля ``B0_z(x)``."""
+    ax.plot(d.x * 1e2, d.B0x, color="tab:blue")
     ax.set_title("Магнитное поле B0_z(x)")
     ax.set_xlabel("x, см")
     ax.set_ylabel("B0, Тл")
 
-    # 4. Профиль пучка источника
-    ax = fig.add_subplot(gs[1, 1])
+
+def _panel_source(ax, cfg, d, config_label, show_absorber_heatmap):
+    """Панель профиля пучка источника ``src_profile(y,z)``."""
+    params, dx = d.params, d.dx
     # Однослойная ось (Nz = 1 в честном 2D) даёт совпадающие границы extent —
     # imshow на это ругается, поэтому расширяем такую ось на полшага.
-    y0, y1 = y[0] * 1e2, y[-1] * 1e2
-    z0, z1 = z[0] * 1e2, z[-1] * 1e2
+    y0, y1 = d.y[0] * 1e2, d.y[-1] * 1e2
+    z0, z1 = d.z[0] * 1e2, d.z[-1] * 1e2
     half_cell = 0.5 * dx * 1e2
     if y0 == y1:
         y0, y1 = y0 - half_cell, y1 + half_cell
@@ -397,16 +400,21 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     ax.set_title("Пучок источника src_profile(y,z)")
     ax.set_xlabel("y, см")
     ax.set_ylabel("z, см")
-    fig.colorbar(im, ax=ax, fraction=0.046)
+    ax.figure.colorbar(im, ax=ax, fraction=0.046)
 
-    # 5. Схема бокса (X–Y)
-    ax = fig.add_subplot(gs[1, 0])
+
+def _panel_box_xy(ax, cfg, d, config_label, show_absorber_heatmap):
+    """Панель схемы бокса (X–Y): рамка, поглотитель, источник, угол пучка."""
+    params = d.params
+    dx, Nx, Ny, Nz = params.dx, params.Nx, params.Ny, params.Nz
+    Lx_cm = Nx * dx * 1e2
     Ly_cm = Ny * dx * 1e2
+    px, py, pz = _pml_width(cfg)
     pwx, pwy = px * dx * 1e2, py * dx * 1e2
     ax.add_patch(Rectangle((0, -Ly_cm / 2), Lx_cm, Ly_cm, fill=False, ec="k", lw=1.5,
                            zorder=2))
     if show_absorber_heatmap:
-        _draw_mask_heatmap(fig, ax, params.damping_mask[:, :, Nz // 2],
+        _draw_mask_heatmap(ax.figure, ax, params.damping_mask[:, :, Nz // 2],
                            [0, Lx_cm, -Ly_cm / 2, Ly_cm / 2])
     else:
         bands = []
@@ -441,19 +449,114 @@ def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False):
     ax.set_ylim(-Ly_cm * 0.6, Ly_cm * 0.6)
     ax.legend(fontsize=8, loc="upper right")
 
-    # 6. Текстовая сводка
-    ax = fig.add_subplot(gs[1, 2])
+
+def _panel_summary(ax, cfg, d, config_label, show_absorber_heatmap):
+    """Панель текстовой сводки параметров."""
     ax.axis("off")
-    ax.text(0.0, 1.0, _summary_text(cfg, params, config_label), va="top", ha="left",
+    ax.text(0.0, 1.0, _summary_text(cfg, d.params, config_label), va="top", ha="left",
             family="monospace", fontsize=9, transform=ax.transAxes)
 
+
+PANEL_DRAW = {
+    "box_xz": _panel_box_xz,
+    "ne": _panel_ne,
+    "b0": _panel_b0,
+    "source": _panel_source,
+    "box_xy": _panel_box_xy,
+    "summary": _panel_summary,
+}
+
+
+def _tab_suptitle(cfg, config_label, prefix):
+    """Заголовок вкладки: ``<prefix>: <[meta].title или адрес>``."""
+    tail = meta(cfg)["title"] or config_label
+    return f"{prefix}: {tail}" if tail else prefix
+
+
+def draw_config(fig, cfg, config_label="", show_absorber_heatmap=False,
+                panels=None, cols=3, suptitle=None, params=None):
+    """Рисует выбранные панели в существующую ``fig`` (очищая её).
+
+    ``panels`` — подмножество ``PANEL_ORDER``; по умолчанию все шесть в сетке
+    2×3 (прежний общий дашборд). ``cols`` задаёт число колонок, ``suptitle``
+    переопределяет заголовок, ``params`` — заранее посчитанный ``prepare()``.
+    """
+    d = _field_data(cfg, params)
+    fig.clear()
+    if suptitle is None:
+        title = meta(cfg)["title"]
+        suptitle = (f"{title} — {config_label}" if title
+                    else f"Параметры расчёта: {config_label}")
+    fig.suptitle(suptitle, fontsize=13)
+    keys = list(panels) if panels is not None else list(PANEL_ORDER)
+    rows = max(1, math.ceil(len(keys) / cols))
+    gs = fig.add_gridspec(rows, cols)
+    for i, key in enumerate(keys):
+        ax = fig.add_subplot(gs[i // cols, i % cols])
+        PANEL_DRAW[key](ax, cfg, d, config_label, show_absorber_heatmap)
     return fig
 
 
+def draw_profiles(fig, cfg, config_label="", params=None):
+    """Вкладка «Профили»: ``ne(x)`` с отсечками и ``B0_z(x)``."""
+    return draw_config(fig, cfg, config_label, panels=("ne", "b0"), cols=2,
+                       suptitle=_tab_suptitle(cfg, config_label, "Профили плазмы"),
+                       params=params)
+
+
+def draw_source(fig, cfg, config_label="", params=None):
+    """Вкладка «Источник»: профиль пучка ``src_profile(y,z)``."""
+    return draw_config(fig, cfg, config_label, panels=("source",), cols=1,
+                       suptitle=_tab_suptitle(cfg, config_label, "Источник"),
+                       params=params)
+
+
+def draw_schematics(fig, cfg, config_label="", show_absorber_heatmap=False, params=None):
+    """Вкладка «Схемы»: бокс X–Z и X–Y с поглотителем и осью пучка."""
+    return draw_config(fig, cfg, config_label, panels=("box_xz", "box_xy"), cols=2,
+                       suptitle=_tab_suptitle(cfg, config_label, "Схемы бокса"),
+                       show_absorber_heatmap=show_absorber_heatmap, params=params)
+
+
+def draw_summary(fig, cfg, config_label="", params=None):
+    """Вкладка «Сводка»: текстовые параметры расчёта."""
+    return draw_config(fig, cfg, config_label, panels=("summary",), cols=1,
+                       suptitle=_tab_suptitle(cfg, config_label, "Сводка"),
+                       params=params)
+
+
 def build_figure(cfg, config_label="", show_absorber_heatmap=False):
-    """Создаёт новую фигуру по конфигурации (без GUI — для тестов/сохранения)."""
+    """Создаёт общую фигуру 2×3 по конфигурации (без GUI — для тестов/сохранения)."""
     fig = Figure(figsize=(15, 9), constrained_layout=True)
     draw_config(fig, cfg, config_label, show_absorber_heatmap=show_absorber_heatmap)
+    return fig
+
+
+def build_profiles_figure(cfg, config_label=""):
+    """Создаёт фигуру вкладки «Профили» без GUI."""
+    fig = Figure(figsize=(12, 6), constrained_layout=True)
+    draw_profiles(fig, cfg, config_label)
+    return fig
+
+
+def build_source_figure(cfg, config_label=""):
+    """Создаёт фигуру вкладки «Источник» без GUI."""
+    fig = Figure(figsize=(7, 6), constrained_layout=True)
+    draw_source(fig, cfg, config_label)
+    return fig
+
+
+def build_schematics_figure(cfg, config_label="", show_absorber_heatmap=False):
+    """Создаёт фигуру вкладки «Схемы» без GUI."""
+    fig = Figure(figsize=(12, 6), constrained_layout=True)
+    draw_schematics(fig, cfg, config_label, show_absorber_heatmap=show_absorber_heatmap)
+    return fig
+
+
+def build_summary_figure(cfg, config_label=""):
+    """Создаёт фигуру вкладки «Сводка» без GUI."""
+    fig = Figure(figsize=(8, 7), constrained_layout=True)
+    draw_summary(fig, cfg, config_label)
     return fig
 
 
@@ -464,24 +567,59 @@ def build_geometry_figure(cfg, variant=GEOMETRY_VARIANTS[0], config_label=""):
     return fig
 
 
+def _toml_value(value):
+    """Значение в синтаксисе TOML (скаляры, массивы, инлайн-таблицы)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        escaped = (value.replace("\\", "\\\\").replace('"', '\\"')
+                   .replace("\n", "\\n").replace("\r", "\\r")
+                   .replace("\t", "\\t"))
+        return f'"{escaped}"'
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(_toml_value(v) for v in value) + "]"
+    if isinstance(value, dict):
+        return "{ " + ", ".join(f"{k} = {_toml_value(v)}"
+                                for k, v in value.items()) + " }"
+    return repr(value)
+
+
+def config_dump(cfg):
+    """Собранный конфиг (после ``[include]``) в виде текста TOML."""
+    lines = []
+    for section, values in cfg.items():
+        if not isinstance(values, dict):
+            continue
+        lines.append(f"[{section}]")
+        for key, value in values.items():
+            if value is None:  # в TOML нет null — пропускаем
+                continue
+            lines.append(f"{key} = {_toml_value(value)}")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def _available_configs():
     """Идентификаторы доступных прогонов (``<setup>/<имя>``)."""
     return available_configs()
 
 
 class ConfigViewer:
-    """Приложение Tkinter: выбор конфига, дашборд параметров и геометрия."""
+    """Приложение Tkinter: выбор конфига и дашборд по вкладкам."""
 
     def __init__(self, config_name):
         import tkinter as tk
         from tkinter import messagebox, ttk
 
-        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+        from matplotlib.backends.backend_tkagg import (FigureCanvasTkAgg,
+                                                       NavigationToolbar2Tk)
 
         self._tk = tk
         self._messagebox = messagebox
-        self._fig = Figure(figsize=(15, 9), constrained_layout=True)
-        self._geom_fig = Figure(figsize=(9, 9), constrained_layout=True)
+        self._FigureCanvasTkAgg = FigureCanvasTkAgg
+        self._NavigationToolbar2Tk = NavigationToolbar2Tk
 
         self.root = tk.Tk()
         self.root.title("plasma_fdtd3d — параметры расчёта")
@@ -513,13 +651,19 @@ class ConfigViewer:
         notebook = ttk.Notebook(self.root)
         notebook.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
-        # Вкладка «Параметры» — прежний дашборд
-        params_tab = tk.Frame(notebook)
-        notebook.add(params_tab, text="Параметры")
-        self._canvas = FigureCanvasTkAgg(self._fig, master=params_tab)
-        self._canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        toolbar = NavigationToolbar2Tk(self._canvas, params_tab)
-        toolbar.update()
+        # Вкладки по физике: профили, источник, схемы, сводка
+        self._profiles_fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._profiles_canvas = self._add_figure_tab(notebook, "Профили",
+                                                     self._profiles_fig)
+        self._source_fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._source_canvas = self._add_figure_tab(notebook, "Источник",
+                                                   self._source_fig)
+        self._schematics_fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._schematics_canvas = self._add_figure_tab(notebook, "Схемы",
+                                                       self._schematics_fig)
+        self._summary_fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._summary_canvas = self._add_figure_tab(notebook, "Сводка",
+                                                    self._summary_fig)
 
         # Вкладка «Геометрия» — полоидальное сечение установки (R–Z)
         geom_tab = tk.Frame(notebook)
@@ -533,12 +677,41 @@ class ConfigViewer:
                                   values=list(GEOMETRY_VARIANTS))
         geom_combo.pack(side=tk.LEFT, padx=4)
         geom_combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
-        self._geom_canvas = FigureCanvasTkAgg(self._geom_fig, master=geom_tab)
-        self._geom_canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        geom_toolbar = NavigationToolbar2Tk(self._geom_canvas, geom_tab)
-        geom_toolbar.update()
+        self._geom_fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._geom_canvas = self._add_figure_tab(geom_tab, None, self._geom_fig)
+
+        # Вкладка «Разряд» — заглушка под этап C
+        discharge_tab = tk.Frame(notebook)
+        notebook.add(discharge_tab, text="Разряд")
+        tk.Label(discharge_tab, justify="left", anchor="nw",
+                 text=("Заглушка: параметры разряда появятся на этапе C.\n"
+                       "Планируется: Ip, Te0/Te_edge, Zeff, ne0/ne_edge,\n"
+                       "nu(Te), профиль ne(ψ).")).pack(padx=12, pady=12, anchor="nw")
+
+        # Вкладка «Конфиг» — собранный после [include] TOML
+        config_tab = tk.Frame(notebook)
+        notebook.add(config_tab, text="Конфиг")
+        self._config_text = tk.Text(config_tab, wrap="none", font=("Consolas", 9))
+        cfg_scroll = tk.Scrollbar(config_tab, command=self._config_text.yview)
+        self._config_text.configure(yscrollcommand=cfg_scroll.set, state="disabled")
+        cfg_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        self._config_text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
         self.load()
+
+    def _add_figure_tab(self, parent, title, fig):
+        """Добавляет вкладку (или использует ``parent``) с фигурой и панелью навигации."""
+        tk = self._tk
+        if title is None:
+            tab = parent
+        else:
+            tab = tk.Frame(parent)
+            parent.add(tab, text=title)
+        canvas = self._FigureCanvasTkAgg(fig, master=tab)
+        canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        toolbar = self._NavigationToolbar2Tk(canvas, tab)
+        toolbar.update()
+        return canvas
 
     def _runs_of(self, setup):
         for name, runs in self._groups:
@@ -559,11 +732,22 @@ class ConfigViewer:
         except FileNotFoundError as exc:
             self._messagebox.showerror("Ошибка", str(exc))
             return
-        draw_config(self._fig, cfg, name,
-                    show_absorber_heatmap=self._heatmap_var.get())
-        self._canvas.draw()
+        params = prepare(cfg)  # считается один раз на все вкладки
+        draw_profiles(self._profiles_fig, cfg, name, params=params)
+        self._profiles_canvas.draw()
+        draw_source(self._source_fig, cfg, name, params=params)
+        self._source_canvas.draw()
+        draw_schematics(self._schematics_fig, cfg, name,
+                        show_absorber_heatmap=self._heatmap_var.get(), params=params)
+        self._schematics_canvas.draw()
+        draw_summary(self._summary_fig, cfg, name, params=params)
+        self._summary_canvas.draw()
         draw_geometry(self._geom_fig, cfg, self._geom_var.get(), name)
         self._geom_canvas.draw()
+        self._config_text.configure(state="normal")
+        self._config_text.delete("1.0", "end")
+        self._config_text.insert("1.0", config_dump(cfg))
+        self._config_text.configure(state="disabled")
         self._status.config(text=f"загружено: {resolve_config_path(name)}")
 
     def run(self):

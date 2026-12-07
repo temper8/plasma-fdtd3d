@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+import tomllib
 import unittest
 
 import matplotlib
@@ -233,6 +234,52 @@ class TestGeometryPanel(unittest.TestCase):
         texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
         self.assertIn("заглушка", texts)
         self.assertIn(variant, fig.get_suptitle())
+
+
+class TestTabs(unittest.TestCase):
+    """Вкладки по физике и дамп собранного конфига."""
+
+    def test_profiles_tab(self):
+        cfg = config.load_config("box_2d/x_mode_2d_900x1600x1")
+        fig = configviz.build_profiles_figure(cfg, "box_2d/x_mode_2d_900x1600x1")
+        self.addCleanup(fig.clear)
+        titles = [ax.get_title() for ax in fig.axes]
+        self.assertIn("Плотность и отсечки", titles)
+        self.assertIn("Магнитное поле B0_z(x)", titles)
+
+    def test_source_tab(self):
+        fig = configviz.build_source_figure(config.load_config("box_3d/nano"),
+                                            "box_3d/nano")
+        self.addCleanup(fig.clear)
+        self.assertTrue(any(ax.get_title().startswith("Пучок источника")
+                            for ax in fig.axes))
+
+    def test_schematics_tab_heatmap(self):
+        cfg = config.load_config("box_3d/nano")
+        fig = configviz.build_schematics_figure(cfg, "box_3d/nano",
+                                                show_absorber_heatmap=True)
+        self.addCleanup(fig.clear)
+        boxes = [ax for ax in fig.axes if ax.get_title().startswith("Схема бокса")]
+        self.assertEqual(len(boxes), 2)
+        self.assertTrue(all(ax.images for ax in boxes))
+
+    def test_summary_tab(self):
+        fig = configviz.build_summary_figure(config.load_config("nano"), "nano")
+        self.addCleanup(fig.clear)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Конфигурация : nano", texts)
+
+    def test_config_dump_roundtrip(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        dumped = configviz.config_dump(cfg)
+        self.assertIn("[machine]", dumped)
+        self.assertIn("[geometry]", dumped)
+        self.assertEqual(tomllib.loads(dumped), cfg)
+
+    def test_config_dump_escapes_strings(self):
+        cfg = {"meta": {"title": 'a "b" c'}, "grid": {"Nx": 2}}
+        parsed = tomllib.loads(configviz.config_dump(cfg))
+        self.assertEqual(parsed["meta"]["title"], 'a "b" c')
 
 
 if __name__ == "__main__":

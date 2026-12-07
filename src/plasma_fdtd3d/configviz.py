@@ -257,15 +257,17 @@ def _draw_plasma_geometry(ax, cfg):
     geometry = cfg.get("geometry") or {}
     r_start = geometry.get("R_start", machine["R0"])
     z_start = geometry.get("Z_start", 0.0)
-    ax.add_patch(Rectangle((r_start, z_start - Ly / 2.0), Lx, Ly,
+    sign = geometry.get("s", 1)
+    r_far = r_start + sign * Lx
+    ax.add_patch(Rectangle((min(r_start, r_far), z_start - Ly / 2.0), Lx, Ly,
                            fill=False, ec="k", lw=1.6, label="бокс"))
     ax.annotate(f"бокс {Lx * 1e2:.1f}×{Ly * 1e2:.1f} см",
-                xy=(r_start + Lx, z_start), xytext=(10, 12),
+                xy=(r_far, z_start), xytext=(10, 12),
                 textcoords="offset points", fontsize=8,
                 arrowprops=dict(arrowstyle="-", color="0.5", lw=0.8))
 
     src_x = _pml_width(cfg)[0] + cfg["source"]["offset_from_pml"]
-    ax.plot([r_start + src_x * dx], [z_start], marker="*", color="gold",
+    ax.plot([r_start + sign * src_x * dx], [z_start], marker="*", color="gold",
             markeredgecolor="darkgoldenrod", markeredgewidth=0.6, markersize=9,
             linestyle="none", label="источник", zorder=5)
 

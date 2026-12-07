@@ -127,11 +127,14 @@
 ## План (черновой)
 
 - [ ] Договориться по четырём открытым вопросам выше.
-- [x] **(A)** Секция `[geometry]` (`R_start`, `Z_start`, оси `x→R`, `y→Z`) —
+- [x] **(A)** Секция `[geometry]` (`R_start`, `Z_start`, `s`, оси `x→R`, `y→Z`) —
       реализовано 2026-12-07: `resolve_physics` переносит якорь поля в начало
-      бокса (`b0 = B0·R0/R_start`, `b0_grad = 1/R_start`); режим неявный
+      бокса (`R = R_start + s·x`, `b0 = B0·R0/R_start`, `b0_grad = s/R_start`);
+      `s` (±1, по умолчанию +1) — направление оси `x`; режим неявный
       (`[geometry]` → `machine`, иначе `slab`); `t15md_2d` использует
-      `geometry/default.toml`. Профиль `ne` пока box-relative по сырым
+      `geometry/default.toml` (внешний бокс, `s = -1`, `R_start = R0 + a`) и
+      проверочный `geometry/inboard.toml` (внутренний бокс, `s = +1`,
+      `R_start = R0 - a`). Профиль `ne` пока box-relative по сырым
       `density_x_start`/`density_gradient` (решение о совместимости выше);
       глобальные координаты и `Z_start` в профилях — за этапом B.
 - [x] **Визуализация геометрии (не физика):** вкладка «Геометрия» в `pfdtd-viz`

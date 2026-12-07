@@ -24,7 +24,7 @@
 | `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — пустые строки и пустой список `tags`. |
 | `META_TAGS` | Допустимые значения `[meta].tags` (набор меток назначения, см. `docs/config.md`). |
 | `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from` и пустой `tags`. |
-| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]` (вариант B) или старая `[tokamak].machine`. Без установки — как есть; с установкой — добавляет `b0`, `b0_grad` (`b0 = B0`, `b0_grad = 1/R0`; с `[geometry]` якорь — `R_start`: `b0 = B0·R0/R_start`, `b0_grad = 1/R_start`), явные ключи `[physics]` переопределяют. `[geometry]` без `[machine]`, `R_start ≤ 0` и нечисловой → `ValueError`; пустая `[tokamak]` → `ValueError`. |
+| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]` (вариант B) или старая `[tokamak].machine`. Без установки — как есть; с установкой — добавляет `b0`, `b0_grad` (`b0 = B0`, `b0_grad = 1/R0`; с `[geometry]` якорь — `R_start` и знак `s`: `R = R_start + s·x`, `b0 = B0·R0/R_start`, `b0_grad = s/R_start`), явные ключи `[physics]` переопределяют. `[geometry]` без `[machine]`, `R_start ≤ 0`, нечисловой `R_start` или `s ∉ {-1, +1}` → `ValueError`; пустая `[tokamak]` → `ValueError`. |
 | `normalize_contour_levels(raw) -> list[dict]` | Приводит `contour_levels` к записям `{value, color, label}`; старый список чисел тоже принимается. Неизвестный ключ записи или отсутствие `value` → `ValueError`. |
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
 | `normalize_axis_aspect(raw) -> tuple[float, float]` | Приводит `axis_aspect` к паре `(x, y)`; `(0, 0)` — авто, частичный ноль и отрицательные значения → `ValueError`. |
@@ -207,9 +207,9 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `GEOMETRY_VARIANTS` | Кортеж вариантов панели «Геометрия»; первый («Плазма») реализован, остальные — заглушки. |
 | `_cutoff_style(levels, value, color, label) -> (color, label)` | Цвет и подпись кривой отсечки: из совпавшего уровня контуров, иначе прежние (см. `CUTOFF_MATCH_RTOL`). |
 | `_machine_label(cfg) -> str` | Подпись установки для сводки: параметры `R0`/`B0` из `[machine]`, иначе имя из `[tokamak]`, иначе `—`. |
-| `_geometry_label(cfg) -> str \| None` | Подпись привязки бокса из `[geometry]` (`R_start`/`Z_start`) или `None`, если секции нет. |
+| `_geometry_label(cfg) -> str \| None` | Подпись привязки бокса из `[geometry]` (`R_start`/`Z_start`/`s`) или `None`, если секции нет. |
 | `miller_boundary(machine, n=361) -> (R, Z)` | Граница плазмы по Миллеру: `R = R0 + a·cos(θ + asin(δ)·sin θ)`, `Z = κ·a·sin θ`. |
-| `draw_geometry(fig, cfg, variant=…, config_label="", with_summary=False, params=None)` | Рисует полоидальное сечение (`R–Z`, м) в готовую `Figure`: граница плазмы, магнитная ось, рамка бокса, метка источника; прочие варианты и конфиг без `[machine]` — заглушки. При `with_summary=True` справа добавляет текстовую сводку. |
+| `draw_geometry(fig, cfg, variant=…, config_label="", with_summary=False, params=None)` | Рисует полоидальное сечение (`R–Z`, м) в готовую `Figure`: граница плазмы, магнитная ось, рамка бокса (в сторону `s`), метка источника; прочие варианты и конфиг без `[machine]` — заглушки. При `with_summary=True` справа добавляет текстовую сводку. |
 | `build_geometry_figure(cfg, variant=…, config_label="", with_summary=False) -> Figure` | Новая фигура геометрии без GUI (для тестов/сохранения PNG). |
 | `PANEL_ORDER` | Порядок панелей общего дашборда 2×3: `box_xz`, `ne`, `b0`, `source`, `box_xy`, `summary`. |
 | `_field_data(cfg, params=None) -> namespace` | Общие для панелей массивы и скаляры (`params`, `physics`, `dx`, `x/y/z`, `ne`, `B0x`, отсечки); `prepare()` вызывается, если `params` не передан. |
@@ -242,8 +242,10 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 Вкладка «Геометрия» показывает полоидальное сечение установки в метрах: граница
 плазмы (`miller_boundary` по `R0`/`a`/`kappa`/`delta` из `[machine]`), магнитная
-ось, рамка бокса (`[geometry]` + `[grid]`; без `[geometry]` — от `R0`) и золотистая
-звёздочка в месте источника (x = `pml_width[0]` + `offset_from_pml`). Рисунок
+ось, рамка бокса (`[geometry]` + `[grid]`; без `[geometry]` — от `R0`, в сторону
+знака `s`) и золотистая
+звёздочка в месте источника (`R = R_start + s·(pml_width[0] + offset_from_pml)·dx`).
+Рисунок
 выбирается списком «Вариант:» (`GEOMETRY_VARIANTS`); пока реализован только
 «Плазма», остальные варианты и конфиг без `[machine]` дают заглушку-сообщение.
 Справа (`with_summary=True`) выводится текстовая сводка — та же, что была на

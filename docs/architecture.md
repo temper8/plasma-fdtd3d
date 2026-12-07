@@ -84,8 +84,8 @@ simulation.run(params, cfg) ► SimResult  (GPU, FP32 → numpy)
   старую `[tokamak].machine` — тогда `config.resolve_physics()` выводит
   `b0 = B0` и `b0_grad = 1/R0` из параметров установки, а явные ключи
   `[physics]` их переопределяют. Необязательная секция `[geometry]`
-  (`R_start`, `Z_start`) переносит якорь поля в начало бокса: `B(R) = B0·R0/R`,
-  `R = R_start + x`, т.е. `b0 = B0·R0/R_start`, `b0_grad = 1/R_start` (связь
+  (`R_start`, `Z_start`, `s`) переносит якорь поля в начало бокса: `B(R) = B0·R0/R`,
+  `R = R_start + s·x`, т.е. `b0 = B0·R0/R_start`, `b0_grad = s/R_start` (связь
   машинных и боксовых координат — в [`coordinates.md`](coordinates.md)).
 
 `prepare()` всегда вызывает `resolve_physics()`, поэтому все режимы сходятся в

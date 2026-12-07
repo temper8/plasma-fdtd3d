@@ -321,18 +321,46 @@ class TestResolvePhysics(unittest.TestCase):
         self.assertNotIn("b0", cfg["physics"])
         self.assertNotIn("b0_grad", cfg["physics"])
         physics = config.resolve_physics(cfg)
-        machine, r_start = cfg["machine"], cfg["geometry"]["R_start"]
+        machine, geometry = cfg["machine"], cfg["geometry"]
+        r_start, sign = geometry["R_start"], geometry["s"]
         self.assertAlmostEqual(physics["b0"], machine["B0"] * machine["R0"] / r_start)
-        self.assertAlmostEqual(physics["b0_grad"], 1.0 / r_start)
+        self.assertAlmostEqual(physics["b0_grad"], sign / r_start)
 
     def test_t15md_bundle_derives_field_from_machine(self):
         cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
-        machine, r_start = cfg["machine"], cfg["geometry"]["R_start"]
-        # Бокс у внешнего края: внешняя грань на границе шнура R0 + a (зазора нет),
-        # значит R_start = R0 + a − Lx, где Lx = Nx·dx.
-        dx = (2.99792458e8 / cfg["physics"]["freq"]) / cfg["physics"]["cells_per_wavelength"]
-        Lx = cfg["grid"]["Nx"] * dx
-        self.assertAlmostEqual(r_start + Lx, machine["R0"] + machine["a"], places=6)
+        machine, geometry = cfg["machine"], cfg["geometry"]
+        r_start = geometry["R_start"]
+        # Бокс у внешнего края, s = -1: x = 0 на внешней грани, а внешняя грань
+        # лежит на границе шнура R0 + a (зазора нет), значит R_start = R0 + a.
+        self.assertEqual(geometry["s"], -1)
+        self.assertAlmostEqual(r_start, machine["R0"] + machine["a"], places=6)
+        physics = config.resolve_physics(cfg)
+        self.assertAlmostEqual(physics["b0"], machine["B0"] * machine["R0"] / r_start)
+        self.assertAlmostEqual(physics["b0_grad"], -1.0 / r_start)
+
+    def test_geometry_sign_flips_gradient(self):
+        """s = -1 обращает знак b0_grad: R = R_start + s·x."""
+        out = config.resolve_physics(
+            {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0},
+             "geometry": {"R_start": 2.15, "s": -1}})
+        self.assertAlmostEqual(out["b0"], 2.0 * 1.48 / 2.15)
+        self.assertAlmostEqual(out["b0_grad"], -1.0 / 2.15)
+
+    def test_geometry_bad_s_raises(self):
+        for s in (0, 0.5, 2, -2, "1", True):
+            with self.subTest(s=s):
+                with self.assertRaises(ValueError):
+                    config.resolve_physics(
+                        {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0},
+                         "geometry": {"R_start": 1.0, "s": s}})
+
+    def test_t15md_inboard_bundle(self):
+        """Проверочный внутренний бокс: s = +1, R_start = R0 - a."""
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1_inboard")
+        machine, geometry = cfg["machine"], cfg["geometry"]
+        r_start = geometry["R_start"]
+        self.assertEqual(geometry["s"], 1)
+        self.assertAlmostEqual(r_start, machine["R0"] - machine["a"], places=6)
         physics = config.resolve_physics(cfg)
         self.assertAlmostEqual(physics["b0"], machine["B0"] * machine["R0"] / r_start)
         self.assertAlmostEqual(physics["b0_grad"], 1.0 / r_start)

@@ -228,12 +228,35 @@ class TestGeometryPanel(unittest.TestCase):
                  if isinstance(p, configviz.Rectangle)]
         self.assertEqual(len(boxes), 1)
         box = boxes[0]
-        machine = cfg["machine"]
+        machine, geometry = cfg["machine"], cfg["geometry"]
         physics = config.resolve_physics(cfg)
         dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
         Lx = cfg["grid"]["Nx"] * dx
+        # s = -1: x = 0 на внешней грани, бокс уходит внутрь; внешняя грань — на LCFS.
+        self.assertEqual(geometry["s"], -1)
+        self.assertAlmostEqual(geometry["R_start"], machine["R0"] + machine["a"],
+                               places=6)
+        self.assertAlmostEqual(box.get_x(), geometry["R_start"] - Lx, places=6)
         self.assertAlmostEqual(box.get_x() + box.get_width(),
                                machine["R0"] + machine["a"], places=6)
+
+    def test_inboard_box_and_source(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1_inboard")
+        fig = configviz.build_geometry_figure(cfg, "Плазма")
+        self.addCleanup(fig.clear)
+        box = [p for ax in fig.axes for p in ax.patches
+               if isinstance(p, configviz.Rectangle)][0]
+        machine, geometry = cfg["machine"], cfg["geometry"]
+        # s = +1: x = 0 на внутренней грани = R0 - a, бокс уходит наружу.
+        self.assertEqual(geometry["s"], 1)
+        self.assertAlmostEqual(geometry["R_start"], machine["R0"] - machine["a"],
+                               places=6)
+        self.assertAlmostEqual(box.get_x(), geometry["R_start"], places=6)
+        star = [line for ax in fig.axes for line in ax.get_lines()
+                if line.get_label() == "источник"][0]
+        # источник у внутреннего края: чуть больше R_start, но внутри бокса
+        self.assertGreater(star.get_xdata()[0], geometry["R_start"])
+        self.assertLess(star.get_xdata()[0], box.get_x() + box.get_width())
 
     def test_source_star_in_box(self):
         cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
@@ -248,12 +271,13 @@ class TestGeometryPanel(unittest.TestCase):
         physics = config.resolve_physics(cfg)
         dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
         src_x = configviz._pml_width(cfg)[0] + cfg["source"]["offset_from_pml"]
-        r_start = cfg["geometry"]["R_start"]
-        self.assertAlmostEqual(star.get_xdata()[0], r_start + src_x * dx)
+        r_start, sign = cfg["geometry"]["R_start"], cfg["geometry"]["s"]
+        self.assertAlmostEqual(star.get_xdata()[0], r_start + sign * src_x * dx)
         self.assertAlmostEqual(star.get_ydata()[0], cfg["geometry"]["Z_start"])
         # звезда — внутри бокса по R
-        self.assertGreater(star.get_xdata()[0], r_start)
-        self.assertLess(star.get_xdata()[0], r_start + cfg["grid"]["Nx"] * dx)
+        lo, hi = sorted((r_start, r_start + sign * cfg["grid"]["Nx"] * dx))
+        self.assertGreater(star.get_xdata()[0], lo)
+        self.assertLess(star.get_xdata()[0], hi)
 
     def test_geometry_without_machine_is_stub(self):
         cfg = config.load_config("box_3d/nano")

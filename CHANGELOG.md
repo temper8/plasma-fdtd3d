@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
 ### Добавлено
 
 - Связка `trt_2d` (ТРТ): группы, `machine/`, `geometry/{outboard,inboard}` и
@@ -55,6 +57,7 @@
 `update_EJ_kernel`, мягкий источник наклонного гауссова пучка, квадратичный
 поглощающий слой, сохранение результатов, визуализация и живой просмотр.
 
-[Unreleased]: https://github.com/temper8/plasma-fdtd3d/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/temper8/plasma-fdtd3d/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/temper8/plasma-fdtd3d/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/temper8/plasma-fdtd3d/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/temper8/plasma-fdtd3d/releases/tag/v0.1.0

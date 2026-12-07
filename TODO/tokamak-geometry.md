@@ -133,7 +133,7 @@
       `b0_grad = radial_sign/R_start`); `radial_sign` (±1, по умолчанию +1) —
       направление оси `x`; режим неявный (`[geometry]` → `machine`, иначе
       `slab`); ключи-заглушки `poloidal_tilt_deg`/`toroidal_angle_deg` под будущий
-      поворот. `t15md_2d` использует `geometry/default.toml` (внешний бокс,
+      поворот. `t15md_2d` использует `geometry/outboard.toml` (внешний бокс,
       `radial_sign = -1`, `R_start = R0 + a`) и проверочный `geometry/inboard.toml`
       (внутренний бокс, `radial_sign = +1`, `R_start = R0 - a`). Профиль `ne` пока
       box-relative по сырым `density_x_start`/`density_gradient` (решение о

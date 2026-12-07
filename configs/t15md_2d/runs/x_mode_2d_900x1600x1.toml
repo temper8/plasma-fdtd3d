@@ -1,12 +1,12 @@
 # Заготовка связки t15md_2d: канонический 2D-прогон X-моды, внешний бокс.
 # Скелет повторяет box_2d/runs/x_mode_2d_900x1600x1; поле Т-15МД выводится
-# из machine/default.toml + geometry/default.toml (этап A: бокс у внешнего края,
+# из machine/default.toml + geometry/outboard.toml (этап A: бокс у внешнего края,
 # radial_sign = -1, R_start = R0 + a = 2.15 м — внешняя грань на LCFS).
 # Запуск: uv run pfdtd t15md_2d/x_mode_2d_900x1600x1
 
 [include]
 machine = "default"
-geometry = "default"
+geometry = "outboard"
 grid = "900x1600"
 physics = "plasma"
 source = "xmode"

@@ -127,16 +127,18 @@
 ## План (черновой)
 
 - [ ] Договориться по четырём открытым вопросам выше.
-- [x] **(A)** Секция `[geometry]` (`R_start`, `Z_start`, `s`, оси `x→R`, `y→Z`) —
-      реализовано 2026-12-07: `resolve_physics` переносит якорь поля в начало
-      бокса (`R = R_start + s·x`, `b0 = B0·R0/R_start`, `b0_grad = s/R_start`);
-      `s` (±1, по умолчанию +1) — направление оси `x`; режим неявный
-      (`[geometry]` → `machine`, иначе `slab`); `t15md_2d` использует
-      `geometry/default.toml` (внешний бокс, `s = -1`, `R_start = R0 + a`) и
-      проверочный `geometry/inboard.toml` (внутренний бокс, `s = +1`,
-      `R_start = R0 - a`). Профиль `ne` пока box-relative по сырым
-      `density_x_start`/`density_gradient` (решение о совместимости выше);
-      глобальные координаты и `Z_start` в профилях — за этапом B.
+- [x] **(A)** Секция `[geometry]` (`R_start`, `Z_start`, `radial_sign`, оси `x→R`,
+      `y→Z`) — реализовано 2026-12-07: `resolve_physics` переносит якорь поля в
+      начало бокса (`R = R_start + radial_sign·x`, `b0 = B0·R0/R_start`,
+      `b0_grad = radial_sign/R_start`); `radial_sign` (±1, по умолчанию +1) —
+      направление оси `x`; режим неявный (`[geometry]` → `machine`, иначе
+      `slab`); ключи-заглушки `poloidal_tilt_deg`/`toroidal_angle_deg` под будущий
+      поворот. `t15md_2d` использует `geometry/default.toml` (внешний бокс,
+      `radial_sign = -1`, `R_start = R0 + a`) и проверочный `geometry/inboard.toml`
+      (внутренний бокс, `radial_sign = +1`, `R_start = R0 - a`). Профиль `ne` пока
+      box-relative по сырым `density_x_start`/`density_gradient` (решение о
+      совместимости выше); глобальные координаты и `Z_start` в профилях — за
+      этапом B.
 - [x] **Визуализация геометрии (не физика):** вкладка «Геометрия» в `pfdtd-viz`
       (2026-12-07) — граница плазмы по Миллеру, магнитная ось и рамка бокса
       (`[geometry]`+`[grid]`); список вариантов рисунка (остальные — заглушки),

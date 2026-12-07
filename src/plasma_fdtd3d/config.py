@@ -351,12 +351,14 @@ def resolve_physics(cfg):
     а явно заданные ключи ``[physics]`` их переопределяют.
 
     Необязательная секция ``[geometry]`` привязывает бокс к машинным
-    координатам: ``R_start`` задаёт большой радиус точки ``x = 0``, а ``s``
-    (±1, по умолчанию +1) — направление оси ``x``: ``R = R_start + s·x``.
-    Поле строится как ``B(R) = B0·R0/R``, что даёт ``b0 = B0·R0/R_start`` и
-    ``b0_grad = s/R_start`` (``s = +1`` — ``+x`` наружу, к росту R; ``s = -1``
-    — внутрь). Без ``[geometry]`` якорь — ``R0`` (``b0_grad = 1/R0``).
-    ``[geometry]`` требует ``[machine]``.
+    координатам: ``R_start`` задаёт большой радиус точки ``x = 0``, а
+    ``radial_sign`` (±1, по умолчанию +1) — направление оси ``x``:
+    ``R = R_start + radial_sign·x``. Поле строится как ``B(R) = B0·R0/R``, что
+    даёт ``b0 = B0·R0/R_start`` и ``b0_grad = radial_sign/R_start``
+    (``radial_sign = +1`` — ``+x`` наружу, к росту R; ``-1`` — внутрь).
+    Ключи ``poloidal_tilt_deg`` и ``toroidal_angle_deg`` — заглушки под будущий
+    поворот осей, пока не влияют на расчёт. Без ``[geometry]`` якорь — ``R0``
+    (``b0_grad = 1/R0``). ``[geometry]`` требует ``[machine]``.
     """
     physics = dict(cfg.get("physics", {}))
     geometry = cfg.get("geometry")
@@ -380,9 +382,9 @@ def resolve_physics(cfg):
             raise ValueError("[geometry].R_start должен быть числом")
         if r_start <= 0.0:
             raise ValueError("[geometry].R_start должен быть больше нуля")
-        sign = geometry.get("s", 1)
+        sign = geometry.get("radial_sign", 1)
         if isinstance(sign, bool) or sign not in (-1, 1):
-            raise ValueError("[geometry].s должен быть +1 или -1")
+            raise ValueError("[geometry].radial_sign должен быть +1 или -1")
     derived = {"b0": machine["B0"] * machine["R0"] / r_start,
                "b0_grad": sign / r_start}
     return {**derived, **physics}

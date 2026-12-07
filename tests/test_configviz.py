@@ -232,8 +232,8 @@ class TestGeometryPanel(unittest.TestCase):
         physics = config.resolve_physics(cfg)
         dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
         Lx = cfg["grid"]["Nx"] * dx
-        # s = -1: x = 0 на внешней грани, бокс уходит внутрь; внешняя грань — на LCFS.
-        self.assertEqual(geometry["s"], -1)
+        # radial_sign = -1: x = 0 на внешней грани, бокс уходит внутрь; внешняя грань — на LCFS.
+        self.assertEqual(geometry["radial_sign"], -1)
         self.assertAlmostEqual(geometry["R_start"], machine["R0"] + machine["a"],
                                places=6)
         self.assertAlmostEqual(box.get_x(), geometry["R_start"] - Lx, places=6)
@@ -247,8 +247,8 @@ class TestGeometryPanel(unittest.TestCase):
         box = [p for ax in fig.axes for p in ax.patches
                if isinstance(p, configviz.Rectangle)][0]
         machine, geometry = cfg["machine"], cfg["geometry"]
-        # s = +1: x = 0 на внутренней грани = R0 - a, бокс уходит наружу.
-        self.assertEqual(geometry["s"], 1)
+        # radial_sign = +1: x = 0 на внутренней грани = R0 - a, бокс уходит наружу.
+        self.assertEqual(geometry["radial_sign"], 1)
         self.assertAlmostEqual(geometry["R_start"], machine["R0"] - machine["a"],
                                places=6)
         self.assertAlmostEqual(box.get_x(), geometry["R_start"], places=6)
@@ -271,7 +271,7 @@ class TestGeometryPanel(unittest.TestCase):
         physics = config.resolve_physics(cfg)
         dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
         src_x = configviz._pml_width(cfg)[0] + cfg["source"]["offset_from_pml"]
-        r_start, sign = cfg["geometry"]["R_start"], cfg["geometry"]["s"]
+        r_start, sign = cfg["geometry"]["R_start"], cfg["geometry"]["radial_sign"]
         self.assertAlmostEqual(star.get_xdata()[0], r_start + sign * src_x * dx)
         self.assertAlmostEqual(star.get_ydata()[0], cfg["geometry"]["Z_start"])
         # звезда — внутри бокса по R

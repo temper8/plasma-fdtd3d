@@ -257,7 +257,7 @@ def _draw_plasma_geometry(ax, cfg):
     geometry = cfg.get("geometry") or {}
     r_start = geometry.get("R_start", machine["R0"])
     z_start = geometry.get("Z_start", 0.0)
-    sign = geometry.get("s", 1)
+    sign = geometry.get("radial_sign", 1)
     r_far = r_start + sign * Lx
     ax.add_patch(Rectangle((min(r_start, r_far), z_start - Ly / 2.0), Lx, Ly,
                            fill=False, ec="k", lw=1.6, label="бокс"))

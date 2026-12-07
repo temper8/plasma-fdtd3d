@@ -244,7 +244,7 @@ def _draw_geometry_stub(ax, note):
 
 
 def _draw_plasma_geometry(ax, cfg):
-    """Полоидальное сечение (R–Z, м): граница плазмы, ось, рамка бокса."""
+    """Полоидальное сечение (R–Z, м): граница плазмы, ось, рамка бокса, источник."""
     machine = cfg["machine"]
     R_b, Z_b = miller_boundary(machine)
     ax.plot(R_b, Z_b, color="tab:blue", lw=1.5, label="граница плазмы")
@@ -264,6 +264,11 @@ def _draw_plasma_geometry(ax, cfg):
                 textcoords="offset points", fontsize=8,
                 arrowprops=dict(arrowstyle="-", color="0.5", lw=0.8))
 
+    src_x = _pml_width(cfg)[0] + cfg["source"]["offset_from_pml"]
+    ax.plot([r_start + src_x * dx], [z_start], marker="*", color="gold",
+            markeredgecolor="darkgoldenrod", markeredgewidth=0.6, markersize=9,
+            linestyle="none", label="источник", zorder=5)
+
     ax.set_xlabel("R, м")
     ax.set_ylabel("Z, м")
     ax.set_aspect("equal")
@@ -275,7 +280,8 @@ def draw_geometry(fig, cfg, variant=GEOMETRY_VARIANTS[0], config_label="",
     """Рисует полоидальное сечение установки в существующую ``fig`` (очищая её).
 
     Реализован вариант ``GEOMETRY_VARIANTS[0]`` («Плазма»): граница плазмы
-    (Миллер), магнитная ось и рамка бокса по ``[geometry]`` + ``[grid]``.
+    (Миллер), магнитная ось, рамка бокса по ``[geometry]`` + ``[grid]`` и
+    золотистая звёздочка в месте источника.
     Остальные варианты — заглушки; конфиг без ``[machine]`` тоже даёт заглушку.
     При ``with_summary=True`` справа добавляется текстовая сводка (как на прежней
     вкладке «Сводка»); ``params`` — заранее посчитанный ``prepare()``, чтобы не

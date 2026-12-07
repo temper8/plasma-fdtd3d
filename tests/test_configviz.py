@@ -235,6 +235,26 @@ class TestGeometryPanel(unittest.TestCase):
         self.assertAlmostEqual(box.get_x() + box.get_width(),
                                machine["R0"] + machine["a"], places=6)
 
+    def test_source_star_in_box(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        fig = configviz.build_geometry_figure(cfg, "Плазма")
+        self.addCleanup(fig.clear)
+        stars = [line for ax in fig.axes for line in ax.get_lines()
+                 if line.get_label() == "источник"]
+        self.assertEqual(len(stars), 1)
+        star = stars[0]
+        self.assertEqual(star.get_marker(), "*")
+        self.assertEqual(star.get_color(), "gold")
+        physics = config.resolve_physics(cfg)
+        dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
+        src_x = configviz._pml_width(cfg)[0] + cfg["source"]["offset_from_pml"]
+        r_start = cfg["geometry"]["R_start"]
+        self.assertAlmostEqual(star.get_xdata()[0], r_start + src_x * dx)
+        self.assertAlmostEqual(star.get_ydata()[0], cfg["geometry"]["Z_start"])
+        # звезда — внутри бокса по R
+        self.assertGreater(star.get_xdata()[0], r_start)
+        self.assertLess(star.get_xdata()[0], r_start + cfg["grid"]["Nx"] * dx)
+
     def test_geometry_without_machine_is_stub(self):
         cfg = config.load_config("box_3d/nano")
         fig = configviz.build_geometry_figure(cfg, "Плазма")

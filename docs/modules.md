@@ -209,7 +209,7 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `_machine_label(cfg) -> str` | Подпись установки для сводки: параметры `R0`/`B0` из `[machine]`, иначе имя из `[tokamak]`, иначе `—`. |
 | `_geometry_label(cfg) -> str \| None` | Подпись привязки бокса из `[geometry]` (`R_start`/`Z_start`) или `None`, если секции нет. |
 | `miller_boundary(machine, n=361) -> (R, Z)` | Граница плазмы по Миллеру: `R = R0 + a·cos(θ + asin(δ)·sin θ)`, `Z = κ·a·sin θ`. |
-| `draw_geometry(fig, cfg, variant=…, config_label="", with_summary=False, params=None)` | Рисует полоидальное сечение (`R–Z`, м) в готовую `Figure`: граница плазмы, магнитная ось, рамка бокса; прочие варианты и конфиг без `[machine]` — заглушки. При `with_summary=True` справа добавляет текстовую сводку. |
+| `draw_geometry(fig, cfg, variant=…, config_label="", with_summary=False, params=None)` | Рисует полоидальное сечение (`R–Z`, м) в готовую `Figure`: граница плазмы, магнитная ось, рамка бокса, метка источника; прочие варианты и конфиг без `[machine]` — заглушки. При `with_summary=True` справа добавляет текстовую сводку. |
 | `build_geometry_figure(cfg, variant=…, config_label="", with_summary=False) -> Figure` | Новая фигура геометрии без GUI (для тестов/сохранения PNG). |
 | `PANEL_ORDER` | Порядок панелей общего дашборда 2×3: `box_xz`, `ne`, `b0`, `source`, `box_xy`, `summary`. |
 | `_field_data(cfg, params=None) -> namespace` | Общие для панелей массивы и скаляры (`params`, `physics`, `dx`, `x/y/z`, `ne`, `B0x`, отсечки); `prepare()` вызывается, если `params` не передан. |
@@ -242,7 +242,8 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 Вкладка «Геометрия» показывает полоидальное сечение установки в метрах: граница
 плазмы (`miller_boundary` по `R0`/`a`/`kappa`/`delta` из `[machine]`), магнитная
-ось и рамка бокса (`[geometry]` + `[grid]`; без `[geometry]` — от `R0`). Рисунок
+ось, рамка бокса (`[geometry]` + `[grid]`; без `[geometry]` — от `R0`) и золотистая
+звёздочка в месте источника (x = `pml_width[0]` + `offset_from_pml`). Рисунок
 выбирается списком «Вариант:» (`GEOMETRY_VARIANTS`); пока реализован только
 «Плазма», остальные варианты и конфиг без `[machine]` дают заглушку-сообщение.
 Справа (`with_summary=True`) выводится текстовая сводка — та же, что была на

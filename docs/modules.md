@@ -205,6 +205,8 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `x_mode_cutoff_densities(freq, B0) -> (ne_R, ne_L)` | Плотности R- и L-отсечек X-моды для локального `B0`. |
 | `CUTOFF_MATCH_RTOL` | Относительный допуск (1 %) сопоставления уровня контуров с плотностью отсечки. |
 | `_cutoff_style(levels, value, color, label) -> (color, label)` | Цвет и подпись кривой отсечки: из совпавшего уровня контуров, иначе прежние (см. `CUTOFF_MATCH_RTOL`). |
+| `_machine_label(cfg) -> str` | Подпись установки для сводки: параметры `R0`/`B0` из `[machine]`, иначе имя из `[tokamak]`, иначе `—`. |
+| `_geometry_label(cfg) -> str \| None` | Подпись привязки бокса из `[geometry]` (`R_start`/`Z_start`) или `None`, если секции нет. |
 | `draw_config(fig, cfg, config_label="", show_absorber_heatmap=False)` | Рисует 6 панелей в готовую `Figure`. |
 | `build_figure(cfg, config_label="", show_absorber_heatmap=False) -> Figure` | Новая фигура без GUI (для тестов/сохранения PNG). |
 | `ConfigViewer(name)` | Приложение Tkinter: два списка выбора конфига (модель → прогон), кнопка «Обновить», чекбокс «Поглотитель тепловой картой», встроенная фигура и панель навигации. |
@@ -212,7 +214,9 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 Панели: схема бокса (X–Z), профиль `ne(x)` с отсечками O- и X-мод (R/L),
 профиль `B0_z(x)`, профиль пучка `src_profile(y,z)`, схемы бокса X–Z и X–Y и
-текстовая сводка. Поглотитель на схемах рисуется штриховкой, либо тепловой
+текстовая сводка. В сводку идут строки «Установка» (параметры `[machine]` или
+имя `[tokamak]`) и, при наличии секции, «Геометрия» (`R_start`/`Z_start`).
+Поглотитель на схемах рисуется штриховкой, либо тепловой
 картой маски (через `show_absorber_heatmap=True`; в GUI — чекбоксом). Рисуется
 через `prepare()`, поэтому совпадает с параметрами расчёта (включая `[machine]` / `[geometry]` / `[tokamak]`).
 Если задан `[meta].title`, заголовок дашборда подписывается

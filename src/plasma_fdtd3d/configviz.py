@@ -130,10 +130,42 @@ def _draw_mask_heatmap(fig, ax, mask_2d, extent):
     return im
 
 
+def _machine_label(cfg):
+    """Подпись установки для сводки: параметры ``[machine]`` или имя ``[tokamak]``.
+
+    У секции ``[machine]`` (вариант B) нет собственного имени — вариант живёт в
+    ``[include]``, — поэтому в подпись идут ключевые параметры ``R0`` и ``B0``.
+    """
+    machine = cfg.get("machine")
+    if machine:
+        parts = []
+        if "R0" in machine:
+            parts.append(f"R0={machine['R0']:g} м")
+        if "B0" in machine:
+            parts.append(f"B0={machine['B0']:g} Тл")
+        return ", ".join(parts) if parts else "—"
+    name = cfg.get("tokamak", {}).get("machine")
+    return name or "—"
+
+
+def _geometry_label(cfg):
+    """Подпись привязки бокса из ``[geometry]`` или ``None``, если секции нет."""
+    geometry = cfg.get("geometry")
+    if not geometry:
+        return None
+    parts = []
+    if "R_start" in geometry:
+        parts.append(f"R_start = {geometry['R_start']:g} м")
+    if "Z_start" in geometry:
+        parts.append(f"Z_start = {geometry['Z_start']:g} м")
+    return ", ".join(parts) or None
+
+
 def _summary_text(cfg, params, config_label):
     """Текстовая сводка параметров расчёта."""
     physics = resolve_physics(cfg)
-    machine = cfg.get("tokamak", {}).get("machine", "—")
+    machine = _machine_label(cfg)
+    geometry = _geometry_label(cfg)
     dx, Nx, Ny, Nz = params.dx, params.Nx, params.Ny, params.Nz
     n_cells = Nx * Ny * Nz
     lam0 = C / params.freq
@@ -157,6 +189,10 @@ def _summary_text(cfg, params, config_label):
         lines.append(f"{'Метки':<12} : {', '.join(run_meta['tags'])}")
     lines += [
         f"Установка    : {machine}",
+    ]
+    if geometry:
+        lines.append(f"Геометрия    : {geometry}")
+    lines += [
         f"Сетка        : {Nx} x {Ny} x {Nz} = {n_cells / 1e6:.2f} млн ячеек",
         f"Домен        : {Nx * dx * 1e2:.2f} x {Ny * dx * 1e2:.2f} x {Nz * dx * 1e2:.2f} см",
         f"dx           : {dx * 1e3:.3f} мм   (λ0 = {lam0 * 1e3:.3f} мм)",

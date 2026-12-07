@@ -166,5 +166,37 @@ class TestCutoffStyle(unittest.TestCase):
         self.assertIn("O-отсечка (4.46e19)", labels)
 
 
+class TestMachineGeometryLabels(unittest.TestCase):
+    """Сводка читает новые секции [machine]/[geometry], а не только [tokamak]."""
+
+    def test_machine_label_from_section(self):
+        cfg = {"machine": {"R0": 1.48, "B0": 2.0}}
+        self.assertEqual(configviz._machine_label(cfg), "R0=1.48 м, B0=2 Тл")
+
+    def test_machine_label_from_legacy_tokamak(self):
+        cfg = {"tokamak": {"machine": "t15md"}}
+        self.assertEqual(configviz._machine_label(cfg), "t15md")
+
+    def test_machine_label_absent(self):
+        self.assertEqual(configviz._machine_label({}), "—")
+
+    def test_geometry_label(self):
+        cfg = {"geometry": {"R_start": 1.48, "Z_start": 0.0}}
+        self.assertEqual(configviz._geometry_label(cfg),
+                         "R_start = 1.48 м, Z_start = 0 м")
+
+    def test_geometry_label_absent(self):
+        self.assertIsNone(configviz._geometry_label({}))
+
+    def test_t15md_summary_shows_machine_and_geometry(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        fig = configviz.build_figure(cfg, "t15md_2d/x_mode_2d_900x1600x1")
+        self.addCleanup(fig.clear)
+        summary = "\n".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Установка    : R0=1.48 м, B0=2 Тл", summary)
+        self.assertIn("Геометрия    : R_start = 1.48 м, Z_start = 0 м", summary)
+        self.assertNotIn("Установка    : —", summary)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,7 +19,7 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
-from .config import (CONFIG_DIR, contour_levels, load_config,
+from .config import (CONFIG_DIR, MACHINE_DIR, contour_levels, load_config,
                      meta, resolve_config_path, resolve_physics)
 from .plasma import E_CHARGE, EPS0, M_E, prepare
 
@@ -347,7 +347,8 @@ def build_figure(cfg, config_label="", show_absorber_heatmap=False):
 
 def _available_configs():
     """Имена доступных конфигов в ``configs/`` (без расширения)."""
-    return sorted(p.stem for p in CONFIG_DIR.glob("*.toml"))
+    return sorted(p.stem for p in CONFIG_DIR.rglob("*.toml")
+                  if MACHINE_DIR not in p.parents)
 
 
 class ConfigViewer:

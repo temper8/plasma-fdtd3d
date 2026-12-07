@@ -6,8 +6,10 @@ import numpy as np
 
 from plasma_fdtd3d import config
 
-# Все конфиги репозитория (по файлам в configs/)
-ALL_CONFIGS = tuple(sorted(p.stem for p in config.CONFIG_DIR.glob("*.toml")))
+# Все конфиги репозитория (по файлам в configs/, кроме configs/machines/)
+ALL_CONFIGS = tuple(sorted(
+    p.stem for p in config.CONFIG_DIR.rglob("*.toml")
+    if config.MACHINE_DIR not in p.parents))
 
 # Секции, задающие сам расчёт: вывод, визуализация и метаданные не в счёт
 DIFF_SECTIONS = ("grid", "time", "physics", "source", "absorber")
@@ -155,8 +157,15 @@ class TestConfig(unittest.TestCase):
     def test_resolve_config_path(self):
         self.assertEqual(config.resolve_config_path("foo").name, "foo.toml")
         self.assertEqual(config.resolve_config_path("foo.toml").name, "foo.toml")
+        # Имя файла ищется по папкам-связкам
         self.assertEqual(config.resolve_config_path("base"),
-                         config.CONFIG_DIR / "base.toml")
+                         config.CONFIG_DIR / "box_3d" / "base.toml")
+        # Путь относительно configs/ тоже принимается
+        self.assertEqual(
+            config.resolve_config_path("box_2d/x_mode_2d_900x1600x1"),
+            config.CONFIG_DIR / "box_2d" / "x_mode_2d_900x1600x1.toml")
+        # Файлы установок конфигами не считаются
+        self.assertFalse(config.resolve_config_path("t15md").is_file())
 
     def test_config_argument_is_required(self):
         with self.assertRaises(SystemExit):

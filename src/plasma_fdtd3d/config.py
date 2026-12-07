@@ -31,10 +31,30 @@ AXIS_ASPECT_AUTO = (0.0, 0.0)
 FIELD_COMPONENTS = ("Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz")
 
 
+def _search_config_dir(filename):
+    """Все файлы ``filename`` в ``configs/``, кроме машин (``configs/machines/``)."""
+    return sorted(p for p in CONFIG_DIR.rglob(filename)
+                  if MACHINE_DIR not in p.parents)
+
+
 def resolve_config_path(name):
-    """Преобразует имя конфига в путь внутри ``configs/`` (с расширением .toml)."""
+    """Преобразует имя конфига в путь внутри ``configs/`` (с расширением .toml).
+
+    Имя может быть как полным путём относительно ``configs/``
+    (``box_2d/x_mode_2d_900x1600x1``), так и просто именем файла
+    (``x_mode_2d_900x1600x1``): во втором случае файл ищется по всем
+    подпапкам-связкам, кроме ``configs/machines/``. Совпадение имён в разных
+    связках — ошибка (нужен путь).
+    """
     filename = name if name.endswith(".toml") else f"{name}.toml"
-    return CONFIG_DIR / filename
+    direct = CONFIG_DIR / filename
+    if direct.is_file():
+        return direct
+    matches = _search_config_dir(filename)
+    if len(matches) > 1:
+        found = ", ".join(str(p.relative_to(CONFIG_DIR)) for p in matches)
+        raise ValueError(f"Неоднозначное имя конфигурации {name!r}: {found}")
+    return matches[0] if matches else direct
 
 
 def load_config(name):

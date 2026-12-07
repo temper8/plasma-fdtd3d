@@ -1,0 +1,10 @@
+# Изолинии ТРТ, O-мода, f = 85 ГГц. Отсечка O-моды: ne_O = (85/8.98)² = 8.96e19.
+[visualization]
+vmin = 0.0
+vmax = 0.0
+axis_aspect = [2, 1]
+contour_levels = [
+    { value = 3.3e19, color = "#1b9e77", label = "" },
+    { value = 6.0e19, color = "#7570b3", label = "" },
+    { value = 8.96e19, color = "#d95f02", label = "O-отсечка" },
+]

@@ -1,0 +1,40 @@
+# Связка trt_2d: 2D-прогон O-моды при 85 ГГц, внешний бокс.
+# Тот же физический бокс 36.0 x 24.0 см, что у 100-ГГц варианта, но при
+# f = 85 ГГц (lambda_0 = 3.527 мм, сетка 2040x1360). Отсечка O-моды
+# ne_O = 8.96e19 м^-3 лежит на x ≈ 10.4 см (rho ≈ 0.817).
+# Запуск: uv run pfdtd trt_2d/o_mode_2d_85ghz_2040x1360x1
+
+[include]
+machine = "default"
+geometry = "outboard"
+grid = "2040x1360"
+physics = "plasma_85"
+source = "omode"
+absorber = "strong"
+time = "85ghz"
+visualization = "plasma_85"
+compute = "default"
+logging = "default"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "O-мода, 2D, 85 ГГц: внешний бокс (ТРТ)"
+title = "O-мода, 2D, 85 ГГц: внешний бокс (ТРТ)"
+description = """
+Связка trt_2d. 2D-прогон O-моды (36.0 x 24.0 см, Nz = 1) при частоте
+зондирования 85 ГГц, внешний бокс. Поле ТРТ из [machine] + [geometry/outboard]:
+radial_sign = -1, R_start = R0 + a = 2.72 м, b0 ≈ 6.324 Тл, b0_grad = -1/R_start.
+Профиль ne(rho) — таблица из данных разряда ТРТ. Отсечка O-моды зависит только
+от плотности: ne_O = (85/8.98)² = 8.96e19 м^-3 (x ≈ 10.4 см, rho ≈ 0.817).
+Опорные параметры: R0 = 2.15 м, a = 0.57 м, B0 = 8 Тл, kappa = 1.8, delta = 0.4.
+"""
+tags = ["2d", "plasma", "physics", "o-mode"]

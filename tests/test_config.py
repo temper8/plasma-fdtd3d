@@ -321,14 +321,21 @@ class TestResolvePhysics(unittest.TestCase):
         self.assertNotIn("b0", cfg["physics"])
         self.assertNotIn("b0_grad", cfg["physics"])
         physics = config.resolve_physics(cfg)
-        self.assertAlmostEqual(physics["b0"], cfg["machine"]["B0"])
-        self.assertAlmostEqual(physics["b0_grad"], 1.0 / cfg["machine"]["R0"])
+        machine, r_start = cfg["machine"], cfg["geometry"]["R_start"]
+        self.assertAlmostEqual(physics["b0"], machine["B0"] * machine["R0"] / r_start)
+        self.assertAlmostEqual(physics["b0_grad"], 1.0 / r_start)
 
     def test_t15md_bundle_derives_field_from_machine(self):
         cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        machine, r_start = cfg["machine"], cfg["geometry"]["R_start"]
+        # Бокс у внешнего края: внешняя грань на границе шнура R0 + a (зазора нет),
+        # значит R_start = R0 + a − Lx, где Lx = Nx·dx.
+        dx = (2.99792458e8 / cfg["physics"]["freq"]) / cfg["physics"]["cells_per_wavelength"]
+        Lx = cfg["grid"]["Nx"] * dx
+        self.assertAlmostEqual(r_start + Lx, machine["R0"] + machine["a"], places=6)
         physics = config.resolve_physics(cfg)
-        self.assertAlmostEqual(physics["b0"], cfg["machine"]["B0"])
-        self.assertAlmostEqual(physics["b0_grad"], 1.0 / cfg["machine"]["R0"])
+        self.assertAlmostEqual(physics["b0"], machine["B0"] * machine["R0"] / r_start)
+        self.assertAlmostEqual(physics["b0_grad"], 1.0 / r_start)
 
     def test_missing_machine_raises(self):
         with self.assertRaises(FileNotFoundError):

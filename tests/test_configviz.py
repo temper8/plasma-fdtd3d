@@ -195,7 +195,8 @@ class TestMachineGeometryLabels(unittest.TestCase):
         self.addCleanup(fig.clear)
         summary = "\n".join(t.get_text() for ax in fig.axes for t in ax.texts)
         self.assertIn("Установка    : R0=1.48 м, B0=2 Тл", summary)
-        self.assertIn("Геометрия    : R_start = 1.48 м, Z_start = 0 м", summary)
+        r_start = cfg["geometry"]["R_start"]
+        self.assertIn(f"Геометрия    : R_start = {r_start:g} м, Z_start = 0 м", summary)
         self.assertNotIn("Установка    : —", summary)
 
 
@@ -218,6 +219,21 @@ class TestGeometryPanel(unittest.TestCase):
         self.assertIn("граница плазмы", labels)
         self.assertIn("магнитная ось", labels)
         FigureCanvasAgg(fig)
+
+    def test_box_sits_at_outboard_edge(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        fig = configviz.build_geometry_figure(cfg, "Плазма")
+        self.addCleanup(fig.clear)
+        boxes = [p for ax in fig.axes for p in ax.patches
+                 if isinstance(p, configviz.Rectangle)]
+        self.assertEqual(len(boxes), 1)
+        box = boxes[0]
+        machine = cfg["machine"]
+        physics = config.resolve_physics(cfg)
+        dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
+        Lx = cfg["grid"]["Nx"] * dx
+        self.assertAlmostEqual(box.get_x() + box.get_width(),
+                               machine["R0"] + machine["a"], places=6)
 
     def test_geometry_without_machine_is_stub(self):
         cfg = config.load_config("box_3d/nano")

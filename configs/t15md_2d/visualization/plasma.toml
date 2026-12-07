@@ -1,0 +1,13 @@
+# Полный набор изолиний (для полного профиля плотности).
+[visualization]
+vmin = 0.0
+vmax = 0.0
+axis_aspect = [2, 1]
+contour_levels = [
+    { value = 3.0e18, color = "#1b9e77", label = "R-отсечка X-моды" },
+    { value = 1.0e19, color = "#7570b3", label = "" },
+    { value = 2.0e19, color = "#e6ab02", label = "" },
+    { value = 3.0e19, color = "#66a61e", label = "" },
+    { value = 4.46e19, color = "#d95f02", label = "O-отсечка" },
+    { value = 8.63e19, color = "#e7298a", label = "L-отсечка X-моды" },
+]

@@ -376,6 +376,40 @@ class TestResolvePhysics(unittest.TestCase):
             for key in ("R0", "a", "B0", "kappa", "delta"):
                 self.assertIn(key, machine, f"{name}: нет ключа {key}")
 
+    def test_machine_exposes_section_and_box(self):
+        """[machine]+[geometry] пробрасывают форму сечения и привязку бокса (этап B)."""
+        cfg = {"physics": {},
+               "machine": {"R0": 2.15, "a": 0.57, "B0": 8.0,
+                           "kappa": 1.8, "delta": 0.4},
+               "geometry": {"R_start": 2.72, "radial_sign": -1,
+                            "Z_start": 0.0, "poloidal_tilt_deg": 0.0}}
+        physics = config.resolve_physics(cfg)
+        self.assertEqual(physics["R0"], 2.15)
+        self.assertEqual(physics["a"], 0.57)
+        self.assertEqual(physics["kappa"], 1.8)
+        self.assertEqual(physics["delta"], 0.4)
+        self.assertEqual(physics["R_start"], 2.72)
+        self.assertEqual(physics["radial_sign"], -1)
+        self.assertEqual(physics["Z_start"], 0.0)
+        self.assertEqual(physics["poloidal_tilt_deg"], 0.0)
+
+    def test_partial_machine_omits_section(self):
+        """Частичный [machine] без a/kappa/delta не падает; привязка — от R0."""
+        physics = config.resolve_physics(
+            {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0}})
+        self.assertNotIn("a", physics)
+        self.assertNotIn("kappa", physics)
+        self.assertEqual(physics["R0"], 1.48)
+        self.assertEqual(physics["R_start"], 1.48)
+        self.assertEqual(physics["radial_sign"], 1)
+
+    def test_explicit_physics_overrides_section(self):
+        """Явный ключ [physics] перекрывает выведенную форму сечения."""
+        physics = config.resolve_physics(
+            {"physics": {"a": 0.9},
+             "machine": {"R0": 2.15, "a": 0.57, "B0": 8.0}})
+        self.assertEqual(physics["a"], 0.9)
+
     def test_x_mode_3d_300x200x200_field_matches_machine(self):
         """Поле x_mode_3d_300x200x200 задано явно и совпадает со значениями установки t15md."""
         cfg = config.load_config("x_mode_3d_300x200x200")

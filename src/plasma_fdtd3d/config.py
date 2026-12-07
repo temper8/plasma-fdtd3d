@@ -359,6 +359,12 @@ def resolve_physics(cfg):
     Ключи ``poloidal_tilt_deg`` и ``toroidal_angle_deg`` — заглушки под будущий
     поворот осей, пока не влияют на расчёт. Без ``[geometry]`` якорь — ``R0``
     (``b0_grad = 1/R0``). ``[geometry]`` требует ``[machine]``.
+
+    В результат пробрасываются также ``R0``, ``a``, ``kappa``, ``delta`` из
+    ``[machine]`` и ``R_start``, ``Z_start``, ``radial_sign``,
+    ``poloidal_tilt_deg`` из ``[geometry]`` — вход для профилей по метке потока
+    (этап B); ядро по-прежнему читает только ``[physics]``. Явные ключи
+    ``[physics]`` перекрывают выведенные.
     """
     physics = dict(cfg.get("physics", {}))
     geometry = cfg.get("geometry")
@@ -387,6 +393,18 @@ def resolve_physics(cfg):
             raise ValueError("[geometry].radial_sign должен быть +1 или -1")
     derived = {"b0": machine["B0"] * machine["R0"] / r_start,
                "b0_grad": sign / r_start}
+    # Форма сечения и привязка бокса — для профилей по метке потока (этап B).
+    # Явные ключи [physics] перекрывают выведенные. Частичные [machine] (без
+    # a/kappa/delta) допустимы: добавляем только присутствующие ключи.
+    for key in ("a", "kappa", "delta"):
+        if key in machine:
+            derived[key] = machine[key]
+    derived["R0"] = machine["R0"]
+    derived["R_start"] = r_start
+    derived["radial_sign"] = sign
+    if geometry is not None:
+        derived["Z_start"] = geometry.get("Z_start", 0.0)
+        derived["poloidal_tilt_deg"] = geometry.get("poloidal_tilt_deg", 0.0)
     return {**derived, **physics}
 
 

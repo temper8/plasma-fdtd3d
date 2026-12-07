@@ -201,6 +201,52 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(config.parse_args(["smoke", "--gpu", "3"]).gpu, 3)
 
 
+class TestAddressSelection(unittest.TestCase):
+    """Двухуровневый выбор конфига: связка → прогон."""
+
+    def test_grouped_configs_covers_all_bundle_runs(self):
+        groups = config.grouped_configs()
+        setups = [s for s, _ in groups]
+        self.assertEqual(setups, sorted(setups))
+        for setup, runs in groups:
+            self.assertTrue(runs)
+            self.assertEqual(runs, sorted(runs))
+            for run in runs:
+                self.assertIn(f"{setup}/{run}", config.available_configs())
+        bundled = [n for n in config.available_configs() if "/" in n]
+        self.assertEqual(sum(len(runs) for _, runs in groups), len(bundled))
+
+    def test_grouped_configs_has_known_setups(self):
+        groups = dict(config.grouped_configs())
+        for setup in ("box_2d", "box_3d", "t15md_2d"):
+            self.assertIn(setup, groups)
+        self.assertIn("x_mode_2d_900x1600x1", groups["box_2d"])
+        self.assertIn("x_mode_2d_900x1600x1", groups["t15md_2d"])
+
+    def test_split_address(self):
+        self.assertEqual(config.split_address("box_2d/nano"), ("box_2d", "nano"))
+        self.assertEqual(config.split_address("nano"), (None, "nano"))
+
+    def test_select_address_full_address(self):
+        self.assertEqual(config.select_address("t15md_2d/x_mode_2d_900x1600x1"),
+                         ("t15md_2d", "x_mode_2d_900x1600x1"))
+
+    def test_select_address_bare_unique_run(self):
+        self.assertEqual(config.select_address("smoke"), ("box_3d", "smoke"))
+
+    def test_select_address_ambiguous_bare_run_picks_first_setup(self):
+        setup, run = config.select_address("x_mode_2d_900x1600x1")
+        self.assertEqual(run, "x_mode_2d_900x1600x1")
+        self.assertIn("x_mode_2d_900x1600x1", dict(config.grouped_configs())[setup])
+
+    def test_select_address_unknown_falls_back_to_first(self):
+        first_setup, first_runs = config.grouped_configs()[0]
+        expected = (first_setup, first_runs[0])
+        self.assertEqual(config.select_address(), expected)
+        self.assertEqual(config.select_address("__nope__"), expected)
+        self.assertEqual(config.select_address("__nope__/__nope__"), expected)
+
+
 class TestResolvePhysics(unittest.TestCase):
     def test_without_tokamak_is_identity(self):
         cfg = config.load_config("nano")

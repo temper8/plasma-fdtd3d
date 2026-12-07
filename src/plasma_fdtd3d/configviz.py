@@ -7,8 +7,9 @@
 Строит дашборд: схему расчётного бокса, профиль плотности с отсечками O- и
 X-мод, профиль ``B0(x)``, профиль пучка, поглотитель (штриховка либо тепловая
 карта — по чекбоксу) и текстовую сводку параметров. Рисуется по разрешённой
-физике (с учётом ``[tokamak]``), т.е.
-совпадает с тем, что реально пойдёт в расчёт.
+физике (с учётом ``[machine]`` / ``[geometry]`` / ``[tokamak]``), т.е.
+совпадает с тем, что реально пойдёт в расчёт. Конфиг выбирается двумя
+списками: сначала связка, затем прогон внутри неё.
 """
 
 import argparse
@@ -19,8 +20,9 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
-from .config import (available_configs, contour_levels, load_config,
-                     meta, resolve_config_path, resolve_physics)
+from .config import (available_configs, contour_levels, grouped_configs,
+                     load_config, meta, resolve_config_path, resolve_physics,
+                     select_address)
 from .plasma import E_CHARGE, EPS0, M_E, prepare
 
 C = 2.99792458e8
@@ -368,13 +370,21 @@ class ConfigViewer:
 
         top = tk.Frame(self.root)
         top.pack(side=tk.TOP, fill=tk.X)
-        tk.Label(top, text="Конфигурация:").pack(side=tk.LEFT, padx=(6, 2))
-        names = _available_configs()
-        self._var = tk.StringVar(value=config_name if config_name in names
-                                 else (names[0] if names else config_name))
-        combo = ttk.Combobox(top, textvariable=self._var, values=names, state="readonly", width=18)
-        combo.pack(side=tk.LEFT)
-        combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
+        self._groups = grouped_configs()
+        setup0, run0 = select_address(config_name)
+        tk.Label(top, text="Модель:").pack(side=tk.LEFT, padx=(6, 2))
+        self._setup_var = tk.StringVar(value=setup0)
+        setup_combo = ttk.Combobox(top, textvariable=self._setup_var, state="readonly",
+                                   width=14, values=[s for s, _ in self._groups])
+        setup_combo.pack(side=tk.LEFT)
+        setup_combo.bind("<<ComboboxSelected>>", lambda _e: self._on_setup())
+        tk.Label(top, text="Прогон:").pack(side=tk.LEFT, padx=(6, 2))
+        self._run_var = tk.StringVar(value=run0)
+        self._run_combo = ttk.Combobox(top, textvariable=self._run_var,
+                                       state="readonly", width=28,
+                                       values=self._runs_of(setup0))
+        self._run_combo.pack(side=tk.LEFT)
+        self._run_combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
         tk.Button(top, text="Обновить", command=self.load).pack(side=tk.LEFT, padx=6)
         self._heatmap_var = tk.BooleanVar(value=False)
         tk.Checkbutton(top, text="Поглотитель тепловой картой",
@@ -389,8 +399,20 @@ class ConfigViewer:
 
         self.load()
 
+    def _runs_of(self, setup):
+        for name, runs in self._groups:
+            if name == setup:
+                return runs
+        return []
+
+    def _on_setup(self):
+        runs = self._runs_of(self._setup_var.get())
+        self._run_combo.configure(values=runs)
+        self._run_var.set(runs[0] if runs else "")
+        self.load()
+
     def load(self):
-        name = self._var.get()
+        name = f"{self._setup_var.get()}/{self._run_var.get()}"
         try:
             cfg = load_config(name)
         except FileNotFoundError as exc:

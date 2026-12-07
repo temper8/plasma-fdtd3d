@@ -38,7 +38,8 @@ import time
 import numpy as np
 from matplotlib.figure import Figure
 
-from .config import available_configs, load_config, meta
+from .config import (available_configs, grouped_configs, load_config, meta,
+                     select_address, split_address)
 from .plasma import prepare
 from .simulation import Simulation
 from .visualization import (_axes, _beam_axis, _draw_density_contours,
@@ -104,6 +105,7 @@ class LiveViewer:
         self.root = tk.Tk()
         self.root.title("pfdtd-live — расчёт в реальном времени")
 
+        self._start_config = config_name
         self._build_controls(ttk)
 
         self._fig = Figure(figsize=(9.0, 5.0), constrained_layout=False)
@@ -118,11 +120,9 @@ class LiveViewer:
 
         self.root.bind("<Configure>", self._on_configure)
 
-        names = self._available_configs()
-        if config_name is None and names:
-            config_name = names[0]
-        if config_name:
-            self.load_config(config_name)
+        setup0, run0 = select_address(self._start_config)
+        if setup0:
+            self.load_config(f"{setup0}/{run0}")
 
     # --- Панель управления -------------------------------------------------
     def _build_controls(self, ttk):
@@ -130,16 +130,28 @@ class LiveViewer:
         bar = tk.Frame(self.root)
         bar.pack(side=tk.TOP, fill=tk.X)
 
-        # Выбор конфига
+        # Выбор конфига: сначала связка, затем прогон внутри неё
         row = tk.Frame(bar)
         row.pack(side=tk.TOP, fill=tk.X, padx=6, pady=(4, 2))
-        tk.Label(row, text="Конфигурация:").pack(side=tk.LEFT)
-        self._config_var = tk.StringVar()
-        combo = ttk.Combobox(row, textvariable=self._config_var, state="readonly",
-                             width=28, values=self._available_configs())
-        combo.pack(side=tk.LEFT, padx=4)
-        combo.bind("<<ComboboxSelected>>",
-                   lambda _e: self.load_config(self._config_var.get()))
+        self._groups = grouped_configs()
+        setup0, run0 = select_address(self._start_config)
+        tk.Label(row, text="Модель:").pack(side=tk.LEFT)
+        self._setup_var = tk.StringVar(value=setup0)
+        setup_combo = ttk.Combobox(row, textvariable=self._setup_var,
+                                   state="readonly", width=14,
+                                   values=[s for s, _ in self._groups])
+        setup_combo.pack(side=tk.LEFT, padx=4)
+        setup_combo.bind("<<ComboboxSelected>>", lambda _e: self._on_setup())
+        tk.Label(row, text="Прогон:").pack(side=tk.LEFT)
+        self._run_var = tk.StringVar(value=run0)
+        self._run_combo = ttk.Combobox(row, textvariable=self._run_var,
+                                       state="readonly", width=24,
+                                       values=self._runs_of(setup0))
+        self._run_combo.pack(side=tk.LEFT, padx=4)
+        self._run_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _e: self.load_config(
+                f"{self._setup_var.get()}/{self._run_var.get()}"))
 
         # Кнопки прогона
         self._run_btn = tk.Button(row, text="▶", width=3, command=self.toggle_run)
@@ -255,6 +267,19 @@ class LiveViewer:
             self._blit_dynamic()
 
     # --- Загрузка и пересборка --------------------------------------------
+    def _runs_of(self, setup):
+        for name, runs in self._groups:
+            if name == setup:
+                return runs
+        return []
+
+    def _on_setup(self):
+        runs = self._runs_of(self._setup_var.get())
+        self._run_combo.configure(values=runs)
+        self._run_var.set(runs[0] if runs else "")
+        if runs:
+            self.load_config(f"{self._setup_var.get()}/{runs[0]}")
+
     def load_config(self, name):
         self.running = False
         if self._after_id is not None:
@@ -270,7 +295,11 @@ class LiveViewer:
 
         self.cfg = cfg
         self.current_config = name
-        self._config_var.set(name)
+        setup, run = split_address(name)
+        if setup is not None:
+            self._setup_var.set(setup)
+            self._run_combo.configure(values=self._runs_of(setup))
+            self._run_var.set(run)
         self.params = prepare(cfg)
 
         # Сбрасываем поля и метрики: тот же конфиг с нуля

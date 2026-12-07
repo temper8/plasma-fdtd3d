@@ -107,6 +107,56 @@ def available_configs():
     return sorted(names)
 
 
+def grouped_configs():
+    """Связки и их прогоны для двухуровневого выбора конфига.
+
+    Возвращает список ``(связка, [имена прогонов])``, отсортированный по
+    связке; прогоны внутри связки отсортированы. Плоские имена (без ``/``) в
+    список не входят.
+    """
+    groups = {}
+    for name in available_configs():
+        if "/" in name:
+            setup, run = name.split("/", 1)
+            groups.setdefault(setup, []).append(run)
+    return [(setup, groups[setup]) for setup in sorted(groups)]
+
+
+def split_address(address):
+    """Разбирает адрес ``<связка>/<прогон>``.
+
+    Возвращает ``(связка, прогон)``; для голого имени связка — ``None``.
+    """
+    if "/" in address:
+        setup, run = address.split("/", 1)
+        return setup, run
+    return None, address
+
+
+def select_address(address=None):
+    """Стартовая пара ``(связка, прогон)`` для двухуровневого выбора.
+
+    Принимает ``<связка>/<прогон>``, голое имя прогона или ``None``.
+    Неизвестные и неоднозначные имена заменяются первым доступным; при
+    отсутствии прогонов возвращает ``("", "")``.
+    """
+    groups = grouped_configs()
+    if not groups:
+        return "", ""
+    if address:
+        setup, run = split_address(address)
+        if setup is not None:
+            for s, runs in groups:
+                if s == setup:
+                    return setup, run if run in runs else (runs[0] if runs else "")
+            return groups[0][0], groups[0][1][0] if groups[0][1] else ""
+        for s, runs in groups:
+            if run in runs:
+                return s, run
+    setup, runs = groups[0]
+    return setup, runs[0] if runs else ""
+
+
 def _assemble_run(path, run_cfg):
     """Собирает прогон: секции групп из ``[include]`` + ``[output]``/``[meta]``.
 

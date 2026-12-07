@@ -358,6 +358,7 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 ├── docs/              # документация по коду (+ history/ — закрытые вехи)
 ├── tests/             # автотесты (unittest)
 ├── output/            # результаты расчётов (не коммитится)
+├── CHANGELOG.md       # история релизов (версия в pyproject.toml)
 └── README.md
 ```
 

@@ -345,6 +345,8 @@ GUI-бэкендом `unittest discover` открывает окна и трат
 │   ├── box_3d/          # объёмные боксы: те же группы + runs/
 │   ├── t15md_2d/        # связка Т-15МД: группы + machine/ + geometry/ + runs/
 │   ├── t15md_3d/
+│   ├── trt_2d/          # связка ТРТ: группы + machine/ + geometry/ + runs/
+│   ├── trt_3d/
 │   ├── globus_m2_2d/
 │   ├── globus_m2_3d/
 │   ├── ft2_2d/

@@ -1,0 +1,5 @@
+# Усиленный PML (по умолчанию): отражение ~6.5e-3 при pw = 20.
+# См. docs/history/absorber-tuning.md.
+[absorber]
+pml_width = [20, 20, 0]   # толщина [x, y, z], ячеек (0 = периодическая ось)
+damping = 0.3

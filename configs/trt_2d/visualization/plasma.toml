@@ -1,0 +1,14 @@
+# Изолинии ТРТ: f = 100 ГГц, B0 = 8 Тл (f_ce = 224 ГГц > f).
+# ne_отсечки = (f/8.98)² · (1 ± f_ce/f):
+#   O-отсечка          = 1.24e20 м^-3
+#   X-мода, R-отсечка  = 4.02e20 м^-3
+#   L-отсечка           не существует (1 - f_ce/f < 0)
+[visualization]
+vmin = 0.0
+vmax = 0.0
+axis_aspect = [2, 1]
+contour_levels = [
+    { value = 1.24e20, color = "#d95f02", label = "O-отсечка" },
+    { value = 2.0e20, color = "#7570b3", label = "" },
+    { value = 4.02e20, color = "#1b9e77", label = "X-мода, R-отсечка" },
+]

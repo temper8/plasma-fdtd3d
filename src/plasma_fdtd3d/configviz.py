@@ -270,18 +270,28 @@ def _draw_plasma_geometry(ax, cfg):
     ax.legend(fontsize=8, loc="upper right")
 
 
-def draw_geometry(fig, cfg, variant=GEOMETRY_VARIANTS[0], config_label=""):
+def draw_geometry(fig, cfg, variant=GEOMETRY_VARIANTS[0], config_label="",
+                  with_summary=False, params=None):
     """Рисует полоидальное сечение установки в существующую ``fig`` (очищая её).
 
     Реализован вариант ``GEOMETRY_VARIANTS[0]`` («Плазма»): граница плазмы
     (Миллер), магнитная ось и рамка бокса по ``[geometry]`` + ``[grid]``.
     Остальные варианты — заглушки; конфиг без ``[machine]`` тоже даёт заглушку.
+    При ``with_summary=True`` справа добавляется текстовая сводка (как на прежней
+    вкладке «Сводка»); ``params`` — заранее посчитанный ``prepare()``, чтобы не
+    считать дважды.
     """
     fig.clear()
     tail = meta(cfg)["title"] or config_label
     head = f"Геометрия: {variant}"
     fig.suptitle(f"{head} — {tail}" if tail else head, fontsize=13)
-    ax = fig.add_subplot(111)
+    if with_summary:
+        gs = fig.add_gridspec(1, 2, width_ratios=[1.15, 1])
+        ax = fig.add_subplot(gs[0, 0])
+        ax_sum = fig.add_subplot(gs[0, 1])
+    else:
+        ax = fig.add_subplot(111)
+        ax_sum = None
     if variant != GEOMETRY_VARIANTS[0]:
         _draw_geometry_stub(
             ax, f"«{variant}» — заглушка: что рисовать, решим позже")
@@ -290,6 +300,10 @@ def draw_geometry(fig, cfg, variant=GEOMETRY_VARIANTS[0], config_label=""):
             ax, "Нет установки: в конфиге нет секции [machine]")
     else:
         _draw_plasma_geometry(ax, cfg)
+    if ax_sum is not None:
+        if params is None:
+            params = prepare(cfg)
+        _panel_summary(ax_sum, cfg, SimpleNamespace(params=params), config_label, False)
     return fig
 
 
@@ -512,9 +526,11 @@ def draw_source(fig, cfg, config_label="", params=None):
 
 
 def draw_schematics(fig, cfg, config_label="", show_absorber_heatmap=False, params=None):
-    """Вкладка «Схемы»: бокс X–Z и X–Y с поглотителем и осью пучка."""
-    return draw_config(fig, cfg, config_label, panels=("box_xz", "box_xy"), cols=2,
-                       suptitle=_tab_suptitle(cfg, config_label, "Схемы бокса"),
+    """Вкладка «Схемы»: бокс X–Z, X–Y и профиль пучка источника."""
+    return draw_config(fig, cfg, config_label,
+                       panels=("box_xz", "box_xy", "source"), cols=3,
+                       suptitle=_tab_suptitle(cfg, config_label,
+                                              "Схемы бокса и источник"),
                        show_absorber_heatmap=show_absorber_heatmap, params=params)
 
 
@@ -548,7 +564,7 @@ def build_source_figure(cfg, config_label=""):
 
 def build_schematics_figure(cfg, config_label="", show_absorber_heatmap=False):
     """Создаёт фигуру вкладки «Схемы» без GUI."""
-    fig = Figure(figsize=(12, 6), constrained_layout=True)
+    fig = Figure(figsize=(16, 6), constrained_layout=True)
     draw_schematics(fig, cfg, config_label, show_absorber_heatmap=show_absorber_heatmap)
     return fig
 
@@ -560,10 +576,12 @@ def build_summary_figure(cfg, config_label=""):
     return fig
 
 
-def build_geometry_figure(cfg, variant=GEOMETRY_VARIANTS[0], config_label=""):
+def build_geometry_figure(cfg, variant=GEOMETRY_VARIANTS[0], config_label="",
+                          with_summary=False):
     """Создаёт фигуру геометрии без GUI (для тестов/сохранения)."""
-    fig = Figure(figsize=(9, 9), constrained_layout=True)
-    draw_geometry(fig, cfg, variant, config_label)
+    fig = Figure(figsize=(14, 8) if with_summary else (9, 9),
+                 constrained_layout=True)
+    draw_geometry(fig, cfg, variant, config_label, with_summary=with_summary)
     return fig
 
 
@@ -651,21 +669,15 @@ class ConfigViewer:
         notebook = ttk.Notebook(self.root)
         notebook.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
-        # Вкладки по физике: профили, источник, схемы, сводка
+        # Вкладки по физике: профили, схемы (с источником), геометрия (со сводкой)
         self._profiles_fig = Figure(figsize=(15, 9), constrained_layout=True)
         self._profiles_canvas = self._add_figure_tab(notebook, "Профили",
                                                      self._profiles_fig)
-        self._source_fig = Figure(figsize=(15, 9), constrained_layout=True)
-        self._source_canvas = self._add_figure_tab(notebook, "Источник",
-                                                   self._source_fig)
         self._schematics_fig = Figure(figsize=(15, 9), constrained_layout=True)
         self._schematics_canvas = self._add_figure_tab(notebook, "Схемы",
                                                        self._schematics_fig)
-        self._summary_fig = Figure(figsize=(15, 9), constrained_layout=True)
-        self._summary_canvas = self._add_figure_tab(notebook, "Сводка",
-                                                    self._summary_fig)
 
-        # Вкладка «Геометрия» — полоидальное сечение установки (R–Z)
+        # Вкладка «Геометрия» — полоидальное сечение установки (R–Z) со сводкой
         geom_tab = tk.Frame(notebook)
         notebook.add(geom_tab, text="Геометрия")
         geom_bar = tk.Frame(geom_tab)
@@ -735,14 +747,11 @@ class ConfigViewer:
         params = prepare(cfg)  # считается один раз на все вкладки
         draw_profiles(self._profiles_fig, cfg, name, params=params)
         self._profiles_canvas.draw()
-        draw_source(self._source_fig, cfg, name, params=params)
-        self._source_canvas.draw()
         draw_schematics(self._schematics_fig, cfg, name,
                         show_absorber_heatmap=self._heatmap_var.get(), params=params)
         self._schematics_canvas.draw()
-        draw_summary(self._summary_fig, cfg, name, params=params)
-        self._summary_canvas.draw()
-        draw_geometry(self._geom_fig, cfg, self._geom_var.get(), name)
+        draw_geometry(self._geom_fig, cfg, self._geom_var.get(), name,
+                      with_summary=True, params=params)
         self._geom_canvas.draw()
         self._config_text.configure(state="normal")
         self._config_text.delete("1.0", "end")

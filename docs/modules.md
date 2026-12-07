@@ -209,24 +209,25 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `_machine_label(cfg) -> str` | Подпись установки для сводки: параметры `R0`/`B0` из `[machine]`, иначе имя из `[tokamak]`, иначе `—`. |
 | `_geometry_label(cfg) -> str \| None` | Подпись привязки бокса из `[geometry]` (`R_start`/`Z_start`) или `None`, если секции нет. |
 | `miller_boundary(machine, n=361) -> (R, Z)` | Граница плазмы по Миллеру: `R = R0 + a·cos(θ + asin(δ)·sin θ)`, `Z = κ·a·sin θ`. |
-| `draw_geometry(fig, cfg, variant=…, config_label="")` | Рисует полоидальное сечение (`R–Z`, м) в готовую `Figure`: граница плазмы, магнитная ось, рамка бокса; прочие варианты и конфиг без `[machine]` — заглушки. |
-| `build_geometry_figure(cfg, variant=…, config_label="") -> Figure` | Новая фигура геометрии без GUI (для тестов/сохранения PNG). |
+| `draw_geometry(fig, cfg, variant=…, config_label="", with_summary=False, params=None)` | Рисует полоидальное сечение (`R–Z`, м) в готовую `Figure`: граница плазмы, магнитная ось, рамка бокса; прочие варианты и конфиг без `[machine]` — заглушки. При `with_summary=True` справа добавляет текстовую сводку. |
+| `build_geometry_figure(cfg, variant=…, config_label="", with_summary=False) -> Figure` | Новая фигура геометрии без GUI (для тестов/сохранения PNG). |
 | `PANEL_ORDER` | Порядок панелей общего дашборда 2×3: `box_xz`, `ne`, `b0`, `source`, `box_xy`, `summary`. |
 | `_field_data(cfg, params=None) -> namespace` | Общие для панелей массивы и скаляры (`params`, `physics`, `dx`, `x/y/z`, `ne`, `B0x`, отсечки); `prepare()` вызывается, если `params` не передан. |
 | `_panel_box_xz/_panel_box_xy/_panel_ne/_panel_b0/_panel_source/_panel_summary` | Отрисовка одной панели в готовые оси (единая подпись `(ax, cfg, d, config_label, show_absorber_heatmap)`). |
 | `draw_config(fig, cfg, config_label="", show_absorber_heatmap=False, panels=None, cols=3, suptitle=None, params=None)` | Рисует выбранные панели в готовую `Figure`; по умолчанию все шесть в сетке 2×3 (прежний дашборд). |
-| `draw_profiles/draw_source/draw_schematics/draw_summary(fig, cfg, config_label="", …, params=None)` | Вкладки по физике: профили (`ne`, `B0_z`), источник, схемы (обе, с поглотителем), сводка. |
+| `draw_profiles/draw_source/draw_schematics/draw_summary(fig, cfg, config_label="", …, params=None)` | Вкладки по физике: профили (`ne`, `B0_z`), источник, схемы (бокс X–Z, X–Y и источник, с поглотителем), сводка. |
 | `build_figure(cfg, config_label="", show_absorber_heatmap=False) -> Figure` | Общая фигура 2×3 без GUI (для тестов/сохранения PNG). |
 | `build_profiles_figure/build_source_figure/build_schematics_figure/build_summary_figure(cfg, …) -> Figure` | Фигуры вкладок без GUI (для тестов/сохранения PNG). |
 | `config_dump(cfg) -> str` | Собранный конфиг (после `[include]`) текстом TOML; `_toml_value` сериализует скаляры, массивы и инлайн-таблицы. |
-| `ConfigViewer(name)` | Приложение Tkinter: два списка выбора конфига (модель → прогон), кнопка «Обновить», чекбокс «Поглотитель тепловой картой», вкладки «Профили», «Источник», «Схемы», «Сводка», «Геометрия» (со списком вариантов), «Разряд» (заглушка) и «Конфиг» (текст TOML), встроенные фигуры и панели навигации. |
+| `ConfigViewer(name)` | Приложение Tkinter: два списка выбора конфига (модель → прогон), кнопка «Обновить», чекбокс «Поглотитель тепловой картой», вкладки «Профили», «Схемы» (с источником), «Геометрия» (со сводкой и списком вариантов), «Разряд» (заглушка) и «Конфиг» (текст TOML), встроенные фигуры и панели навигации. |
 | `main(argv=None)` | Точка входа `pfdtd-viz [config]`. |
 
 Панели сгруппированы по вкладкам по физике: «Профили» (профили `ne(x)` и
-`B0_z(x)`), «Источник» (`src_profile(y,z)`), «Схемы» (бокс X–Z и X–Y),
-«Сводка» (текстовые параметры). Общий дашборд 2×3 (`draw_config`/`build_figure`)
-собирает все шесть панелей и сохранён для совместимости; вкладки вызывают
-`draw_config` с подмножеством `panels` и своим заголовком. В сводку идут строки
+`B0_z(x)`), «Схемы» (бокс X–Z, бокс X–Y и профиль пучка `src_profile(y,z)`),
+«Геометрия» (сечение `R–Z` плюс текстовая сводка справа). Общий дашборд 2×3
+(`draw_config`/`build_figure`) собирает все шесть панелей и сохранён для
+совместимости; вкладки вызывают `draw_config` с подмножеством `panels` и своим
+заголовком (геометрия — отдельно, `draw_geometry`). В сводку идут строки
 «Установка» (параметры `[machine]` или имя `[tokamak]`) и, при наличии секции,
 «Геометрия» (`R_start`/`Z_start`). Поглотитель на схемах рисуется штриховкой,
 либо тепловой картой маски (через `show_absorber_heatmap=True`; в GUI —
@@ -244,6 +245,8 @@ damping_mask, src_profile, src_cos, src_sin`.
 ось и рамка бокса (`[geometry]` + `[grid]`; без `[geometry]` — от `R0`). Рисунок
 выбирается списком «Вариант:» (`GEOMETRY_VARIANTS`); пока реализован только
 «Плазма», остальные варианты и конфиг без `[machine]` дают заглушку-сообщение.
+Справа (`with_summary=True`) выводится текстовая сводка — та же, что была на
+прежней вкладке «Сводка».
 Кривые отсечек берут цвет и подпись из `contour_levels`, если уровень совпал с
 плотностью отсечки: так один и тот же уровень выглядит одинаково в дашборде и
 на полевых графиках.

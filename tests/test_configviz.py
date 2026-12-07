@@ -235,6 +235,16 @@ class TestGeometryPanel(unittest.TestCase):
         self.assertIn("заглушка", texts)
         self.assertIn(variant, fig.get_suptitle())
 
+    def test_geometry_with_summary(self):
+        label = "t15md_2d/x_mode_2d_900x1600x1"
+        cfg = config.load_config(label)
+        fig = configviz.build_geometry_figure(cfg, "Плазма", label, with_summary=True)
+        self.addCleanup(fig.clear)
+        labels = [line.get_label() for ax in fig.axes for line in ax.get_lines()]
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("граница плазмы", labels)
+        self.assertIn("Конфигурация : " + label, texts)
+
 
 class TestTabs(unittest.TestCase):
     """Вкладки по физике и дамп собранного конфига."""
@@ -262,6 +272,8 @@ class TestTabs(unittest.TestCase):
         boxes = [ax for ax in fig.axes if ax.get_title().startswith("Схема бокса")]
         self.assertEqual(len(boxes), 2)
         self.assertTrue(all(ax.images for ax in boxes))
+        self.assertTrue(any(ax.get_title().startswith("Пучок источника")
+                            for ax in fig.axes))
 
     def test_summary_tab(self):
         fig = configviz.build_summary_figure(config.load_config("nano"), "nano")

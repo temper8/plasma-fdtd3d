@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from plasma_fdtd3d import config
-from plasma_fdtd3d.plasma import prepare
+from plasma_fdtd3d.plasma import _ne_from_flux, prepare
 
 C = 2.99792458e8
 
@@ -124,6 +124,86 @@ class TestPrepare(unittest.TestCase):
         params = prepare(cfg)
         self.assertTrue(np.isfinite(params.Oz).all())
         self.assertEqual(params.Nx, base["grid"]["Nx"])
+
+
+class TestFluxProfile(unittest.TestCase):
+    """Профиль ne(rho) по метке потока (этап B)."""
+
+    TABLE = {"ne_rho": [0.0, 0.5, 1.0],
+             "ne_values": [2.0e20, 1.0e20, 3.0e19]}
+
+    def _physics(self, **over):
+        base = dict(R0=2.0, a=0.5, kappa=1.0, Z_start=0.0,
+                    R_start=2.5, radial_sign=-1, **self.TABLE)
+        base.update(over)
+        return base
+
+    def _ne(self, physics, x, y=0.0):
+        X = np.array([[[x]]], dtype=np.float64)
+        Y = np.array([[[y]]], dtype=np.float64)
+        return float(_ne_from_flux(physics, X, Y)[0, 0, 0])
+
+    def test_lcfs_both_boards(self):
+        # x = 0 (LCFS) на обоих бортах: rho = 1, ne = край таблицы
+        self.assertAlmostEqual(
+            self._ne(self._physics(R_start=2.5, radial_sign=-1), 0.0), 3.0e19)
+        self.assertAlmostEqual(
+            self._ne(self._physics(R_start=1.5, radial_sign=1), 0.0), 3.0e19)
+
+    def test_lcfs_decimal_machine(self):
+        # значения как у ТРТ (R0=2.15, a=0.57): x = 0 на LCFS не должно
+        # проваливаться в вакуум из-за округления (R0+a)/a.
+        p = self._physics(R0=2.15, a=0.57, R_start=2.72, radial_sign=-1,
+                          ne_values=[1.42e20, 7.0e19, 3.3e19])
+        self.assertAlmostEqual(self._ne(p, 0.0), 3.3e19)
+
+    def test_table_interpolation(self):
+        # на середине таблицы (rho = 0.5) ровно среднее значение
+        self.assertAlmostEqual(self._ne(self._physics(), 0.25), 1.0e20)
+
+    def test_vacuum_beyond_lcfs(self):
+        # rho > 1 (за LCFS) -> вакуум
+        self.assertEqual(self._ne(self._physics(), 0.0, y=1.0), 0.0)
+        self.assertEqual(self._ne(self._physics(), -0.1), 0.0)
+
+    def test_missing_machine_raises(self):
+        p = self._physics()
+        zeros = np.zeros((1, 1, 1))
+        for key in ("R0", "a", "kappa", "R_start", "radial_sign"):
+            q = {k: v for k, v in p.items() if k != key}
+            with self.subTest(missing=key):
+                with self.assertRaises(ValueError):
+                    _ne_from_flux(q, zeros, zeros)
+
+    def test_bad_tables(self):
+        zeros = np.zeros((1, 1, 1))
+        for bad in ({"ne_rho": [0.0, 0.5]},              # длина не совпадает
+                    {"ne_rho": [0.5, 0.0, 1.0]},         # не возрастает
+                    {"ne_rho": [0.0, 1.0]}):             # длина не совпадает
+            with self.subTest(ne_rho=bad["ne_rho"]):
+                with self.assertRaises(ValueError):
+                    _ne_from_flux(self._physics(**bad), zeros, zeros)
+
+    def test_unpaired_table_in_prepare(self):
+        base = config.load_config("nano")
+        cfg = {**base, "physics": {**base["physics"], "ne_rho": [0.0, 1.0]}}
+        with self.assertRaises(ValueError):
+            prepare(cfg)
+
+    def test_prepare_with_table(self):
+        base = config.load_config("nano")
+        physics = {k: v for k, v in base["physics"].items()
+                   if k not in ("b0", "b0_grad")}
+        physics.update(self.TABLE)
+        cfg = {**base, "physics": physics,
+               "machine": {"R0": 2.0, "a": 0.5, "B0": 8.0,
+                           "kappa": 1.0, "delta": 0.0},
+               "geometry": {"R_start": 2.5, "radial_sign": -1}}
+        p = prepare(cfg)
+        self.assertEqual(p.ne.shape, (p.Nx, p.Ny, p.Nz))
+        self.assertTrue(np.isfinite(p.ne).all())
+        self.assertTrue((p.ne >= 0).all())
+        self.assertTrue((p.ne <= 2.0e20).all())
 
 
 if __name__ == "__main__":

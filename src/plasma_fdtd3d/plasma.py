@@ -49,6 +49,33 @@ class SimParams:
     periodic: tuple
 
 
+def _ne_from_flux(physics, X, Y):
+    """Плотность ne(rho) по метке потока (этап B, CPU/FP64).
+
+    ``rho = sqrt(((R-R0)/a)^2 + ((Z_start+y)/(kappa*a))^2)``, где
+    ``R = R_start + radial_sign*x``. Внутри LCFS (``rho <= 1``) — линейная
+    интерполяция таблицы ``ne_rho``/``ne_values``; за LCFS (``rho > 1``) —
+    вакуум (``ne = 0``). Требует ключей из ``[machine]``/``[geometry]``,
+    которые пробрасывает :func:`config.resolve_physics`.
+    """
+    for key in ("R0", "a", "kappa", "R_start", "radial_sign"):
+        if key not in physics:
+            raise ValueError(f"Профиль ne_rho требует [machine]/[geometry]: нет {key!r}")
+    rho = np.asarray(physics["ne_rho"], dtype=np.float64)
+    vals = np.asarray(physics["ne_values"], dtype=np.float64)
+    if rho.ndim != 1 or rho.shape != vals.shape or rho.size < 2:
+        raise ValueError("ne_rho/ne_values — одномерные массивы равной длины (>=2)")
+    if np.any(np.diff(rho) <= 0.0):
+        raise ValueError("ne_rho должен строго возрастать")
+    R = physics["R_start"] + physics["radial_sign"] * X
+    Zm = physics.get("Z_start", 0.0) + Y
+    a, kappa = physics["a"], physics["kappa"]
+    label = np.sqrt(((R - physics["R0"]) / a) ** 2 + (Zm / (kappa * a)) ** 2)
+    ne = np.interp(label, rho, vals)
+    # Допуск на округление: точки ровно на LCFS (rho = 1) — ещё плазма.
+    return np.where(label <= 1.0 + 1e-9, ne, 0.0)
+
+
 def prepare(cfg):
     """Строит профили плазмы и безразмерные коэффициенты (CPU, FP64).
 
@@ -78,8 +105,15 @@ def prepare(cfg):
     z = (np.arange(Nz, dtype=np.float64) - Nz / 2.0) * dx
     X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
 
-    # Линейно нарастающий профиль электронной плотности ne(x)
-    ne = np.maximum(0.0, (X - physics["density_x_start"]) * physics["density_gradient"])
+    # Профиль электронной плотности ne.
+    # Ветка этапа B: таблица ne(rho) по метке потока. Без неё — прежняя
+    # линейная формула (бит-в-бит как раньше).
+    if (physics.get("ne_rho") is None) != (physics.get("ne_values") is None):
+        raise ValueError("physics.ne_rho и physics.ne_values задаются вместе")
+    if physics.get("ne_rho") is not None:
+        ne = _ne_from_flux(physics, X, Y)
+    else:
+        ne = np.maximum(0.0, (X - physics["density_x_start"]) * physics["density_gradient"])
 
     # Магнитное поле B0 вдоль оси Z (например, 1.8 Тл с градиентом 1/R)
     B0_z = physics["b0"] / (1.0 + physics["b0_grad"] * X)

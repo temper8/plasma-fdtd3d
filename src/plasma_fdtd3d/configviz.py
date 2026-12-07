@@ -641,6 +641,9 @@ class ConfigViewer:
 
         self.root = tk.Tk()
         self.root.title("plasma_fdtd3d — параметры расчёта")
+        # Окно компактнее и чуть выше (вытянутее): фигуры масштабируются
+        # под размер канвы, поэтому задаём размер окна явно.
+        self.root.geometry("1000x840")
 
         top = tk.Frame(self.root)
         top.pack(side=tk.TOP, fill=tk.X)
@@ -670,10 +673,10 @@ class ConfigViewer:
         notebook.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         # Вкладки по физике: профили, схемы (с источником), геометрия (со сводкой)
-        self._profiles_fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._profiles_fig = Figure(figsize=(12, 8), constrained_layout=True)
         self._profiles_canvas = self._add_figure_tab(notebook, "Профили",
                                                      self._profiles_fig)
-        self._schematics_fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._schematics_fig = Figure(figsize=(12, 8), constrained_layout=True)
         self._schematics_canvas = self._add_figure_tab(notebook, "Схемы",
                                                        self._schematics_fig)
 
@@ -689,7 +692,7 @@ class ConfigViewer:
                                   values=list(GEOMETRY_VARIANTS))
         geom_combo.pack(side=tk.LEFT, padx=4)
         geom_combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
-        self._geom_fig = Figure(figsize=(15, 9), constrained_layout=True)
+        self._geom_fig = Figure(figsize=(12, 8), constrained_layout=True)
         self._geom_canvas = self._add_figure_tab(geom_tab, None, self._geom_fig)
 
         # Вкладка «Разряд» — заглушка под этап C

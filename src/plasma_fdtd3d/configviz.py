@@ -14,12 +14,16 @@ TOML). Рисуется по разрешённой физике (с учёто�
 выбирается двумя списками: сначала связка, затем прогон внутри неё.
 
 Без аргумента открывается первая связка и её первый прогон (как у
-``pfdtd-live``).
+``pfdtd-live``). Кнопка «Открыть live» запускает ``pfdtd-live`` с текущим
+конфигом отдельным процессом, без консольного окна.
 """
 
 import argparse
 import math
+import os
+import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -45,10 +49,33 @@ PANEL_ORDER = ("box_xz", "ne", "b0", "source", "box_xy", "summary")
 # Базовый заголовок окна; к нему дописывается путь открытого конфига
 WINDOW_TITLE = "plasma_fdtd3d — параметры расчёта"
 
+# Модуль-точка входа живого просмотра, запускаемого кнопкой из визарда
+LIVE_MODULE = "plasma_fdtd3d.live"
+
 
 def window_title(config_path=None):
     """Заголовок окна: базовый или с путём открытого конфига, если он есть."""
     return f"{WINDOW_TITLE} — {config_path}" if config_path else WINDOW_TITLE
+
+
+def pythonw_executable():
+    """Интерпретатор без консольного окна: ``pythonw`` рядом с текущим, если есть.
+
+    На Windows рядом с ``python.exe`` (в том числе venv-овским) обычно лежит
+    ``pythonw.exe``; запуск через него не создаёт консоль. Если его нет или
+    система не Windows — возвращается ``sys.executable``.
+    """
+    executable = Path(sys.executable)
+    if os.name == "nt":
+        windowed = executable.with_name("pythonw.exe")
+        if windowed.is_file():
+            return str(windowed)
+    return sys.executable
+
+
+def live_command(config_name):
+    """Команда запуска ``pfdtd-live`` с указанным конфигом отдельным процессом."""
+    return [pythonw_executable(), "-m", LIVE_MODULE, str(config_name)]
 
 
 def o_mode_cutoff_density(freq):
@@ -682,6 +709,8 @@ class ConfigViewer:
         self._run_combo.pack(side=tk.LEFT)
         self._run_combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
         tk.Button(top, text="Обновить", command=self.load).pack(side=tk.LEFT, padx=6)
+        tk.Button(top, text="Открыть live",
+                  command=self.launch_live).pack(side=tk.LEFT, padx=6)
         self._heatmap_var = tk.BooleanVar(value=False)
         tk.Checkbutton(top, text="Поглотитель тепловой картой",
                        variable=self._heatmap_var, command=self.load).pack(side=tk.LEFT, padx=6)
@@ -777,6 +806,19 @@ class ConfigViewer:
         self._config_text.insert("1.0", config_dump(cfg))
         self._config_text.configure(state="disabled")
         self.root.title(window_title(resolve_config_path(name)))
+
+    def launch_live(self):
+        """Запускает ``pfdtd-live`` с текущим конфигом отдельным процессом."""
+        setup, run = self._setup_var.get(), self._run_var.get()
+        if not setup or not run:
+            return
+        try:
+            subprocess.Popen(
+                live_command(f"{setup}/{run}"),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except OSError as exc:
+            self._messagebox.showerror(
+                "Ошибка", f"Не удалось запустить live: {exc}")
 
     def run(self):
         self.root.mainloop()

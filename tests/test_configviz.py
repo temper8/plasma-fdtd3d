@@ -328,6 +328,26 @@ class TestWindowTitle(unittest.TestCase):
                          f"{configviz.WINDOW_TITLE} — /tmp/x.toml")
 
 
+class TestLaunchLive(unittest.TestCase):
+    """Кнопка «Открыть live»: запуск pfdtd-live с текущим конфигом."""
+
+    def test_live_command_module_and_config(self):
+        cmd = configviz.live_command("box_2d/x_mode_2d_900x1600x1")
+        self.assertEqual(cmd[1:], ["-m", configviz.LIVE_MODULE,
+                                   "box_2d/x_mode_2d_900x1600x1"])
+
+    def test_pythonw_preferred_when_present(self):
+        import os
+        import sys
+        from pathlib import Path
+        expected = sys.executable
+        if os.name == "nt":
+            windowed = Path(sys.executable).with_name("pythonw.exe")
+            if windowed.is_file():
+                expected = str(windowed)
+        self.assertEqual(configviz.pythonw_executable(), expected)
+
+
 class TestLiveCliArgs(unittest.TestCase):
     """pfdtd-live: конфиг тоже необязателен (первый прогон по умолчанию)."""
 

@@ -12,6 +12,9 @@
 TOML). Рисуется по разрешённой физике (с учётом ``[machine]`` / ``[geometry]``
 / ``[tokamak]``), т.е. совпадает с тем, что реально пойдёт в расчёт. Конфиг
 выбирается двумя списками: сначала связка, затем прогон внутри неё.
+
+Без аргумента открывается первая связка и её первый прогон (как у
+``pfdtd-live``).
 """
 
 import argparse
@@ -779,8 +782,9 @@ def _parse_args(argv=None):
         prog="pfdtd-viz",
         description="Просмотр параметров конфигурации (Tkinter)",
     )
-    parser.add_argument("config",
-                        help="имя конфига в configs/ (обязательно; .toml можно опускать)")
+    parser.add_argument("config", nargs="?",
+                        help="имя конфига в configs/ (по умолчанию — первый; "
+                             ".toml можно опускать)")
     return parser.parse_args(argv)
 
 

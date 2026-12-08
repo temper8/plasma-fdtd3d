@@ -306,6 +306,30 @@ class TestGeometryPanel(unittest.TestCase):
         self.assertIn("Конфигурация : " + label, texts)
 
 
+class TestCliArgs(unittest.TestCase):
+    """CLI конфигуратора: конфиг необязателен (''''pfdtd-viz [config]'''')."""
+
+    def test_config_optional(self):
+        self.assertIsNone(configviz._parse_args([]).config)
+
+    def test_explicit_config(self):
+        self.assertEqual(configviz._parse_args(["box_3d/nano"]).config,
+                         "box_3d/nano")
+
+
+class TestLiveCliArgs(unittest.TestCase):
+    """pfdtd-live: конфиг тоже необязателен (первый прогон по умолчанию)."""
+
+    def test_config_optional(self):
+        try:
+            from plasma_fdtd3d import live
+        except Exception as exc:  # pragma: no cover - без CUDA/SDK
+            self.skipTest(f"live недоступен: {exc}")
+        self.assertIsNone(live._parse_args([]).config)
+        self.assertEqual(live._parse_args(["nano"]).config, "nano")
+        self.assertIsNone(live._parse_args([]).gpu)
+
+
 class TestTabs(unittest.TestCase):
     """Вкладки по физике и дамп собранного конфига."""
 

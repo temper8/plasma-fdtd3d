@@ -95,6 +95,8 @@ class LiveViewer:
         self._image = None
         self._arrow = None
         self._colorbar = None
+        self._contours = None
+        self._legend = None
         self._fps = 0.0
         self._last_step_ms = 0.0
         self._last_render_ms = 0.0
@@ -337,6 +339,8 @@ class LiveViewer:
         self._colorbar = None
         self._arrow = None
         self._bg = None
+        self._contours = None
+        self._legend = None
         ax = self._fig.add_subplot(111)
         self._ax = ax
         ax.set_xlabel("X (см) — направление вглубь плазмы")
@@ -353,8 +357,12 @@ class LiveViewer:
                                             label="Поле (безразм.)")
 
         ne_slice = self.params.ne[:, :, self.params.Nz // 2]
-        _draw_density_contours(ax, contour_x, contour_y, ne_slice,
-                               self.cfg["visualization"])
+        # Контуры и легенда статичны, но лежат над полем: при blit непрозрачное
+        # поле закрашивает их, поэтому держим ссылки и перерисовываем каждый кадр.
+        self._contours = _draw_density_contours(ax, contour_x, contour_y,
+                                                ne_slice,
+                                                self.cfg["visualization"])
+        self._legend = ax.get_legend()
 
         self._update_title()
         self._update_arrow()
@@ -400,13 +408,23 @@ class LiveViewer:
         self._bg = self._canvas.copy_from_bbox(self._ax.bbox)
 
     def _blit_dynamic(self):
-        """Быстрое обновление: только поле и стрелка поверх сохранённого фона."""
+        """Быстрое обновление: поле поверх фона плюс статичные слои над ним.
+
+        Непрозрачное поле занимает всю область осей и закрашивает всё, что
+        «впечатано» в сохранённый фон, поэтому контуры плотности и их легенду
+        приходится перерисовывать после поля (порядок — по z-order: поле 0,
+        контуры 2, стрелка 4, легенда 5).
+        """
         if self._bg is None:
             return
         self._canvas.restore_region(self._bg)
         self._ax.draw_artist(self._image)
+        if self._contours is not None:
+            self._ax.draw_artist(self._contours)
         if self._arrow is not None:
             self._ax.draw_artist(self._arrow)
+        if self._legend is not None:
+            self._ax.draw_artist(self._legend)
         self._canvas.blit(self._ax.bbox)
 
     def render(self):

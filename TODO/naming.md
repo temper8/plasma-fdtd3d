@@ -35,6 +35,11 @@
 - **FOX3D** = **F**ull-wave, **O**- and **X**-mode **3D**. Рекомендуется:
   коротко, точно, известных коллизий не найдено (проверить занятость `fox3d`
   перед публикацией). Минус — не содержит «tokamak».
+- **TWIST3D** = **T**okamak **W**ave **I**nteraction **S**imulation, **T**ime-domain
+  + **3D**. Плюсы: танец, есть `Tokamak` (которого нет у FOX3D), `3D` роднит с
+  FOX3D, физическая коннотация винтового поля. Минус: не называет `O/X-моду` и
+  `рефлектометрию`. Коллизия: имя `TWIST` встречается (Twisted `twistd`), для
+  научного кода терпимо — проверить `twist3d` перед публикацией.
 - **FOXTROT** = **F**ull-wave, **O**- and **X**-mode **T**okamak **R**eflectometry
   **O**f **T**ime-domain. Плюсы: танец, «лиса» (`FOX` целиком), `T` = Tokamak.
   Минус: хвост «Of Time-domain» грамматически шершавый.
@@ -65,7 +70,8 @@
 
 - **TANGO** = **T**okamak **A**nalysis, **N**umerical, **G**yrotropic, **O**-mode.
 - **SWING** = **S**olver for **W**aves **I**n **N**umerical **G**yrotropic plasma.
-- **TWIST** = **T**okamak **W**ave **I**nteraction **S**imulation, **T**ime-domain.
+- **TWIST** = **T**okamak **W**ave **I**nteraction **S**imulation, **T**ime-domain
+  (с суффиксом `3D` — см. «Основные»).
 - **CONGA** = **C**old-plasma **O**-mode **N**umerical **G**yrotropic **A**nalysis.
 - **PASO** (от пасодобля) = **P**lasma **A**nalysis **S**olver, **O**-mode.
 
@@ -86,7 +92,7 @@
 
 ## Открытые вопросы
 
-- [ ] Выбрать имя (предпочтения: **FOX3D**; при желании видеть токамак — **FOXTROT**).
+- [ ] Выбрать имя (предпочтения: **FOX3D**; с токамаком в имени — **TWIST3D** или **FOXTROT**).
 - [ ] Выбрать глубину внедрения (a / б / в).
 - [ ] Если (в): сохранять ли CLI-алиасы `pfdtd*` для обратной совместимости.
 - [ ] Проверить занятость выбранного имени в PyPI и на GitHub перед публикацией.

@@ -158,7 +158,8 @@ FDTD даёт `1.2·10⁻³` против WKB `2.6·10⁻³`. Открытые �
 токамак). Разобраны кандидаты двух семейств: «животные» (`FOX3D`, а также FROG,
 ORCA, CROW, NEWT, WASP, RAVEN; с `T` = Tokamak — TOAD, TERN, TAPIR) и «танцы»
 (`FOXTROT`, TANGO, SWING, TWIST, CONGA, PASO). Предпочтение — **FOX3D** =
-Full-wave, O- and X-mode 3D; при желании видеть токамак — **FOXTROT**.
+Full-wave, O- and X-mode 3D; с токамаком в имени — **TWIST3D** = Tokamak Wave
+Interaction Simulation, Time-domain, 3D, либо **FOXTROT**.
 
 - [ ] Выбрать имя и глубину внедрения (только README + `pyproject.toml` /
       + `docs/` / ломающее переименование пакета и CLI).

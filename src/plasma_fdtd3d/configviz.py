@@ -42,6 +42,14 @@ GEOMETRY_VARIANTS = ("Плазма", "Плазма + сосуд", "Плазма 
 # Порядок панелей в прежнем общем дашборде (2×3) и ключи вкладок
 PANEL_ORDER = ("box_xz", "ne", "b0", "source", "box_xy", "summary")
 
+# Базовый заголовок окна; к нему дописывается путь открытого конфига
+WINDOW_TITLE = "plasma_fdtd3d — параметры расчёта"
+
+
+def window_title(config_path=None):
+    """Заголовок окна: базовый или с путём открытого конфига, если он есть."""
+    return f"{WINDOW_TITLE} — {config_path}" if config_path else WINDOW_TITLE
+
 
 def o_mode_cutoff_density(freq):
     """Плотность O-модной отсечки ``ne = ε₀·mₑ·ω² / e²``, м⁻³."""
@@ -651,7 +659,7 @@ class ConfigViewer:
         self._NavigationToolbar2Tk = NavigationToolbar2Tk
 
         self.root = tk.Tk()
-        self.root.title("plasma_fdtd3d — параметры расчёта")
+        self.root.title(window_title())
         # Окно компактнее и вытянуто по горизонтали: фигуры масштабируются
         # под размер канвы, поэтому задаём размер окна явно.
         self.root.geometry("1200x700")
@@ -677,9 +685,6 @@ class ConfigViewer:
         self._heatmap_var = tk.BooleanVar(value=False)
         tk.Checkbutton(top, text="Поглотитель тепловой картой",
                        variable=self._heatmap_var, command=self.load).pack(side=tk.LEFT, padx=6)
-        self._status = tk.Label(top, text="", anchor="w")
-        self._status.pack(side=tk.LEFT, padx=8)
-
         notebook = ttk.Notebook(self.root)
         notebook.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
@@ -771,7 +776,7 @@ class ConfigViewer:
         self._config_text.delete("1.0", "end")
         self._config_text.insert("1.0", config_dump(cfg))
         self._config_text.configure(state="disabled")
-        self._status.config(text=f"загружено: {resolve_config_path(name)}")
+        self.root.title(window_title(resolve_config_path(name)))
 
     def run(self):
         self.root.mainloop()

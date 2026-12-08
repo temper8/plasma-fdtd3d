@@ -317,6 +317,17 @@ class TestCliArgs(unittest.TestCase):
                          "box_3d/nano")
 
 
+class TestWindowTitle(unittest.TestCase):
+    """Путь открытого конфига идёт в заголовок окна, а не в статусную строку."""
+
+    def test_base_title_without_path(self):
+        self.assertEqual(configviz.window_title(), configviz.WINDOW_TITLE)
+
+    def test_path_appended_to_title(self):
+        self.assertEqual(configviz.window_title("/tmp/x.toml"),
+                         f"{configviz.WINDOW_TITLE} — /tmp/x.toml")
+
+
 class TestLiveCliArgs(unittest.TestCase):
     """pfdtd-live: конфиг тоже необязателен (первый прогон по умолчанию)."""
 

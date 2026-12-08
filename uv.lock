@@ -613,7 +613,7 @@ wheels = [
 
 [[package]]
 name = "plasma-fdtd3d"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "." }
 dependencies = [
     { name = "cuda-core", extra = ["cu13"] },

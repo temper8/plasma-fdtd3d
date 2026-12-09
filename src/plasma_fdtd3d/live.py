@@ -295,6 +295,16 @@ class LiveViewer:
         if self.gpu is not None:
             cfg.setdefault("compute", {})["device"] = self.gpu
 
+        # Считаем физику ДО смены состояния: конфликтный конфиг (например,
+        # профиль разряда и в [physics], и в [discharge]) не должен ломать
+        # текущий прогон и выделение в списках.
+        try:
+            params = prepare(cfg)
+        except ValueError as exc:
+            self._messagebox.showerror("Ошибка конфигурации", str(exc))
+            self._restore_selection()
+            return
+
         self.cfg = cfg
         self.current_config = name
         setup, run = split_address(name)
@@ -302,7 +312,7 @@ class LiveViewer:
             self._setup_var.set(setup)
             self._run_combo.configure(values=self._runs_of(setup))
             self._run_var.set(run)
-        self.params = prepare(cfg)
+        self.params = params
 
         # Сбрасываем поля и метрики: тот же конфиг с нуля
         self.sim = Simulation(self.params, cfg)
@@ -326,6 +336,16 @@ class LiveViewer:
 
         self._build_axes()
         self.render()
+
+    def _restore_selection(self):
+        """Возвращает списки к последнему успешно загруженному конфигу."""
+        if self.current_config is None:
+            return
+        setup, run = split_address(self.current_config)
+        if setup is not None:
+            self._setup_var.set(setup)
+            self._run_combo.configure(values=self._runs_of(setup))
+            self._run_var.set(run)
 
     def reset(self):
         if self.current_config:

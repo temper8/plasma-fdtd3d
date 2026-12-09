@@ -23,6 +23,7 @@ import math
 import os
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -690,6 +691,20 @@ def draw_discharge(fig, cfg, config_label="", params=None):
     return fig
 
 
+def draw_error(fig, message, config_label=""):
+    """Рисует вкладку-заглушку с текстом ошибки (конфиг не сошёлся)."""
+    fig.clear()
+    head = "Ошибка конфигурации"
+    fig.suptitle(f"{head} — {config_label}" if config_label else head,
+                 fontsize=13, color="firebrick")
+    ax = fig.add_subplot(111)
+    ax.set_axis_off()
+    ax.text(0.5, 0.5, textwrap.fill(str(message), 72), ha="center",
+            va="center", transform=ax.transAxes, fontsize=11,
+            color="firebrick")
+    return fig
+
+
 def build_figure(cfg, config_label="", show_absorber_heatmap=False):
     """Создаёт общую фигуру 2×3 по конфигурации (без GUI — для тестов/сохранения)."""
     fig = Figure(figsize=(15, 9), constrained_layout=True)
@@ -899,7 +914,11 @@ class ConfigViewer:
         except FileNotFoundError as exc:
             self._messagebox.showerror("Ошибка", str(exc))
             return
-        params = prepare(cfg)  # считается один раз на все вкладки
+        try:
+            params = prepare(cfg)  # считается один раз на все вкладки
+        except ValueError as exc:
+            self._show_error(name, cfg, exc)
+            return
         draw_profiles(self._profiles_fig, cfg, name, params=params)
         self._profiles_canvas.draw()
         draw_schematics(self._schematics_fig, cfg, name,
@@ -915,6 +934,22 @@ class ConfigViewer:
         self._config_text.insert("1.0", config_dump(cfg))
         self._config_text.configure(state="disabled")
         self.root.title(window_title(resolve_config_path(name)))
+
+    def _show_error(self, name, cfg, exc):
+        """Показывает ошибку конфига во всех вкладках, не роняя GUI."""
+        message = str(exc)
+        for fig, canvas in ((self._profiles_fig, self._profiles_canvas),
+                            (self._schematics_fig, self._schematics_canvas),
+                            (self._geom_fig, self._geom_canvas),
+                            (self._discharge_fig, self._discharge_canvas)):
+            draw_error(fig, message, name)
+            canvas.draw()
+        self._config_text.configure(state="normal")
+        self._config_text.delete("1.0", "end")
+        self._config_text.insert("1.0", config_dump(cfg))
+        self._config_text.configure(state="disabled")
+        self.root.title(window_title(resolve_config_path(name)))
+        self._messagebox.showerror("Ошибка конфигурации", message)
 
     def launch_live(self):
         """Запускает ``pfdtd-live`` с текущим конфигом отдельным процессом."""

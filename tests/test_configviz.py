@@ -398,13 +398,29 @@ class TestTabs(unittest.TestCase):
 
     def test_discharge_tab(self):
         name = "trt_2d/o_mode_2d_2400x1600x1_discharge"
-        fig = configviz.build_discharge_figure(config.load_config(name), name)
+        cfg = config.load_config(name)
+        # Профиль оставляем только в [discharge] (иначе — конфликт с [physics]).
+        cfg["physics"].pop("ne_rho", None)
+        cfg["physics"].pop("ne_values", None)
+        fig = configviz.build_discharge_figure(cfg, name)
         self.addCleanup(fig.clear)
         titles = [ax.get_title() for ax in fig.axes]
         self.assertIn("Плотность ne(ρ)", titles)
         self.assertIn("Te(ρ) и ν_ei(ρ)", titles)
         texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
         self.assertIn("Профиль : ne: таблица", texts)
+
+    def test_discharge_conflict_raises(self):
+        name = "trt_2d/o_mode_2d_2400x1600x1_discharge"
+        with self.assertRaises(ValueError):
+            configviz.build_discharge_figure(config.load_config(name), name)
+
+    def test_error_figure(self):
+        fig = configviz.draw_error(configviz.Figure(),
+                                   "Профиль задан дважды: ne_rho", "demo")
+        self.addCleanup(fig.clear)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Профиль задан дважды", texts)
 
     def test_discharge_tab_without_section_is_stub(self):
         name = "box_2d/x_mode_2d_900x1600x1"

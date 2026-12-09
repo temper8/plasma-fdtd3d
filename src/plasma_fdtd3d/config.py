@@ -26,6 +26,17 @@ RUN_SECTIONS = ("output", "meta")
 REQUIRED_SECTIONS = ("grid", "time", "physics", "source", "absorber",
                      "output", "visualization", "compute")
 
+# Ключи профиля разряда (плотность/температура). Профиль должен быть задан
+# ровно в одном месте — либо в [physics], либо в [discharge]. Пересечение —
+# ошибка (см. check_discharge_conflicts).
+DISCHARGE_PROFILE_KEYS = (
+    # плотность: таблица / аналитика / линейная (physics)
+    "ne_rho", "ne_values", "ne0", "ne_edge", "ne_alpha", "ne_gamma",
+    "ne_edge_width", "density_x_start", "density_gradient",
+    # температура
+    "Te0", "Te_edge", "Te_alpha", "Te_gamma", "Te_edge_width",
+)
+
 
 # Значения необязательной секции [meta] по умолчанию
 META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": "",
@@ -341,6 +352,25 @@ def plot_components(cfg):
     return normalize_plot_components(out["plot_components"])
 
 
+def check_discharge_conflicts(cfg):
+    """Ошибка, если профиль разряда задан и в ``[physics]``, и в ``[discharge]``.
+
+    Плотность/``Te`` — одно физическое поле, у него должен быть один хозяин.
+    Две копии (например, при миграции профиля в ``[discharge]``) — ошибка
+    автора конфига, а не повод молча выбирать главного. Проверяются ключи
+    :data:`DISCHARGE_PROFILE_KEYS`; числовые скаляры (``nu``, ``Zeff``,
+    ``lnLambda``) пока не входят.
+    """
+    discharge, physics = cfg.get("discharge"), cfg.get("physics")
+    if not discharge or not physics:
+        return
+    overlap = [k for k in DISCHARGE_PROFILE_KEYS if k in discharge and k in physics]
+    if overlap:
+        raise ValueError(
+            "Профиль разряда задан дважды: " + ", ".join(overlap)
+            + " — есть и в [physics], и в [discharge]. Оставьте одно место.")
+
+
 def resolve_physics(cfg):
     """Возвращает низкоуровневые параметры ``[physics]`` с учётом установки.
 
@@ -366,6 +396,7 @@ def resolve_physics(cfg):
     (этап B); ядро по-прежнему читает только ``[physics]``. Явные ключи
     ``[physics]`` перекрывают выведенные.
     """
+    check_discharge_conflicts(cfg)
     physics = dict(cfg.get("physics", {}))
     geometry = cfg.get("geometry")
     machine = cfg.get("machine")

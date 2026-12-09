@@ -419,6 +419,30 @@ class TestResolvePhysics(unittest.TestCase):
         self.assertAlmostEqual(physics["b0_grad"], 1.0 / machine["R0"])
 
 
+class TestDischargeConflict(unittest.TestCase):
+    """Профиль разряда в [physics] и [discharge] одновременно — ошибка."""
+
+    RUN = "trt_2d/o_mode_2d_2400x1600x1_discharge"
+
+    def test_conflicting_run_raises(self):
+        cfg = config.load_config(self.RUN)
+        with self.assertRaises(ValueError) as ctx:
+            config.resolve_physics(cfg)
+        self.assertIn("ne_rho", str(ctx.exception))
+
+    def test_overlap_raises(self):
+        cfg = {"physics": {"ne0": 1e19}, "discharge": {"ne0": 2e19}}
+        with self.assertRaises(ValueError):
+            config.check_discharge_conflicts(cfg)
+
+    def test_no_overlap_passes(self):
+        cfg = {"physics": {"freq": 1e11}, "discharge": {"ne0": 2e19}}
+        config.check_discharge_conflicts(cfg)  # не должно бросать
+
+    def test_without_discharge_passes(self):
+        config.check_discharge_conflicts({"physics": {"ne_rho": [0.0, 1.0]}})
+
+
 class TestVacuumConfig(unittest.TestCase):
     """Контрольные прогоны без плазмы: ne == 0 и та же геометрия, что у базы."""
 

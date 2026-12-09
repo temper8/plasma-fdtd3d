@@ -270,6 +270,19 @@ density_x_start = 0.015
 | `b0` | float | 1.8 | Амплитуда `B0_z = b0 / (1 + b0_grad·X)`, Тл (или из `[machine]`/`[geometry]`/`[tokamak]`). |
 | `b0_grad` | float | 0.3 | Градиент магнитного поля, 1/м (или из `[machine]`/`[geometry]`/`[tokamak]`). |
 | `nu` | float | 1.0e8 | Частота столкновений, с⁻¹. |
+| `ne_rho` | list[float] | `[]` | Необязательный: узлы метки потока `rho ∈ [0, 1]` (0 — ось, 1 — LCFS), монотонно возрастают. |
+| `ne_values` | list[float] | `[]` | Значения `ne`, м⁻³, в узлах `ne_rho` (та же длина). |
+
+**Два режима профиля плотности.** Без таблицы `ne` — прежний линейный профиль
+`ne(x) = max(0, (x − density_x_start)·density_gradient)` (см.
+[`coordinates.md`](coordinates.md), раздел 4). Если заданы `ne_rho` и `ne_values`,
+`plasma.prepare()` строит метку потока
+`rho = sqrt(((R − R0)/a)² + ((Z_start + y)/(kappa·a))²)`, `R = R_start + radial_sign·x`,
+интерполирует таблицу (`np.interp`) и обнуляет `ne` за LCFS (`rho > 1`). Режим
+требует секций `[machine]` и `[geometry]` (нужны `R0`, `a`, `kappa`, `R_start`,
+`radial_sign`; `Z_start` необязателен, по умолчанию 0). Учёт `delta` и наклона
+`poloidal_tilt_deg` в метке пока отсутствует. Пример — связка `trt_2d` (таблица
+`ne(rho)` из данных ТРТ).
 
 ## `[source]`
 

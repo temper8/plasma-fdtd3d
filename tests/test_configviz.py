@@ -396,6 +396,23 @@ class TestTabs(unittest.TestCase):
         texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
         self.assertIn("Конфигурация : nano", texts)
 
+    def test_discharge_tab(self):
+        name = "trt_2d/o_mode_2d_2400x1600x1_discharge"
+        fig = configviz.build_discharge_figure(config.load_config(name), name)
+        self.addCleanup(fig.clear)
+        titles = [ax.get_title() for ax in fig.axes]
+        self.assertIn("Плотность ne(ρ)", titles)
+        self.assertIn("Te(ρ) и ν_ei(ρ)", titles)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Профиль : ne: таблица", texts)
+
+    def test_discharge_tab_without_section_is_stub(self):
+        name = "box_2d/x_mode_2d_900x1600x1"
+        fig = configviz.build_discharge_figure(config.load_config(name), name)
+        self.addCleanup(fig.clear)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Разряд не задан", texts)
+
     def test_config_dump_roundtrip(self):
         cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
         dumped = configviz.config_dump(cfg)

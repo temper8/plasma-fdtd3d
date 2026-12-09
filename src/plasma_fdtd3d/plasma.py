@@ -76,6 +76,63 @@ def _ne_from_flux(physics, X, Y):
     return np.where(label <= 1.0 + 1e-9, ne, 0.0)
 
 
+def ne_profile(section, rho):
+    """Профиль ``ne(rho)`` по секции ``[discharge]``/``[physics]`` (этап C).
+
+    Поддерживает два представления:
+
+    * таблица ``ne_rho``/``ne_values`` — линейная интерполяция (``np.interp``);
+    * аналитика ``ne0``/``ne_edge``/``ne_alpha``/``ne_gamma`` —
+      ``ne(rho) = ne_edge + (ne0 - ne_edge)·(1 - rho^alpha)^gamma``.
+
+    За LCFS (``rho > 1``) плотность нулевая (вакуум). Ключ ``ne_edge_width``
+    (tanh-край) пока зарезервирован и не применяется. Единый источник формулы
+    для :func:`prepare` и визуализации (``configviz``).
+    """
+    rho = np.asarray(rho, dtype=np.float64)
+    if section.get("ne_rho") is not None:
+        nodes = np.asarray(section["ne_rho"], dtype=np.float64)
+        vals = np.asarray(section["ne_values"], dtype=np.float64)
+        return np.where(rho <= 1.0, np.interp(rho, nodes, vals), 0.0)
+    if "ne0" in section:
+        ne0 = float(section["ne0"])
+        ne_edge = float(section.get("ne_edge", 0.0))
+        alpha = float(section.get("ne_alpha", 1.0))
+        gamma = float(section.get("ne_gamma", 1.0))
+        core = ne_edge + (ne0 - ne_edge) * np.maximum(0.0, 1.0 - rho**alpha) ** gamma
+        return np.where(rho <= 1.0, core, 0.0)
+    raise ValueError("Профиль ne: нужны ne_rho/ne_values или ne0")
+
+
+def te_profile(section, rho):
+    """Профиль ``Te(rho)`` по ключам ``Te0``/``Te_edge``/``Te_alpha``/``Te_gamma``.
+
+    Возвращает массив или ``None``, если ``Te0`` не задан. Форма та же, что у
+    :func:`ne_profile`; за LCFS держится ``Te_edge`` (корона не моделируется).
+    """
+    if "Te0" not in section:
+        return None
+    rho = np.asarray(rho, dtype=np.float64)
+    te0 = float(section["Te0"])
+    te_edge = float(section.get("Te_edge", 0.0))
+    alpha = float(section.get("Te_alpha", 1.0))
+    gamma = float(section.get("Te_gamma", 1.0))
+    core = te_edge + (te0 - te_edge) * np.maximum(0.0, 1.0 - rho**alpha) ** gamma
+    return np.where(rho <= 1.0, core, te_edge)
+
+
+def nu_ei(ne, te, zeff=1.0, ln_lambda=15.0):
+    """Частота электрон-ионных столкновений ``nu_ei`` (NRL), с⁻¹.
+
+    ``nu_ei = 2.91e-6 · Zeff · ne[см⁻³] · lnΛ / Te[эВ]^{3/2}``.
+    ``Te`` ограничена снизу 1 эВ, чтобы избежать деления на ноль.
+    """
+    ne = np.asarray(ne, dtype=np.float64)
+    te = np.asarray(te, dtype=np.float64)
+    return (2.91e-6 * float(zeff) * (ne * 1e-6) * float(ln_lambda)
+            / np.maximum(te, 1.0) ** 1.5)
+
+
 def prepare(cfg):
     """Строит профили плазмы и безразмерные коэффициенты (CPU, FP64).
 

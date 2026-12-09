@@ -49,13 +49,18 @@ discharge          ──► ne_rho/ne_values (или ne0/alpha/…), nu
 
 ```
 configs/trt_2d/discharge/
-├── flattop.toml        # опорный, ne таблицей (совпадает с текущим ТРТ-профилем)
-├── flattop_hot.toml    # ne аналитикой, повышенный Te
-└── low_density.toml    # ne аналитикой, пониженная плотность
+├── flattop.toml          # опорный, ne таблицей (совпадает с текущим ТРТ-профилем)
+├── flattop_analytic.toml # тот же разряд, ne формулой (alpha=1.5, gamma=0.5)
+├── flattop_hot.toml      # ne аналитикой, повышенный Te
+└── low_density.toml      # ne аналитикой, пониженная плотность
 configs/t15md_2d/discharge/
 ├── flattop.toml        # опорный Т-15МД
 └── high_density.toml   # плотный режим
 ```
+
+Тестовые прогоны (в `configs/trt_2d/runs/`): `o_mode_2d_2400x1600x1_discharge`
+(таблица) и `o_mode_2d_2400x1600x1_discharge_analytic` (формула) — чтобы
+сравнивать представления в конфигураторе.
 
 Прогоны будут подтягивать файл через `[include] discharge = "<имя>"`. **Сейчас
 прогоны не изменены**, файлы инертны (обнаруживаются только `runs/`).

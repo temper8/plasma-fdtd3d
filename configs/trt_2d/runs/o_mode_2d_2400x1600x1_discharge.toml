@@ -1,0 +1,39 @@
+# Связка trt_2d: тестовый прогон подключения слоя разряда (этап C).
+# Полностью повторяет o_mode_2d_2400x1600x1, но дополнительно тянет группу
+# discharge/ через [include]. Пока resolve_physics секцию [discharge] не читает —
+# прогон нужен, чтобы проверить саму сборку и показать разряд в конфигураторе.
+# Запуск: uv run pfdtd trt_2d/o_mode_2d_2400x1600x1_discharge
+
+[include]
+machine = "default"
+geometry = "outboard"
+grid = "2400x1600"
+physics = "plasma"
+source = "omode"
+absorber = "strong"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+discharge = "flattop"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "O-мода, 2D: внешний бокс (ТРТ) + разряд"
+title = "O-мода, 2D: внешний бокс (ТРТ) + разряд"
+description = """
+Связка trt_2d. Тестовый прогон подключения слоя разряда (этап C): тот же расчёт,
+что и o_mode_2d_2400x1600x1 (100 ГГц, O-мода, внешний бокс ТРТ), но с группой
+discharge = "flattop". Секция [discharge] пока не влияет на расчёт — она нужна,
+чтобы обкатать сборку [include] и вкладку «Разряд» в конфигураторе.
+"""
+tags = ["2d", "plasma", "physics", "o-mode", "regression"]

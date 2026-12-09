@@ -1,0 +1,39 @@
+# Связка trt_2d: тестовый прогон с АНАЛИТИЧЕСКИМ представлением разряда.
+# Повторяет o_mode_2d_2400x1600x1_discharge, но берёт discharge = "flattop_analytic"
+# (тот же разряд ТРТ, ne задан формулой вместо таблицы). Нужен, чтобы в
+# конфигураторе переключаться между двумя представлениями одного разряда.
+# Запуск: uv run pfdtd trt_2d/o_mode_2d_2400x1600x1_discharge_analytic
+
+[include]
+machine = "default"
+geometry = "outboard"
+grid = "2400x1600"
+physics = "plasma"
+source = "omode"
+absorber = "strong"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+discharge = "flattop_analytic"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "O-мода, 2D: внешний бокс (ТРТ) + аналитический разряд"
+title = "O-мода, 2D: внешний бокс (ТРТ) + аналитический разряд"
+description = """
+Связка trt_2d. Тестовый прогон слоя разряда (этап C) с аналитическим профилем
+ne: тот же разряд, что o_mode_2d_2400x1600x1_discharge, но ne задано формулой
+ne0/ne_edge/alpha/gamma вместо таблицы. Секция [discharge] пока не влияет на
+расчёт — прогон нужен для сравнения представлений в конфигураторе.
+"""
+tags = ["2d", "plasma", "physics", "o-mode", "regression"]

@@ -8,8 +8,8 @@
 ``B0_z(x)``), «Источник» (профиль пучка), «Схемы» (бокс X–Z и X–Y,
 поглотитель — штриховка либо тепловая карта по чекбоксу), «Сводка»
 (текстовые параметры), «Геометрия» (полоидальное сечение установки),
-«Разряд» (заглушка под этап C) и «Конфиг» (собранный после ``[include]``
-TOML). Рисуется по разрешённой физике (с учётом ``[machine]`` / ``[geometry]``
+«Разряд» (профили ``ne(ρ)``/``Te(ρ)``/``nu_ei(ρ)`` из ``[discharge]``) и
+«Конфиг» (собранный после ``[include]`` TOML). Рисуется по разрешённой физике (с учётом ``[machine]`` / ``[geometry]``
 / ``[tokamak]``), т.е. совпадает с тем, что реально пойдёт в расчёт. Конфиг
 выбирается двумя списками: сначала связка, затем прогон внутри неё.
 
@@ -33,7 +33,8 @@ from matplotlib.patches import Rectangle
 from .config import (available_configs, contour_levels, grouped_configs,
                      load_config, meta, resolve_config_path, resolve_physics,
                      select_address)
-from .plasma import E_CHARGE, EPS0, M_E, prepare
+from .plasma import (E_CHARGE, EPS0, M_E, ne_profile, nu_ei, prepare,
+                     te_profile)
 
 C = 2.99792458e8
 
@@ -587,6 +588,108 @@ def draw_summary(fig, cfg, config_label="", params=None):
                        params=params)
 
 
+def _discharge_summary(discharge):
+    """Текстовые строки сводки разряда для вкладки «Разряд»."""
+    if discharge.get("ne_rho") is not None:
+        rep = f"ne: таблица ({len(discharge['ne_rho'])} узлов)"
+    else:
+        rep = "ne: аналитика"
+    lines = ["Разряд", "──────"]
+    if discharge.get("name"):
+        lines.append(f"Имя     : {discharge['name']}")
+    if "Ip" in discharge:
+        lines.append(f"Ip      : {discharge['Ip']:g} МА")
+    if "Zeff" in discharge:
+        lines.append(f"Zeff    : {discharge['Zeff']:g}")
+    if "lnLambda" in discharge:
+        lines.append(f"lnΛ     : {discharge['lnLambda']:g}")
+    lines.append(f"Профиль : {rep}")
+    if discharge.get("ne0") is not None:
+        lines.append(f"ne0     : {discharge['ne0'] / 1e19:.2f} e19 м⁻³")
+    if discharge.get("ne_edge") is not None:
+        lines.append(f"ne_edge : {discharge['ne_edge'] / 1e19:.2f} e19 м⁻³")
+    if "Te0" in discharge:
+        lines.append(f"Te0     : {discharge['Te0'] / 1e3:.2f} кэВ")
+    if "Te_edge" in discharge:
+        lines.append(f"Te_edge : {discharge['Te_edge']:g} эВ")
+    return "\n".join(lines)
+
+
+def draw_discharge(fig, cfg, config_label="", params=None):
+    """Вкладка «Разряд»: профили ``ne(ρ)``, ``Te(ρ)`` и ``nu_ei(ρ)`` из ``[discharge]``.
+
+    Нет секции ``[discharge]`` → заглушка. Таблица ne рисуется узлами и линией,
+    аналитика — кривой; пунктиром помечены отсечки O- и X-мод для частоты прогона.
+    ``params`` — заранее посчитанный ``prepare()`` (для ``freq``), иначе частота
+    берётся из ``resolve_physics``.
+    """
+    fig.clear()
+    tail = meta(cfg)["title"] or config_label
+    head = "Разряд"
+    fig.suptitle(f"{head} — {tail}" if tail else head, fontsize=13)
+    discharge = cfg.get("discharge")
+    if not discharge:
+        ax = fig.add_subplot(111)
+        ax.set_axis_off()
+        ax.text(0.5, 0.5, "Разряд не задан: в конфиге нет секции [discharge]",
+                ha="center", va="center", transform=ax.transAxes,
+                fontsize=11, color="0.35")
+        return fig
+
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.2, 1.2, 1.0])
+    ax_ne = fig.add_subplot(gs[0, 0])
+    ax_te = fig.add_subplot(gs[0, 1])
+    ax_txt = fig.add_subplot(gs[0, 2])
+    ax_txt.set_axis_off()
+
+    rho = np.linspace(0.0, 1.0, 200)
+    ne = ne_profile(discharge, rho)
+    ax_ne.plot(rho, ne / 1e19, color="tab:blue", lw=1.6, label="ne(ρ)")
+    if discharge.get("ne_rho") is not None:
+        ax_ne.plot(np.asarray(discharge["ne_rho"]),
+                   np.asarray(discharge["ne_values"]) / 1e19,
+                   "o", ms=3, color="tab:blue", alpha=0.5, label="узлы таблицы")
+    freq = params.freq if params is not None else resolve_physics(cfg)["freq"]
+    ax_ne.axhline(o_mode_cutoff_density(freq) / 1e19, ls="--", color="tab:orange",
+                  lw=1.0, label=f"O-отсечка {freq / 1e9:.0f} ГГц")
+    b0 = cfg.get("machine", {}).get("B0")
+    if b0:
+        ne_r, ne_l = x_mode_cutoff_densities(freq, b0)
+        if math.isfinite(ne_r):
+            ax_ne.axhline(ne_r / 1e19, ls=":", color="tab:red", lw=1.0,
+                          label="X-отсечка R")
+        if math.isfinite(ne_l) and ne_l > 0.0:
+            ax_ne.axhline(ne_l / 1e19, ls=":", color="tab:green", lw=1.0,
+                          label="X-отсечка L")
+    ax_ne.set_title("Плотность ne(ρ)")
+    ax_ne.set_xlabel("ρ (метка потока)")
+    ax_ne.set_ylabel("ne, 1e19 м⁻³")
+    ax_ne.set_xlim(0.0, 1.0)
+    ax_ne.legend(fontsize=8, loc="best")
+
+    te = te_profile(discharge, rho)
+    if te is not None:
+        ax_te.plot(rho, te / 1e3, color="tab:red", lw=1.6)
+        ax_te.set_title("Te(ρ) и ν_ei(ρ)")
+        ax_te.set_xlabel("ρ (метка потока)")
+        ax_te.set_ylabel("Te, кэВ", color="tab:red")
+        ax_te.set_xlim(0.0, 1.0)
+        ax_nu = ax_te.twinx()
+        ax_nu.plot(rho, nu_ei(ne, te, discharge.get("Zeff", 1.0),
+                              discharge.get("lnLambda", 15.0)),
+                   color="tab:green", lw=1.4)
+        ax_nu.set_ylabel("ν_ei, с⁻¹", color="tab:green")
+        ax_nu.set_yscale("log")
+    else:
+        ax_te.set_axis_off()
+        ax_te.text(0.5, 0.5, "Te не задан", ha="center", va="center",
+                   transform=ax_te.transAxes, fontsize=10, color="0.35")
+
+    ax_txt.text(0.0, 1.0, _discharge_summary(discharge), ha="left", va="top",
+                transform=ax_txt.transAxes, fontsize=9, family="monospace")
+    return fig
+
+
 def build_figure(cfg, config_label="", show_absorber_heatmap=False):
     """Создаёт общую фигуру 2×3 по конфигурации (без GUI — для тестов/сохранения)."""
     fig = Figure(figsize=(15, 9), constrained_layout=True)
@@ -619,6 +722,13 @@ def build_summary_figure(cfg, config_label=""):
     """Создаёт фигуру вкладки «Сводка» без GUI."""
     fig = Figure(figsize=(8, 7), constrained_layout=True)
     draw_summary(fig, cfg, config_label)
+    return fig
+
+
+def build_discharge_figure(cfg, config_label=""):
+    """Создаёт фигуру вкладки «Разряд» без GUI (для тестов/сохранения)."""
+    fig = Figure(figsize=(15, 6), constrained_layout=True)
+    draw_discharge(fig, cfg, config_label)
     return fig
 
 
@@ -704,7 +814,7 @@ class ConfigViewer:
         tk.Label(top, text="Прогон:").pack(side=tk.LEFT, padx=(6, 2))
         self._run_var = tk.StringVar(value=run0)
         self._run_combo = ttk.Combobox(top, textvariable=self._run_var,
-                                       state="readonly", width=28,
+                                       state="readonly", width=42,
                                        values=self._runs_of(setup0))
         self._run_combo.pack(side=tk.LEFT)
         self._run_combo.bind("<<ComboboxSelected>>", lambda _e: self.load())
@@ -740,13 +850,10 @@ class ConfigViewer:
         self._geom_fig = Figure(figsize=(14, 8), constrained_layout=True)
         self._geom_canvas = self._add_figure_tab(geom_tab, None, self._geom_fig)
 
-        # Вкладка «Разряд» — заглушка под этап C
-        discharge_tab = tk.Frame(notebook)
-        notebook.add(discharge_tab, text="Разряд")
-        tk.Label(discharge_tab, justify="left", anchor="nw",
-                 text=("Заглушка: параметры разряда появятся на этапе C.\n"
-                       "Планируется: Ip, Te0/Te_edge, Zeff, ne0/ne_edge,\n"
-                       "nu(Te), профиль ne(ψ).")).pack(padx=12, pady=12, anchor="nw")
+        # Вкладка «Разряд» — профили ne/Te/nu_ei из секции [discharge] (этап C)
+        self._discharge_fig = Figure(figsize=(14, 8), constrained_layout=True)
+        self._discharge_canvas = self._add_figure_tab(notebook, "Разряд",
+                                                      self._discharge_fig)
 
         # Вкладка «Конфиг» — собранный после [include] TOML
         config_tab = tk.Frame(notebook)
@@ -801,6 +908,8 @@ class ConfigViewer:
         draw_geometry(self._geom_fig, cfg, self._geom_var.get(), name,
                       with_summary=True, params=params)
         self._geom_canvas.draw()
+        draw_discharge(self._discharge_fig, cfg, name, params=params)
+        self._discharge_canvas.draw()
         self._config_text.configure(state="normal")
         self._config_text.delete("1.0", "end")
         self._config_text.insert("1.0", config_dump(cfg))

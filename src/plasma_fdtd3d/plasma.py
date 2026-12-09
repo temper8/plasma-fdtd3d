@@ -49,31 +49,37 @@ class SimParams:
     periodic: tuple
 
 
-def _ne_from_flux(physics, X, Y):
-    """Плотность ne(rho) по метке потока (этап B, CPU/FP64).
+def flux_label(physics, X, Y):
+    """Нормированная метка потока ``rho`` (этап B, CPU/FP64).
 
     ``rho = sqrt(((R-R0)/a)^2 + ((Z_start+y)/(kappa*a))^2)``, где
-    ``R = R_start + radial_sign*x``. Внутри LCFS (``rho <= 1``) — линейная
-    интерполяция таблицы ``ne_rho``/``ne_values``; за LCFS (``rho > 1``) —
-    вакуум (``ne = 0``). Требует ключей из ``[machine]``/``[geometry]``,
-    которые пробрасывает :func:`config.resolve_physics`.
+    ``R = R_start + radial_sign*x``. Требует ключей из ``[machine]``/
+    ``[geometry]``, которые пробрасывает :func:`config.resolve_physics`.
     """
     for key in ("R0", "a", "kappa", "R_start", "radial_sign"):
         if key not in physics:
-            raise ValueError(f"Профиль ne_rho требует [machine]/[geometry]: нет {key!r}")
-    rho = np.asarray(physics["ne_rho"], dtype=np.float64)
-    vals = np.asarray(physics["ne_values"], dtype=np.float64)
-    if rho.ndim != 1 or rho.shape != vals.shape or rho.size < 2:
-        raise ValueError("ne_rho/ne_values — одномерные массивы равной длины (>=2)")
-    if np.any(np.diff(rho) <= 0.0):
-        raise ValueError("ne_rho должен строго возрастать")
+            raise ValueError(
+                f"Профиль ne(rho) требует [machine]/[geometry]: нет {key!r}")
     R = physics["R_start"] + physics["radial_sign"] * X
     Zm = physics.get("Z_start", 0.0) + Y
     a, kappa = physics["a"], physics["kappa"]
-    label = np.sqrt(((R - physics["R0"]) / a) ** 2 + (Zm / (kappa * a)) ** 2)
-    ne = np.interp(label, rho, vals)
-    # Допуск на округление: точки ровно на LCFS (rho = 1) — ещё плазма.
-    return np.where(label <= 1.0 + 1e-9, ne, 0.0)
+    return np.sqrt(((R - physics["R0"]) / a) ** 2 + (Zm / (kappa * a)) ** 2)
+
+
+def _ne_table(section):
+    """Проверяет и возвращает узлы/значения таблицы ``ne_rho``/``ne_values``."""
+    nodes = np.asarray(section["ne_rho"], dtype=np.float64)
+    vals = np.asarray(section["ne_values"], dtype=np.float64)
+    if nodes.ndim != 1 or nodes.shape != vals.shape or nodes.size < 2:
+        raise ValueError("ne_rho/ne_values — одномерные массивы равной длины (>=2)")
+    if np.any(np.diff(nodes) <= 0.0):
+        raise ValueError("ne_rho должен строго возрастать")
+    return nodes, vals
+
+
+def _ne_from_flux(physics, X, Y):
+    """Плотность ``ne(rho)`` по метке потока (обёртка над :func:`ne_profile`)."""
+    return ne_profile(physics, flux_label(physics, X, Y))
 
 
 def ne_profile(section, rho):
@@ -91,16 +97,17 @@ def ne_profile(section, rho):
     """
     rho = np.asarray(rho, dtype=np.float64)
     if section.get("ne_rho") is not None:
-        nodes = np.asarray(section["ne_rho"], dtype=np.float64)
-        vals = np.asarray(section["ne_values"], dtype=np.float64)
-        return np.where(rho <= 1.0, np.interp(rho, nodes, vals), 0.0)
+        nodes, vals = _ne_table(section)
+        ne = np.interp(rho, nodes, vals)
+        # Допуск на округление: точки ровно на LCFS (rho = 1) — ещё плазма.
+        return np.where(rho <= 1.0 + 1e-9, ne, 0.0)
     if "ne0" in section:
         ne0 = float(section["ne0"])
         ne_edge = float(section.get("ne_edge", 0.0))
         alpha = float(section.get("ne_alpha", 1.0))
         gamma = float(section.get("ne_gamma", 1.0))
         core = ne_edge + (ne0 - ne_edge) * np.maximum(0.0, 1.0 - rho**alpha) ** gamma
-        return np.where(rho <= 1.0, core, 0.0)
+        return np.where(rho <= 1.0 + 1e-9, core, 0.0)
     raise ValueError("Профиль ne: нужны ne_rho/ne_values или ne0")
 
 
@@ -167,8 +174,8 @@ def prepare(cfg):
     # линейная формула (бит-в-бит как раньше).
     if (physics.get("ne_rho") is None) != (physics.get("ne_values") is None):
         raise ValueError("physics.ne_rho и physics.ne_values задаются вместе")
-    if physics.get("ne_rho") is not None:
-        ne = _ne_from_flux(physics, X, Y)
+    if physics.get("ne_rho") is not None or "ne0" in physics:
+        ne = ne_profile(physics, flux_label(physics, X, Y))
     else:
         ne = np.maximum(0.0, (X - physics["density_x_start"]) * physics["density_gradient"])
 

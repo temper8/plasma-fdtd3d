@@ -182,6 +182,7 @@ def _assemble_run(path, run_cfg):
         raise ValueError(f"[include] должен быть таблицей: {path}")
 
     cfg = {}
+    sources = {}  # секция -> файл-источник (для подробных сообщений)
     for group, variant in include.items():
         if group not in GROUPS:
             raise ValueError(f"Неизвестная группа [include]: {group!r} ({path})")
@@ -194,6 +195,7 @@ def _assemble_run(path, run_cfg):
             if section in cfg:
                 raise ValueError(f"Секция {section!r} задана дважды (группа {group!r})")
             cfg[section] = data
+            sources[section] = group_path.relative_to(CONFIG_DIR.parent).as_posix()
 
     extra = sorted(set(run_cfg) - {"include"} - set(RUN_SECTIONS))
     if extra:
@@ -209,6 +211,12 @@ def _assemble_run(path, run_cfg):
     if missing:
         raise ValueError(
             f"В собранном конфиге нет секций: {', '.join(missing)} ({path})")
+    # Семантические конфликты профиля проверяем здесь (знаем файлы-источники)
+    # и кладём готовый текст в служебный ключ. Он не dict, поэтому config_dump
+    # его пропускает, а resolve_physics бросает как ValueError.
+    message = _discharge_conflict_message(cfg, sources)
+    if message:
+        cfg["__validation__"] = message
     return cfg
 
 
@@ -352,23 +360,61 @@ def plot_components(cfg):
     return normalize_plot_components(out["plot_components"])
 
 
-def check_discharge_conflicts(cfg):
-    """Ошибка, если профиль разряда задан и в ``[physics]``, и в ``[discharge]``.
+def _discharge_conflict_message(cfg, sources=None):
+    """Текст ошибки двойного задания профиля или ``None``, если конфликта нет.
 
     Плотность/``Te`` — одно физическое поле, у него должен быть один хозяин.
     Две копии (например, при миграции профиля в ``[discharge]``) — ошибка
     автора конфига, а не повод молча выбирать главного. Проверяются ключи
     :data:`DISCHARGE_PROFILE_KEYS`; числовые скаляры (``nu``, ``Zeff``,
     ``lnLambda``) пока не входят.
+
+    ``sources`` — карта ``{секция: путь}`` из :func:`_assemble_run`; если она
+    передана, в текст попадают конкретные файлы-источники.
     """
     discharge, physics = cfg.get("discharge"), cfg.get("physics")
     if not discharge or not physics:
-        return
+        return None
     overlap = [k for k in DISCHARGE_PROFILE_KEYS if k in discharge and k in physics]
-    if overlap:
-        raise ValueError(
-            "Профиль разряда задан дважды: " + ", ".join(overlap)
-            + " — есть и в [physics], и в [discharge]. Оставьте одно место.")
+    if not overlap:
+        return None
+    density = [k for k in overlap if k.startswith(("ne", "density"))]
+    temperature = [k for k in overlap if k.startswith("Te")]
+    lines = ["Профиль разряда задан дважды — и в [physics], и в [discharge].", "",
+             "Совпадающие ключи:"]
+    if density:
+        lines.append("  • плотность: " + ", ".join(density))
+    if temperature:
+        lines.append("  • температура: " + ", ".join(temperature))
+    if sources:
+        lines.append("")
+        lines.append("Источники:")
+        if "physics" in sources:
+            lines.append(f"  • [physics]   ← {sources['physics']}")
+        if "discharge" in sources:
+            lines.append(f"  • [discharge] ← {sources['discharge']}")
+    lines += [
+        "",
+        "Плотность (ne_*, density_*) и температура (Te_*) должны быть ровно в одном",
+        "месте: иначе неясно, какой профиль брать в расчёт.",
+        "",
+        "Как исправить — оставьте профиль только в одной секции:",
+        "  • оставить в [physics]   — уберите ключи из discharge/<вариант>.toml;",
+        "  • оставить в [discharge] — уберите ключи из physics/<вариант>.toml.",
+    ]
+    return "\n".join(lines)
+
+
+def check_discharge_conflicts(cfg):
+    """Ошибка, если профиль разряда задан и в ``[physics]``, и в ``[discharge]``.
+
+    Запасной путь для конфигов, собранных вручную (без ``__validation__``):
+    текст без файлов-источников. Собранные прогоны бросают подробное сообщение
+    из ``resolve_physics`` (см. :func:`_discharge_conflict_message`).
+    """
+    message = _discharge_conflict_message(cfg)
+    if message:
+        raise ValueError(message)
 
 
 def resolve_physics(cfg):
@@ -396,6 +442,9 @@ def resolve_physics(cfg):
     (этап B); ядро по-прежнему читает только ``[physics]``. Явные ключи
     ``[physics]`` перекрывают выведенные.
     """
+    validation = cfg.get("__validation__")
+    if validation:
+        raise ValueError(validation)
     check_discharge_conflicts(cfg)
     physics = dict(cfg.get("physics", {}))
     geometry = cfg.get("geometry")

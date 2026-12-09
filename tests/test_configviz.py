@@ -402,6 +402,7 @@ class TestTabs(unittest.TestCase):
         # Профиль оставляем только в [discharge] (иначе — конфликт с [physics]).
         cfg["physics"].pop("ne_rho", None)
         cfg["physics"].pop("ne_values", None)
+        cfg.pop("__validation__", None)  # конфликт разрешён вручную
         fig = configviz.build_discharge_figure(cfg, name)
         self.addCleanup(fig.clear)
         titles = [ax.get_title() for ax in fig.axes]
@@ -435,6 +436,12 @@ class TestTabs(unittest.TestCase):
         self.assertIn("[machine]", dumped)
         self.assertIn("[geometry]", dumped)
         self.assertEqual(tomllib.loads(dumped), cfg)
+
+    def test_config_dump_skips_validation(self):
+        name = "trt_2d/o_mode_2d_2400x1600x1_discharge"
+        cfg = config.load_config(name)
+        self.assertIn("__validation__", cfg)
+        self.assertNotIn("__validation__", configviz.config_dump(cfg))
 
     def test_config_dump_escapes_strings(self):
         cfg = {"meta": {"title": 'a "b" c'}, "grid": {"Nx": 2}}

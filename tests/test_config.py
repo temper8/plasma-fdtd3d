@@ -426,9 +426,14 @@ class TestDischargeConflict(unittest.TestCase):
 
     def test_conflicting_run_raises(self):
         cfg = config.load_config(self.RUN)
+        self.assertIn("__validation__", cfg)
         with self.assertRaises(ValueError) as ctx:
             config.resolve_physics(cfg)
-        self.assertIn("ne_rho", str(ctx.exception))
+        message = str(ctx.exception)
+        self.assertIn("ne_rho", message)
+        self.assertIn("configs/trt_2d/physics/plasma.toml", message)
+        self.assertIn("configs/trt_2d/discharge/flattop.toml", message)
+        self.assertIn("оставьте профиль только в одной секции", message)
 
     def test_overlap_raises(self):
         cfg = {"physics": {"ne0": 1e19}, "discharge": {"ne0": 2e19}}

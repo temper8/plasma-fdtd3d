@@ -699,9 +699,10 @@ def draw_error(fig, message, config_label=""):
                  fontsize=13, color="firebrick")
     ax = fig.add_subplot(111)
     ax.set_axis_off()
-    ax.text(0.5, 0.5, textwrap.fill(str(message), 72), ha="center",
-            va="center", transform=ax.transAxes, fontsize=11,
-            color="firebrick")
+    # Переносим каждую строку отдельно, чтобы не схлопывать абзацы и список.
+    text = "\n".join(textwrap.fill(line, 72) for line in str(message).splitlines())
+    ax.text(0.5, 0.5, text, ha="center", va="center", transform=ax.transAxes,
+            fontsize=11, color="firebrick")
     return fig
 
 

@@ -105,6 +105,12 @@ ne(x) = max(0, (x − density_x_start)·density_gradient)
 Физическое требование («у края плотность ниже, к оси выше») связывает
 направление роста `ne` со знаком `radial_sign` — через ту же привязку.
 
+Если в `[discharge]` задан профиль по метке потока (таблица `ne_rho`/`ne_values`
+или аналитика `ne0`/…), он заменяет линейный:
+`rho = sqrt(((R−R0)/a)² + ((Z_start+y)/(κ·a))²)`, `R = R_start + radial_sign·x`,
+`ne = ne(rho)`; за LCFS (`rho > 1`) — вакуум (см.
+[`config.md`](config.md#discharge-необязательно)).
+
 ## 5. Источник
 
 Плоскость источника стоит на `x = src_x = int(pml_width[0] + offset_from_pml)`,

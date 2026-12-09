@@ -1,13 +1,12 @@
 # Разряд ТРТ — опорный сценарий на плоской вершине (flattop).
-# Черновик этапа C: секция [discharge] зарезервирована в config.GROUPS, но код
-# её пока НЕ читает. Планируемый поток:
-#     machine + geometry + discharge --(модель)--> [physics]
-# Прогон подтянет файл через [include] discharge = "flattop".
+# Слой этапа C: resolve_physics переносит физические ключи группы в [physics]
+# (явные ключи [physics] важнее), ядро по-прежнему читает только [physics]. Поток:
+#     machine + geometry + discharge --(resolve_physics)--> [physics]
+# Прогон подтягивает файл через [include] discharge = "flattop".
 #
-# Профиль ne задан ТАБЛИЦЕЙ ne(rho) из данных разряда ТРТ — это тот же профиль,
-# что сейчас лежит в physics/plasma.toml и physics/plasma_85.toml. После этапа C
-# таблица остаётся здесь в единственном экземпляре, а файлы physics/ будут
-# отличаться только частотой (freq).
+# Профиль ne задан ТАБЛИЦЕЙ ne(rho) из данных разряда ТРТ — единственный
+# экземпляр (в physics/ таблицы больше нет). Частота зондирования — в source/:
+# omode.toml = 100 ГГц, omode_85.toml = 85 ГГц.
 #
 # Метка потока rho — эллиптическая по kappa (этап B); ne за LCFS (rho > 1) = 0.
 # Профиль Te задан аналитически и нужен только для nu(Te); Ip пока метаданные
@@ -32,7 +31,8 @@ ne_values = [
     9.2e19, 8.5e19, 7.8e19, 7.0e19, 6.0e19, 5.0e19, 4.5e19, 3.3e19,
 ]
 
-# --- профиль Te (только для nu): Te(rho) = Te0·(1 - rho^Te_alpha)^Te_gamma ---
+# --- профиль Te (только для nu):
+#     Te(rho) = Te_edge + (Te0 - Te_edge)·(1 - rho^Te_alpha)^Te_gamma ---
 Te0           = 1.0e3   # эВ, ось
 Te_edge       = 50.0    # эВ, LCFS
 Te_alpha      = 1.0

@@ -215,11 +215,11 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `_field_data(cfg, params=None) -> namespace` | Общие для панелей массивы и скаляры (`params`, `physics`, `dx`, `x/y/z`, `ne`, `B0x`, отсечки); `prepare()` вызывается, если `params` не передан. |
 | `_panel_box_xz/_panel_box_xy/_panel_ne/_panel_b0/_panel_source/_panel_summary` | Отрисовка одной панели в готовые оси (единая подпись `(ax, cfg, d, config_label, show_absorber_heatmap)`). |
 | `draw_config(fig, cfg, config_label="", show_absorber_heatmap=False, panels=None, cols=3, suptitle=None, params=None)` | Рисует выбранные панели в готовую `Figure`; по умолчанию все шесть в сетке 2×3 (прежний дашборд). |
-| `draw_profiles/draw_source/draw_schematics/draw_summary(fig, cfg, config_label="", …, params=None)` | Вкладки по физике: профили (`ne`, `B0_z`), источник, схемы (бокс X–Z, X–Y и источник, с поглотителем), сводка. |
+| `draw_profiles/draw_source/draw_schematics/draw_summary/draw_discharge(fig, cfg, config_label="", …, params=None)` | Вкладки по физике: профили (`ne`, `B0_z`), источник, схемы (бокс X–Z, X–Y и источник, с поглотителем), сводка, разряд. |
 | `build_figure(cfg, config_label="", show_absorber_heatmap=False) -> Figure` | Общая фигура 2×3 без GUI (для тестов/сохранения PNG). |
-| `build_profiles_figure/build_source_figure/build_schematics_figure/build_summary_figure(cfg, …) -> Figure` | Фигуры вкладок без GUI (для тестов/сохранения PNG). |
+| `build_profiles_figure/build_source_figure/build_schematics_figure/build_summary_figure/build_discharge_figure(cfg, …) -> Figure` | Фигуры вкладок без GUI (для тестов/сохранения PNG). |
 | `config_dump(cfg) -> str` | Собранный конфиг (после `[include]`) текстом TOML; `_toml_value` сериализует скаляры, массивы и инлайн-таблицы. |
-| `ConfigViewer(name)` | Приложение Tkinter: два списка выбора конфига (модель → прогон), кнопка «Обновить», чекбокс «Поглотитель тепловой картой», вкладки «Профили», «Схемы» (с источником), «Геометрия» (со сводкой и списком вариантов), «Разряд» (заглушка) и «Конфиг» (текст TOML), встроенные фигуры и панели навигации. |
+| `ConfigViewer(name)` | Приложение Tkinter: два списка выбора конфига (модель → прогон), кнопка «Обновить», чекбокс «Поглотитель тепловой картой», вкладки «Профили», «Схемы» (с источником), «Геометрия» (со сводкой и списком вариантов), «Разряд» (профили `ne`/`Te`/`ν_ei`) и «Конфиг» (текст TOML), встроенные фигуры и панели навигации. |
 | `main(argv=None)` | Точка входа `pfdtd-viz [config]`. |
 
 Панели сгруппированы по вкладкам по физике: «Профили» (профили `ne(x)` и
@@ -238,7 +238,8 @@ damping_mask, src_profile, src_cos, src_sin`.
 текстовую сводку добавляются строки «Имя», «Описание», «Производный»
 (`derived_from`) и «Метки» (`tags`); без `[meta]` вывод прежний. Вкладка
 «Конфиг» показывает `config_dump(cfg)` — все секции после сборки `[include]`;
-вкладка «Разряд» — заглушка под параметры разряда (этап C).
+вкладка «Разряд» рисует профили `ne(ρ)`, `Te(ρ)` и `ν_ei(ρ)` из `[discharge]`
+(отсечки O-/X-мод, сводка параметров разряда), а без `[discharge]` — заглушку.
 
 Вкладка «Геометрия» показывает полоидальное сечение установки в метрах: граница
 плазмы (`miller_boundary` по `R0`/`a`/`kappa`/`delta` из `[machine]`), магнитная

@@ -1,5 +1,6 @@
 # Удвоенный по X бокс: 15.0 x 5.0 x 5.0 см.
 [grid]
+cells_per_wavelength = 20.0   # dx = lambda0 / cells_per_wavelength
 Nx = 600
 Ny = 200
 Nz = 200

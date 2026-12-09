@@ -2,6 +2,7 @@
 # cells_per_wavelength = 20). Отсечка O-моды 85 ГГц (8.96e19 м^-3) лежит внутри
 # бокса на x ≈ 10.4 см; до PML остаётся ~25 см.
 [grid]
+cells_per_wavelength = 20.0   # dx = lambda0 / cells_per_wavelength
 Nx = 2040
 Ny = 1360
 Nz = 1        # один слой: честное 2D, ось Z периодическая

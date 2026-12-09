@@ -1,5 +1,6 @@
 # Источник по умолчанию: X-мода вдоль X, без наклона.
 [source]
+freq = 60.0e9                 # частота зондирования, Гц
 offset_from_pml = 5
 waist_lambda = 2.0
 amplitude_ey = 0.05

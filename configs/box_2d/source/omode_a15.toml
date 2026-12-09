@@ -1,5 +1,6 @@
 # O-мода: пучок наклонён на 15° к оси X.
 [source]
+freq = 60.0e9                 # частота зондирования, Гц
 offset_from_pml = 5
 waist_lambda = 2.0
 amplitude_ey = 0.0

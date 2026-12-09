@@ -1,5 +1,6 @@
 # Малый 2D-бокс: 15.0 x 20.0 см (самый дешёвый в лестнице).
 [grid]
+cells_per_wavelength = 20.0   # dx = lambda0 / cells_per_wavelength
 Nx = 600
 Ny = 800
 Nz = 1

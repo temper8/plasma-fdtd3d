@@ -247,6 +247,25 @@ class TestAddressSelection(unittest.TestCase):
         self.assertEqual(config.select_address("__nope__/__nope__"), expected)
 
 
+class TestResolveSource(unittest.TestCase):
+    """Частота зондирования живёт в ``[source]`` (переехала из ``[physics]``)."""
+
+    def test_returns_source_with_freq(self):
+        source = config.resolve_source(
+            {"source": {"freq": 1e11, "ramp_steps": 10}})
+        self.assertEqual(source["freq"], 1e11)
+        self.assertEqual(source["ramp_steps"], 10)
+
+    def test_missing_freq_raises(self):
+        with self.assertRaises(ValueError):
+            config.resolve_source({"source": {"ramp_steps": 10}})
+
+    def test_freq_in_physics_is_not_used(self):
+        # Обратной совместимости нет: старое место не подхватывается.
+        with self.assertRaises(ValueError):
+            config.resolve_source({"physics": {"freq": 1e11}, "source": {}})
+
+
 class TestResolvePhysics(unittest.TestCase):
     def test_without_tokamak_is_identity(self):
         cfg = config.load_config("nano")
@@ -461,7 +480,7 @@ class TestDischargeConflict(unittest.TestCase):
         config.check_discharge_conflicts(cfg)  # не должно бросать
 
     def test_no_overlap_passes(self):
-        cfg = {"physics": {"freq": 1e11}, "discharge": {"ne0": 2e19}}
+        cfg = {"physics": {"nu": 1e8}, "discharge": {"ne0": 2e19}}
         config.check_discharge_conflicts(cfg)  # не должно бросать
 
     def test_without_discharge_passes(self):
@@ -575,7 +594,7 @@ class TestVacuum2DConfig(unittest.TestCase):
                 cfg = config.load_config(name)
                 params = prepare(cfg)
                 w0 = cfg["source"]["waist_lambda"] * \
-                    cfg["physics"]["cells_per_wavelength"] * params.dx
+                    cfg["grid"]["cells_per_wavelength"] * params.dx
                 drift = (params.Nx * params.dx - params.src_x * params.dx) * \
                     np.tan(np.radians(cfg["source"]["poloidal_angle_deg"]))
                 usable_half = (params.Ny / 2 - cfg["absorber"]["pml_width"][1]) \

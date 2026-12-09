@@ -1,5 +1,6 @@
 # Тонкий по Z бокс: 7.5 x 5.0 x 0.4 см (квази-3D, дешёвый «дым»).
 [grid]
+cells_per_wavelength = 20.0   # dx = lambda0 / cells_per_wavelength
 Nx = 300
 Ny = 200
 Nz = 16

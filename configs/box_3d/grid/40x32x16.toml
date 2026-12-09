@@ -1,5 +1,6 @@
 # Дешёвый 3D-смоук: 1.0 x 0.8 x 0.4 см.
 [grid]
+cells_per_wavelength = 20.0   # dx = lambda0 / cells_per_wavelength
 Nx = 40
 Ny = 32
 Nz = 16

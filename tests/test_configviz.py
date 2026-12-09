@@ -229,8 +229,8 @@ class TestGeometryPanel(unittest.TestCase):
         self.assertEqual(len(boxes), 1)
         box = boxes[0]
         machine, geometry = cfg["machine"], cfg["geometry"]
-        physics = config.resolve_physics(cfg)
-        dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
+        dx = (2.99792458e8 / cfg["source"]["freq"]) / \
+            cfg["grid"]["cells_per_wavelength"]
         Lx = cfg["grid"]["Nx"] * dx
         # radial_sign = -1: x = 0 на внешней грани, бокс уходит внутрь; внешняя грань — на LCFS.
         self.assertEqual(geometry["radial_sign"], -1)
@@ -268,8 +268,8 @@ class TestGeometryPanel(unittest.TestCase):
         star = stars[0]
         self.assertEqual(star.get_marker(), "*")
         self.assertEqual(star.get_color(), "gold")
-        physics = config.resolve_physics(cfg)
-        dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
+        dx = (2.99792458e8 / cfg["source"]["freq"]) / \
+            cfg["grid"]["cells_per_wavelength"]
         src_x = configviz._pml_width(cfg)[0] + cfg["source"]["offset_from_pml"]
         r_start, sign = cfg["geometry"]["R_start"], cfg["geometry"]["radial_sign"]
         self.assertAlmostEqual(star.get_xdata()[0], r_start + sign * src_x * dx)

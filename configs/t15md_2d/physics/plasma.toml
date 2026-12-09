@@ -1,8 +1,6 @@
 # Плазма: линейный рост плотности ne = max(0, (x - x0) * grad).
 # Поле b0/b0_grad выводится из [machine] + [geometry] (см. config.resolve_physics).
 [physics]
-freq = 60.0e9                 # частота зондирования, Гц (lambda_0 = 5 мм)
-cells_per_wavelength = 20.0
 density_x_start = 0.02        # начало роста плотности, м
 density_gradient = 0.5e21     # градиент плотности, м^-4
 nu = 1.0e8                    # частота столкновений, с^-1

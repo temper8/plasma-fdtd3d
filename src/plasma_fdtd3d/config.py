@@ -514,6 +514,23 @@ def resolve_physics(cfg):
     return {**derived, **physics}
 
 
+def resolve_source(cfg):
+    """Возвращает ``[source]`` с гарантированным ключом ``freq``.
+
+    Частота зондирования живёт в ``[source]`` (частота — свойство излучённой
+    волны, а не плазмы; ``[physics]`` остаётся плазме и её численным
+    параметрам). Ключ обязателен: без него не вывести ``lambda0``, ``dx`` и
+    ``omega0``. Обратной совместимости со старым местом (``[physics].freq``)
+    нет — все конфиги репозитория мигрированы.
+    """
+    source = dict(cfg.get("source", {}))
+    if "freq" not in source:
+        raise ValueError(
+            "В [source] обязателен ключ 'freq' (частота зондирования, Гц). "
+            "Раньше он лежал в [physics] — перенесите его в [source].")
+    return source
+
+
 def parse_args(argv=None):
     """Разбирает аргументы командной строки."""
     parser = argparse.ArgumentParser(

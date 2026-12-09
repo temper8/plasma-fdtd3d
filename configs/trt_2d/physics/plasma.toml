@@ -4,9 +4,7 @@
 #
 # Профиль электронной плотности ne(rho) живёт в группе discharge/ (этап C):
 # прогон подтягивает его через [include] discharge = "flattop", а
-# resolve_physics переносит ключи [discharge] в [physics]. Здесь остаются
-# только частота и численные параметры.
+# resolve_physics переносит ключи [discharge] в [physics]. Здесь остаётся
+# только nu: частота зондирования — в [source], шаг сетки — в [grid].
 [physics]
-freq = 100.0e9                # частота зондирования, Гц (lambda_0 = 3 мм)
-cells_per_wavelength = 20.0
 nu = 1.0e8                    # частота столкновений, с^-1

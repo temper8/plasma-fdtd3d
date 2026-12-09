@@ -33,7 +33,7 @@ from matplotlib.patches import Rectangle
 
 from .config import (available_configs, contour_levels, grouped_configs,
                      load_config, meta, resolve_config_path, resolve_physics,
-                     select_address)
+                     resolve_source, select_address)
 from .plasma import (E_CHARGE, EPS0, M_E, ne_profile, nu_ei, prepare,
                      te_profile)
 
@@ -291,8 +291,8 @@ def _draw_plasma_geometry(ax, cfg):
     ax.plot([machine["R0"]], [0.0], marker="+", color="tab:red", markersize=12,
             markeredgewidth=1.6, label="магнитная ось")
 
-    physics = resolve_physics(cfg)
-    dx = (C / physics["freq"]) / physics["cells_per_wavelength"]
+    source = resolve_source(cfg)
+    dx = (C / source["freq"]) / cfg["grid"]["cells_per_wavelength"]
     Lx, Ly = cfg["grid"]["Nx"] * dx, cfg["grid"]["Ny"] * dx
     geometry = cfg.get("geometry") or {}
     r_start = geometry.get("R_start", machine["R0"])
@@ -621,8 +621,9 @@ def draw_discharge(fig, cfg, config_label="", params=None):
 
     Нет секции ``[discharge]`` → заглушка. Таблица ne рисуется узлами и линией,
     аналитика — кривой; пунктиром помечены отсечки O- и X-мод для частоты прогона.
-    ``params`` — заранее посчитанный ``prepare()`` (для ``freq``), иначе частота
-    берётся из ``resolve_physics``.
+    ``params`` — заранее посчитанный ``prepare()`` (для ``freq``); если не
+    передан, конфиг проверяется через ``resolve_physics`` (конфликт профиля), а
+    частота берётся из ``resolve_source``.
     """
     fig.clear()
     tail = meta(cfg)["title"] or config_label
@@ -650,7 +651,11 @@ def draw_discharge(fig, cfg, config_label="", params=None):
         ax_ne.plot(np.asarray(discharge["ne_rho"]),
                    np.asarray(discharge["ne_values"]) / 1e19,
                    "o", ms=3, color="tab:blue", alpha=0.5, label="узлы таблицы")
-    freq = params.freq if params is not None else resolve_physics(cfg)["freq"]
+    if params is not None:
+        freq = params.freq
+    else:
+        resolve_physics(cfg)  # проверка конфига: конфликт [physics] / [discharge]
+        freq = resolve_source(cfg)["freq"]
     ax_ne.axhline(o_mode_cutoff_density(freq) / 1e19, ls="--", color="tab:orange",
                   lw=1.0, label=f"O-отсечка {freq / 1e9:.0f} ГГц")
     b0 = cfg.get("machine", {}).get("B0")

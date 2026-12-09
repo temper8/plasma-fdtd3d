@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .config import resolve_physics
+from .config import resolve_physics, resolve_source
 
 # Физические константы (СИ)
 C = 2.99792458e8        # скорость света, м/с
@@ -142,13 +142,13 @@ def prepare(cfg):
     grid = cfg["grid"]
     time_cfg = cfg["time"]
     physics = resolve_physics(cfg)
-    source = cfg["source"]
+    source = resolve_source(cfg)
     absorber = cfg["absorber"]
     compute = cfg["compute"]
 
-    freq = physics["freq"]  # частота зондирования, Гц
+    freq = source["freq"]  # частота зондирования, Гц
     lambda0 = C / freq
-    dx = lambda0 / physics["cells_per_wavelength"]
+    dx = lambda0 / grid["cells_per_wavelength"]
     S = time_cfg["courant"]  # число Куранта
     dt = S * dx / C
     omega0 = 2.0 * math.pi * freq

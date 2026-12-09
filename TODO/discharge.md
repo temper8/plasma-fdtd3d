@@ -76,8 +76,9 @@ configs/t15md_2d/discharge/
 
 `[discharge]` — естественный дом для таблицы `ne(rho)`: после этапа C таблица
 лежит в `configs/trt_2d/discharge/flattop.toml` в единственном экземпляре, а
-`physics/plasma.toml` (100 ГГц) и `physics/plasma_85.toml` (85 ГГц) отличаются
-только `freq`. Отдельная группа `density/` не заводится.
+`physics/plasma.toml` больше не дублирует профиль и не несёт частоту: `freq`
+переехал в `source/` (`omode.toml` — 100 ГГц, `omode_85.toml` — 85 ГГц), а
+`physics/plasma_85.toml` удалён. Отдельная группа `density/` не заводится.
 
 ## Конфликт профиля `[physics]` ↔ `[discharge]`
 

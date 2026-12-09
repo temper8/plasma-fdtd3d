@@ -237,7 +237,6 @@ CUDA-устройства, по умолчанию `0`; пример —
 machine = "t15md"
 
 [physics]
-freq = 60.0e9
 density_x_start = 0.015
 # b0 / b0_grad не заданы — вычисляются из установки
 ```
@@ -251,6 +250,7 @@ density_x_start = 0.015
 | `Nx` | int | 300 | Размер бокса по X, ячеек (направление вглубь плазмы). |
 | `Ny` | int | 200 | Размер бокса по Y, ячеек. |
 | `Nz` | int | 200 | Размер бокса по Z, ячеек (вдоль `B0`). |
+| `cells_per_wavelength` | float | 20.0 | Ячеек на длину волны; `dx = λ0 / cells_per_wavelength`. |
 
 ## `[time]`
 
@@ -261,10 +261,12 @@ density_x_start = 0.015
 
 ## `[physics]`
 
+Параметры плазмы. Частота зондирования `freq` — в `[source]`, шаг сетки
+(`cells_per_wavelength`) — в `[grid]`: частота относится к излучённой волне, а
+не к плазме.
+
 | Ключ | Тип | По умолчанию | Описание |
 | --- | --- | --- | --- |
-| `freq` | float | 60.0e9 | Частота зондирования, Гц. |
-| `cells_per_wavelength` | float | 20.0 | Ячеек на длину волны; `dx = λ0 / cells_per_wavelength`. |
 | `density_x_start` | float | 0.015 | Начало роста плотности `ne(x)`, м. |
 | `density_gradient` | float | 1.5e21 | Градиент плотности, м⁻⁴. |
 | `b0` | float | 1.8 | Амплитуда `B0_z = b0 / (1 + b0_grad·X)`, Тл (или из `[machine]`/`[geometry]`/`[tokamak]`). |
@@ -288,6 +290,7 @@ density_x_start = 0.015
 
 | Ключ | Тип | По умолчанию | Описание |
 | --- | --- | --- | --- |
+| `freq` | float | 60.0e9 | Частота зондирования, Гц: `λ0 = c/freq`, `dx = λ0/cells_per_wavelength`, `ω0 = 2π·freq`. |
 | `offset_from_pml` | int | 5 | Позиция источника `src_x = pml_width[0] + offset_from_pml`. |
 | `waist_lambda` | float | 2.0 | Перетяжка пучка `w0 = waist_lambda·λ0`. |
 | `amplitude_ey` | float | 0.05 | Амплитуда компоненты `Ey` (X-мода при `B0 ∥ Z`). |

@@ -1,0 +1,11 @@
+# O-мода, пучок вдоль X: источник возбуждает Ez (E ∥ B0, B0 ∥ z).
+[source]
+freq = 85.0e9                 # частота зондирования, Гц
+offset_from_pml = 5         # src_x = pml_width[0] + offset
+waist_lambda = 2.0          # перетяжка пучка w0 = waist_lambda * lambda0
+amplitude_ey = 0.0          # амплитуда Ey (X-мода); 0 — чистая O-мода
+amplitude_ez = 0.05         # амплитуда Ez (O-мода)
+phase_ez_deg = 0.0          # фаза Ez относительно Ey
+ramp_steps = 60             # длительность плавного включения, шагов
+poloidal_angle_deg = 0.0    # входной полоидальный угол пучка (+y)
+toroidal_angle_deg = 0.0    # тороидальный угол пучка (пока 0, на будущее)

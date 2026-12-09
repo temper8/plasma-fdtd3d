@@ -35,7 +35,12 @@ discharge          ──► ne_rho/ne_values (или ne0/alpha/…), nu
 
 - **таблица** `ne_rho` / `ne_values` — измеренный профиль (ТРТ);
 - **аналитика** `ne0`, `ne_edge`, `ne_alpha`, `ne_gamma`, `ne_edge_width`:
-  `ne(ψ) = ne0·(1 − ψ^α)^γ` с `tanh`-краем у LCFS.
+  `ne(ρ) = ne_edge + (ne0 − ne_edge)·(1 − ρ^α)^γ` (`tanh`-край пока
+  зарезервирован).
+
+Обе ветви считает одна функция `plasma.ne_profile`; её же вызывает ядро
+(`prepare`, через `flux_label`) и вкладка «Разряд» (`configviz`), так что профиль
+в расчёте и на картинке совпадает.
 
 ## Профиль Te и `nu`
 

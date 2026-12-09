@@ -422,23 +422,43 @@ class TestResolvePhysics(unittest.TestCase):
 class TestDischargeConflict(unittest.TestCase):
     """Профиль разряда в [physics] и [discharge] одновременно — ошибка."""
 
-    RUN = "trt_2d/o_mode_2d_2400x1600x1_discharge"
+    RUNS = (
+        ("trt_2d/error_discharge_conflict",
+         "configs/trt_2d/discharge/flattop.toml"),
+        ("trt_2d/error_discharge_conflict_analytic",
+         "configs/trt_2d/discharge/flattop_analytic.toml"),
+    )
 
-    def test_conflicting_run_raises(self):
-        cfg = config.load_config(self.RUN)
-        self.assertIn("__validation__", cfg)
-        with self.assertRaises(ValueError) as ctx:
-            config.resolve_physics(cfg)
-        message = str(ctx.exception)
-        self.assertIn("ne_rho", message)
-        self.assertIn("configs/trt_2d/physics/plasma.toml", message)
-        self.assertIn("configs/trt_2d/discharge/flattop.toml", message)
-        self.assertIn("оставьте профиль только в одной секции", message)
+    def test_conflicting_runs_raise(self):
+        for run, discharge_path in self.RUNS:
+            with self.subTest(run=run):
+                cfg = config.load_config(run)
+                self.assertIn("__validation__", cfg)
+                with self.assertRaises(ValueError) as ctx:
+                    config.resolve_physics(cfg)
+                message = str(ctx.exception)
+                self.assertIn("ne_rho", message)
+                self.assertIn("configs/trt_2d/physics/plasma_ne.toml", message)
+                self.assertIn(discharge_path, message)
+                self.assertIn("оставьте профиль только в одной секции", message)
 
     def test_overlap_raises(self):
         cfg = {"physics": {"ne0": 1e19}, "discharge": {"ne0": 2e19}}
         with self.assertRaises(ValueError):
             config.check_discharge_conflicts(cfg)
+
+    def test_table_vs_analytic_raises(self):
+        # разные имена ключей, но одна величина (плотность) — тоже конфликт
+        cfg = {"physics": {"ne_rho": [0.0, 1.0], "ne_values": [1e20, 1e19]},
+               "discharge": {"ne0": 2e20, "ne_edge": 3e19}}
+        with self.assertRaises(ValueError):
+            config.check_discharge_conflicts(cfg)
+
+    def test_different_quantities_pass(self):
+        # плотность в [physics], температура в [discharge] — разные величины
+        cfg = {"physics": {"ne_rho": [0.0, 1.0], "ne_values": [1e20, 1e19]},
+               "discharge": {"Te0": 1e3, "Te_edge": 50.0}}
+        config.check_discharge_conflicts(cfg)  # не должно бросать
 
     def test_no_overlap_passes(self):
         cfg = {"physics": {"freq": 1e11}, "discharge": {"ne0": 2e19}}
@@ -446,6 +466,34 @@ class TestDischargeConflict(unittest.TestCase):
 
     def test_without_discharge_passes(self):
         config.check_discharge_conflicts({"physics": {"ne_rho": [0.0, 1.0]}})
+
+
+class TestDischargeMerge(unittest.TestCase):
+    """Профиль разряда переносится из [discharge] в [physics] (этап C)."""
+
+    RUN = "trt_2d/o_mode_2d_2400x1600x1"
+
+    def test_run_gets_profile_from_discharge(self):
+        cfg = config.load_config(self.RUN)
+        self.assertNotIn("ne_rho", cfg["physics"])  # в physics его больше нет
+        self.assertIn("ne_rho", cfg["discharge"])
+        physics = config.resolve_physics(cfg)
+        self.assertEqual(physics["ne_rho"], cfg["discharge"]["ne_rho"])
+        self.assertEqual(physics["ne_values"], cfg["discharge"]["ne_values"])
+
+    def test_metadata_not_merged(self):
+        cfg = config.load_config(self.RUN)
+        physics = config.resolve_physics(cfg)
+        self.assertNotIn("name", physics)
+        self.assertNotIn("Ip", physics)
+
+    def test_explicit_physics_wins(self):
+        cfg = {"physics": {"ne0": 1.0e19},
+               "discharge": {"Zeff": 2.0, "lnLambda": 10.0}}
+        physics = config.resolve_physics(cfg)
+        self.assertEqual(physics["ne0"], 1.0e19)
+        self.assertEqual(physics["Zeff"], 2.0)
+        self.assertEqual(physics["lnLambda"], 10.0)
 
 
 class TestVacuumConfig(unittest.TestCase):

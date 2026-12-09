@@ -1,0 +1,41 @@
+# Связка trt_2d: ФИКСТУРА ошибки — профиль ne задан и в [physics], и в [discharge].
+# Тянет physics/plasma_ne.toml (таблица ne в [physics]) и discharge/flattop.toml
+# (таблица ne в [discharge]); resolve_physics должен отвергнуть такой конфиг.
+# Нужен для тестов обработки ошибок (tests/test_config.py, tests/test_configviz.py).
+# В расчёте не участвует.
+#
+# Рабочий аналог без конфликта: o_mode_2d_2400x1600x1 (physics/plasma.toml без ne
+# + discharge/flattop.toml).
+
+[include]
+machine = "default"
+geometry = "outboard"
+grid = "2400x1600"
+physics = "plasma_ne"
+source = "omode"
+absorber = "strong"
+time = "default"
+visualization = "plasma"
+compute = "default"
+logging = "default"
+discharge = "flattop"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "ОШИБКА: профиль в [physics] и [discharge] (ТРТ)"
+title = "ОШИБКА: профиль в [physics] и [discharge] (ТРТ)"
+description = """
+Фикстура для тестов обработки ошибок: секции [physics] (файл plasma_ne.toml) и
+[discharge] (flattop.toml) обе задают таблицу ne(rho). resolve_physics отвергает
+такой конфиг с подробным сообщением. В расчёте не участвует.
+"""
+tags = ["2d", "plasma", "physics", "o-mode", "regression"]

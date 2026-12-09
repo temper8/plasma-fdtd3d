@@ -397,12 +397,8 @@ class TestTabs(unittest.TestCase):
         self.assertIn("Конфигурация : nano", texts)
 
     def test_discharge_tab(self):
-        name = "trt_2d/o_mode_2d_2400x1600x1_discharge"
+        name = "trt_2d/o_mode_2d_2400x1600x1"
         cfg = config.load_config(name)
-        # Профиль оставляем только в [discharge] (иначе — конфликт с [physics]).
-        cfg["physics"].pop("ne_rho", None)
-        cfg["physics"].pop("ne_values", None)
-        cfg.pop("__validation__", None)  # конфликт разрешён вручную
         fig = configviz.build_discharge_figure(cfg, name)
         self.addCleanup(fig.clear)
         titles = [ax.get_title() for ax in fig.axes]
@@ -412,9 +408,10 @@ class TestTabs(unittest.TestCase):
         self.assertIn("Профиль : ne: таблица", texts)
 
     def test_discharge_conflict_raises(self):
-        name = "trt_2d/o_mode_2d_2400x1600x1_discharge"
-        with self.assertRaises(ValueError):
-            configviz.build_discharge_figure(config.load_config(name), name)
+        for name in ("trt_2d/error_discharge_conflict",
+                     "trt_2d/error_discharge_conflict_analytic"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                configviz.build_discharge_figure(config.load_config(name), name)
 
     def test_error_figure(self):
         fig = configviz.draw_error(configviz.Figure(),
@@ -438,7 +435,7 @@ class TestTabs(unittest.TestCase):
         self.assertEqual(tomllib.loads(dumped), cfg)
 
     def test_config_dump_skips_validation(self):
-        name = "trt_2d/o_mode_2d_2400x1600x1_discharge"
+        name = "trt_2d/error_discharge_conflict"
         cfg = config.load_config(name)
         self.assertIn("__validation__", cfg)
         self.assertNotIn("__validation__", configviz.config_dump(cfg))

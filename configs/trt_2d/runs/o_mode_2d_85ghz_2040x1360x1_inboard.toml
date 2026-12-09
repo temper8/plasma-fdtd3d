@@ -14,6 +14,7 @@ time = "85ghz"
 visualization = "plasma_85"
 compute = "default"
 logging = "default"
+discharge = "flattop"
 
 [output]
 dir = "output"

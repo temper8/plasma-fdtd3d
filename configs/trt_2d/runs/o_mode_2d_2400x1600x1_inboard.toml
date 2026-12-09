@@ -15,6 +15,7 @@ time = "default"
 visualization = "plasma"
 compute = "default"
 logging = "default"
+discharge = "flattop"
 
 [output]
 dir = "output"

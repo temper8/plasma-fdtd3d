@@ -26,9 +26,9 @@ RUN_SECTIONS = ("output", "meta")
 REQUIRED_SECTIONS = ("grid", "time", "physics", "source", "absorber",
                      "output", "visualization", "compute")
 
-# Ключи профиля разряда (плотность/температура). Профиль должен быть задан
-# ровно в одном месте — либо в [physics], либо в [discharge]. Пересечение —
-# ошибка (см. check_discharge_conflicts).
+# Ключи профиля разряда (плотность/температура). Каждая величина должна быть
+# задана ровно в одном месте — либо в [physics], либо в [discharge]; иначе ошибка
+# (см. check_discharge_conflicts).
 DISCHARGE_PROFILE_KEYS = (
     # плотность: таблица / аналитика / линейная (physics)
     "ne_rho", "ne_values", "ne0", "ne_edge", "ne_alpha", "ne_gamma",
@@ -36,6 +36,19 @@ DISCHARGE_PROFILE_KEYS = (
     # температура
     "Te0", "Te_edge", "Te_alpha", "Te_gamma", "Te_edge_width",
 )
+
+# Профиль — одна физическая величина с одним хозяином. Проверяем по величине,
+# а не по имени ключа: таблица (``ne_rho``/``ne_values``) и аналитика (``ne0``/…)
+# задают одну и ту же плотность.
+DISCHARGE_DENSITY_KEYS = tuple(
+    k for k in DISCHARGE_PROFILE_KEYS if k.startswith(("ne", "density")))
+DISCHARGE_TEMPERATURE_KEYS = tuple(
+    k for k in DISCHARGE_PROFILE_KEYS if k.startswith("Te"))
+
+# Ключи разряда, которые :func:`resolve_physics` переносит в ``[physics]``:
+# профиль (ne/Te) и параметры для ``nu_ei``. Метаданные (``name``, ``Ip``)
+# остаются в ``[discharge]``.
+DISCHARGE_MERGE_KEYS = DISCHARGE_PROFILE_KEYS + ("Zeff", "lnLambda")
 
 
 # Значения необязательной секции [meta] по умолчанию
@@ -365,9 +378,10 @@ def _discharge_conflict_message(cfg, sources=None):
 
     Плотность/``Te`` — одно физическое поле, у него должен быть один хозяин.
     Две копии (например, при миграции профиля в ``[discharge]``) — ошибка
-    автора конфига, а не повод молча выбирать главного. Проверяются ключи
-    :data:`DISCHARGE_PROFILE_KEYS`; числовые скаляры (``nu``, ``Zeff``,
-    ``lnLambda``) пока не входят.
+    автора конфига, а не повод молча выбирать главного. Сравниваются **величины**
+    (плотность и температура), а не имена ключей: таблица ``ne_rho``/``ne_values``
+    и аналитика ``ne0``/… задают одну и ту же плотность. Числовые скаляры
+    (``nu``, ``Zeff``, ``lnLambda``) пока не входят.
 
     ``sources`` — карта ``{секция: путь}`` из :func:`_assemble_run`; если она
     передана, в текст попадают конкретные файлы-источники.
@@ -375,17 +389,21 @@ def _discharge_conflict_message(cfg, sources=None):
     discharge, physics = cfg.get("discharge"), cfg.get("physics")
     if not discharge or not physics:
         return None
-    overlap = [k for k in DISCHARGE_PROFILE_KEYS if k in discharge and k in physics]
-    if not overlap:
+    groups = []
+    for label, keys in (("плотность", DISCHARGE_DENSITY_KEYS),
+                        ("температура", DISCHARGE_TEMPERATURE_KEYS)):
+        in_physics = [k for k in keys if k in physics]
+        in_discharge = [k for k in keys if k in discharge]
+        if in_physics and in_discharge:
+            groups.append((label, in_physics, in_discharge))
+    if not groups:
         return None
-    density = [k for k in overlap if k.startswith(("ne", "density"))]
-    temperature = [k for k in overlap if k.startswith("Te")]
     lines = ["Профиль разряда задан дважды — и в [physics], и в [discharge].", "",
-             "Совпадающие ключи:"]
-    if density:
-        lines.append("  • плотность: " + ", ".join(density))
-    if temperature:
-        lines.append("  • температура: " + ", ".join(temperature))
+             "Совпадающие величины:"]
+    for label, in_physics, in_discharge in groups:
+        lines.append(f"  • {label}:")
+        lines.append(f"      [physics]   — {', '.join(in_physics)}")
+        lines.append(f"      [discharge] — {', '.join(in_discharge)}")
     if sources:
         lines.append("")
         lines.append("Источники:")
@@ -447,6 +465,14 @@ def resolve_physics(cfg):
         raise ValueError(validation)
     check_discharge_conflicts(cfg)
     physics = dict(cfg.get("physics", {}))
+    discharge = cfg.get("discharge")
+    if discharge:
+        # Профиль разряда — единый источник: переносим его физические ключи в
+        # physics, чтобы ядро по-прежнему читало только [physics]. Явные ключи
+        # [physics] важнее; пересечение профиля отвергнуто выше.
+        for key in DISCHARGE_MERGE_KEYS:
+            if key in discharge:
+                physics.setdefault(key, discharge[key])
     geometry = cfg.get("geometry")
     machine = cfg.get("machine")
     if machine is None:

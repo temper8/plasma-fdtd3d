@@ -210,11 +210,20 @@ class TestAddressSelection(unittest.TestCase):
         self.assertEqual(setups, sorted(setups))
         for setup, runs in groups:
             self.assertTrue(runs)
-            self.assertEqual(runs, sorted(runs))
+            self.assertEqual(runs, sorted(runs, key=config.run_sort_key))
+            # диагностические прогоны error* — в самом конце списка
+            self.assertEqual([r.startswith("error") for r in runs],
+                             sorted(r.startswith("error") for r in runs))
             for run in runs:
                 self.assertIn(f"{setup}/{run}", config.available_configs())
         bundled = [n for n in config.available_configs() if "/" in n]
         self.assertEqual(sum(len(runs) for _, runs in groups), len(bundled))
+
+    def test_error_runs_are_last(self):
+        runs = dict(config.grouped_configs())["trt_2d"]
+        self.assertEqual(runs[0], "o_mode_2d_2400x1600x1")
+        self.assertTrue(runs[-1].startswith("error"))
+        self.assertFalse(runs[0].startswith("error"))
 
     def test_grouped_configs_has_known_setups(self):
         groups = dict(config.grouped_configs())

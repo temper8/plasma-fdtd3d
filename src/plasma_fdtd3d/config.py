@@ -119,16 +119,27 @@ def resolve_config_path(name):
     return CONFIG_DIR / f"{run_name}.toml"
 
 
+def run_sort_key(name):
+    """Ключ сортировки прогонов: обычные раньше, диагностические ``error*`` — в конце.
+
+    Принимает как полный адрес ``<связка>/<прогон>``, так и голое имя прогона;
+    внутри группы имена остаются по алфавиту. Так первый прогон связки — рабочий,
+    а фикстуры ошибок (``error_*``) не открываются по умолчанию.
+    """
+    return (name.split("/")[-1].startswith("error"), name)
+
+
 def available_configs():
     """Идентификаторы доступных прогонов — ``<setup>/<имя>`` (относительно configs/).
 
     Групповые файлы и ``machine.toml`` прогонами не считаются: в список попадают
     только ``configs/*/runs/*.toml`` (и плоские файлы в корне ``configs/``).
+    Диагностические ``error*`` — в конце списка (:func:`run_sort_key`).
     """
     names = [f"{p.parent.parent.name}/{p.stem}"
              for p in CONFIG_DIR.glob(f"*/{RUNS_DIRNAME}/*.toml")]
     names += [p.stem for p in CONFIG_DIR.glob("*.toml")]
-    return sorted(names)
+    return sorted(names, key=run_sort_key)
 
 
 def grouped_configs():

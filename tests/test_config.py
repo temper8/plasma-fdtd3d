@@ -221,7 +221,7 @@ class TestAddressSelection(unittest.TestCase):
 
     def test_error_runs_are_last(self):
         runs = dict(config.grouped_configs())["trt_2d"]
-        self.assertEqual(runs[0], "o_mode_2d_2400x1600x1")
+        self.assertEqual(runs[0], "o_mode_2400x1600")
         self.assertTrue(runs[-1].startswith("error"))
         self.assertFalse(runs[0].startswith("error"))
 
@@ -499,7 +499,7 @@ class TestDischargeConflict(unittest.TestCase):
 class TestDischargeMerge(unittest.TestCase):
     """Профиль разряда переносится из [discharge] в [physics] (этап C)."""
 
-    RUN = "trt_2d/o_mode_2d_2400x1600x1"
+    RUN = "trt_2d/o_mode_2400x1600"
 
     def test_run_gets_profile_from_discharge(self):
         cfg = config.load_config(self.RUN)

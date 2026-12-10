@@ -1,7 +1,7 @@
 # Связка trt_2d: 2D-прогон O-моды при 85 ГГц, внутренний бокс.
-# Отличие от o_mode_2d_85ghz_2040x1360x1 — только секция [geometry] (inboard):
+# Отличие от o_mode_85ghz_2040x1360 — только секция [geometry] (inboard):
 # radial_sign = +1, R_start = R0 - a = 1.58 м, b0 ≈ 10.886 Тл, b0_grad = +1/R_start.
-# Запуск: uv run pfdtd trt_2d/o_mode_2d_85ghz_2040x1360x1_inboard
+# Запуск: uv run pfdtd trt_2d/o_mode_85ghz_2040x1360_inboard
 
 [include]
 machine = "default"

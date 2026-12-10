@@ -397,7 +397,7 @@ class TestTabs(unittest.TestCase):
         self.assertIn("Конфигурация : nano", texts)
 
     def test_discharge_tab(self):
-        name = "trt_2d/o_mode_2d_2400x1600x1"
+        name = "trt_2d/o_mode_2400x1600"
         cfg = config.load_config(name)
         fig = configviz.build_discharge_figure(cfg, name)
         self.addCleanup(fig.clear)

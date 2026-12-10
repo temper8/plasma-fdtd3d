@@ -3,7 +3,7 @@
 # внешнего края, radial_sign = -1, R_start = R0 + a = 2.72 м — внешняя грань на
 # LCFS). Частота 100 ГГц, бокс 36.0 x 24.0 см: O-отсечка (1.24e20 м^-3) лежит
 # внутри на x ≈ 31.4 см (rho ≈ 0.45).
-# Запуск: uv run pfdtd trt_2d/o_mode_2d_2400x1600x1
+# Запуск: uv run pfdtd trt_2d/o_mode_2400x1600
 
 [include]
 machine = "default"

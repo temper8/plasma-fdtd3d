@@ -248,6 +248,21 @@ class TestFluxProfile(unittest.TestCase):
         # ne не зависит от z: сверяем срез на первом слое.
         np.testing.assert_allclose(p.ne[..., 0], expected)
 
+    def test_repo_analytic_run_matches_table(self):
+        # Рабочий аналитический прогон trt_2d/o_mode_85ghz_2040x2040_analytic
+        # отличается от табличного только представлением ne; профили близки.
+        table = config.resolve_physics(
+            config.load_config("trt_2d/o_mode_85ghz_2040x2040"))
+        analytic = config.resolve_physics(
+            config.load_config("trt_2d/o_mode_85ghz_2040x2040_analytic"))
+        self.assertIsNone(analytic.get("ne_rho"))
+        self.assertIn("ne0", analytic)
+        rho = np.linspace(0.0, 1.0, 201)
+        nt = ne_profile(table, rho)
+        na = ne_profile(analytic, rho)
+        rel = np.abs(na - nt) / np.maximum(nt, 1.0)
+        self.assertLess(rel.mean(), 0.02)   # среднее расхождение < 2%
+
 
 if __name__ == "__main__":
     unittest.main()

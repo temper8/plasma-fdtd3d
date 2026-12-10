@@ -1,0 +1,45 @@
+# Связка trt_2d: аналитический вариант o_mode_85ghz_2040x2040 — ne задан ФОРМУЛОЙ,
+# а не таблицей. Тот же бокс (36.0 x 36.0 см, Nz = 1), сетка 2040x2040, 85 ГГц.
+# ne(rho) из discharge/flattop_analytic.toml: ne0 = 14.2e19, ne_edge = 3.3e19,
+# alpha = 1.5, gamma = 0.5 (среднее расхождение с таблицей flattop ~1.4%).
+# Отсечка O-моды ne_O = 8.96e19 при rho ~ 0.811 (у табличного прогона ~0.817).
+# Запуск: uv run pfdtd trt_2d/o_mode_85ghz_2040x2040_analytic
+
+[include]
+machine = "default"
+geometry = "outboard"
+grid = "2040x2040"
+physics = "plasma"
+source = "omode_85"
+absorber = "strong"
+time = "85ghz"
+visualization = "plasma_85"
+compute = "default"
+logging = "default"
+discharge = "flattop_analytic"
+
+[output]
+dir = "output"
+frame_every = 10
+fps = 30
+save_fields = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+save_frames = false
+plot_components = ["Ez"]
+save_animation = true
+show_plot = false
+
+[meta]
+name = "O-мода, 2D, 85 ГГц: внешний бокс, 2040x2040, аналитический ne (ТРТ)"
+title = "O-мода, 2D, 85 ГГц: внешний бокс, 2040x2040, аналитический ne (ТРТ)"
+description = """
+Связка trt_2d. 2D-прогон O-моды (36.0 x 36.0 см, Nz = 1) при частоте
+зондирования 85 ГГц, внешний бокс, квадратная сетка 2040x2040. Аналитический
+вариант табличного прогона o_mode_85ghz_2040x2040: профиль ne(rho) задан
+формулой ne(rho) = ne_edge + (ne0 - ne_edge)·(1 - rho^alpha)^gamma
+(discharge/flattop_analytic.toml; ne0 = 14.2e19, ne_edge = 3.3e19, alpha = 1.5,
+gamma = 0.5). Поле ТРТ из [machine] + [geometry/outboard]: radial_sign = -1,
+R_start = R0 + a = 2.72 м, b0 ~ 6.324 Тл, b0_grad = -1/R_start. Отсечка O-моды
+зависит только от плотности: ne_O = (85/8.98)² = 8.96e19 м^-3 при rho ~ 0.811.
+Опорные параметры: R0 = 2.15 м, a = 0.57 м, B0 = 8 Тл, kappa = 1.8, delta = 0.4.
+"""
+tags = ["2d", "plasma", "physics", "o-mode"]

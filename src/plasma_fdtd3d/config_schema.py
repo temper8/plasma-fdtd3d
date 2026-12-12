@@ -156,8 +156,8 @@ def render_markdown(schema: dict[str, Any] | None = None) -> str:
     lines.append("")
     lines.append("## Режимы связки")
     lines.append("")
-    lines.append("Режим определяется наличием `[machine]` (или старой `[tokamak]`) "
-                 "в собранном конфиге; `[geometry]` без `[machine]` невозможна.")
+    lines.append("Режим определяется наличием `[machine]` в собранном конфиге; "
+                 "`[geometry]` без `[machine]` невозможна.")
     lines.append("")
     lines.append("| Режим | Обязательно | Запрещено | Условие |")
     lines.append("| --- | --- | --- | --- |")

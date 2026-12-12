@@ -229,9 +229,9 @@ def _assemble_run(path, run_cfg):
             cfg[section] = run_cfg[section]
 
     # Жёсткое правило режима (docs/config-schema.toml, [modes]): токaмаковая
-    # связка (есть [machine]/[tokamak]) берёт физику из [discharge] и запрещает
+    # связка (есть [machine]) берёт физику из [discharge] и запрещает
     # [physics]; остальные — наоборот. Так исключены молчаливые гибриды.
-    mode_name = "tokamak" if ("machine" in cfg or "tokamak" in cfg) else "slab"
+    mode_name = "tokamak" if "machine" in cfg else "slab"
     mode = config_schema.mode(mode_name)
     forbidden = [s for s in mode.get("forbids", ()) if s in cfg]
     if forbidden:
@@ -458,11 +458,10 @@ def check_discharge_conflicts(cfg):
 def resolve_physics(cfg):
     """Возвращает низкоуровневые параметры ``[physics]`` с учётом установки.
 
-    Установка берётся из секции ``[machine]`` (вариант B: группа ``machine/``)
-    или, для совместимости, из старой ``[tokamak].machine`` (файл в
-    ``configs/machines/``). Без установки возвращает ``[physics]`` без
-    изменений. Иначе из параметров установки выводятся ``b0`` и ``b0_grad``,
-    а явно заданные ключи ``[physics]`` их переопределяют.
+    Установка берётся из секции ``[machine]`` (группа ``machine/``). Без
+    установки возвращает ``[physics]`` без изменений. Иначе из параметров
+    установки выводятся ``b0`` и ``b0_grad``, а явно заданные ключи
+    ``[physics]`` их переопределяют.
 
     Необязательная секция ``[geometry]`` привязывает бокс к машинным
     координатам: ``R_start`` задаёт большой радиус точки ``x = 0``, а
@@ -495,12 +494,6 @@ def resolve_physics(cfg):
                 physics.setdefault(key, discharge[key])
     geometry = cfg.get("geometry")
     machine = cfg.get("machine")
-    if machine is None:
-        tokamak = cfg.get("tokamak")
-        if tokamak is not None:
-            if "machine" not in tokamak:
-                raise ValueError("Секция [tokamak] должна содержать ключ 'machine'")
-            machine = load_machine(tokamak["machine"])
     if machine is None:
         if geometry is not None:
             raise ValueError("Секция [geometry] требует секции [machine]")

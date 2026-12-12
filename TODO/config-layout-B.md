@@ -155,8 +155,8 @@ derived_from = "x_mode_900x1600"
 - `config.available_configs()` — идентификаторы `<setup>/<имя>` только из
   `configs/*/runs/*.toml`; на него переведены `configviz._available_configs`
   и `live._available_configs`.
-- `config.resolve_physics` — читает секцию `[machine]` (вариант B) наравне со
-  старой `[tokamak]`.
+- `config.resolve_physics` — читает секцию `[machine]` (вариант B); старая
+  `[tokamak]` удалена.
 - Тесты `test_config.py` / `test_configviz.py` переведены на адреса и
   `available_configs()`; добавлены проверки неоднозначности и запрета `..`.
 - Документация: `README.md`, `docs/config.md`, `docs/modules.md`,
@@ -187,7 +187,7 @@ cfg — для полной воспроизводимости нужен TOML-�
 - `src/plasma_fdtd3d/config_schema.py` — загрузчик и рендер Markdown; константы
   `config.GROUPS` / `RUN_SECTIONS` / `ENUM`-наборы теперь выводятся из схемы.
 - **Жёсткое правило режима** (§ `[modes]` схемы и `_assemble_run`): режим
-  определяется наличием `[machine]`/`[tokamak]`. Токaмаковая связка обязана
+  определяется наличием `[machine]`. Токaмаковая связка обязана
   иметь `[discharge]` и **запрещает** `[physics]`; остальные обязаны иметь
   `[physics]` и **запрещают** `[discharge]` и `[geometry]` без `[machine]`.
   Поэтому `physics`/`discharge` исключены из общего `REQUIRED_SECTIONS` и

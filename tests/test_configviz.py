@@ -168,15 +168,11 @@ class TestCutoffStyle(unittest.TestCase):
 
 
 class TestMachineGeometryLabels(unittest.TestCase):
-    """Сводка читает новые секции [machine]/[geometry], а не только [tokamak]."""
+    """Сводка читает секции [machine]/[geometry]."""
 
     def test_machine_label_from_section(self):
         cfg = {"machine": {"R0": 1.48, "B0": 2.0}}
         self.assertEqual(configviz._machine_label(cfg), "R0=1.48 м, B0=2 Тл")
-
-    def test_machine_label_from_legacy_tokamak(self):
-        cfg = {"tokamak": {"machine": "t15md"}}
-        self.assertEqual(configviz._machine_label(cfg), "t15md")
 
     def test_machine_label_absent(self):
         self.assertEqual(configviz._machine_label({}), "—")

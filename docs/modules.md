@@ -24,7 +24,7 @@
 | `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — пустые строки и пустой список `tags`. |
 | `META_TAGS` | Допустимые значения `[meta].tags` (набор меток назначения, см. `docs/config.md`). |
 | `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from` и пустой `tags`. |
-| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]` (вариант B) или старая `[tokamak].machine`. Без установки — как есть; с установкой — добавляет `b0`, `b0_grad` (`b0 = B0`, `b0_grad = 1/R0`; с `[geometry]` якорь — `R_start` и знак `radial_sign`: `R = R_start + radial_sign·x`, `b0 = B0·R0/R_start`, `b0_grad = radial_sign/R_start`), явные ключи `[physics]` переопределяют. `[geometry]` без `[machine]`, `R_start ≤ 0`, нечисловой `R_start` или `radial_sign ∉ {-1, +1}` → `ValueError`; пустая `[tokamak]` → `ValueError`. |
+| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]`. Без установки — как есть; с установкой — добавляет `b0`, `b0_grad` (`b0 = B0`, `b0_grad = 1/R0`; с `[geometry]` якорь — `R_start` и знак `radial_sign`: `R = R_start + radial_sign·x`, `b0 = B0·R0/R_start`, `b0_grad = radial_sign/R_start`), явные ключи `[physics]` переопределяют. `[geometry]` без `[machine]`, `R_start ≤ 0`, нечисловой `R_start` или `radial_sign ∉ {-1, +1}` → `ValueError`. |
 | `normalize_contour_levels(raw) -> list[dict]` | Приводит `contour_levels` к записям `{value, color, label}`; старый список чисел тоже принимается. Неизвестный ключ записи или отсутствие `value` → `ValueError`. |
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
 | `normalize_axis_aspect(raw) -> tuple[float, float]` | Приводит `axis_aspect` к паре `(x, y)`; `(0, 0)` — авто, частичный ноль и отрицательные значения → `ValueError`. |
@@ -234,7 +234,7 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `CUTOFF_MATCH_RTOL` | Относительный допуск (1 %) сопоставления уровня контуров с плотностью отсечки. |
 | `GEOMETRY_VARIANTS` | Кортеж вариантов панели «Геометрия»; первый («Плазма») реализован, остальные — заглушки. |
 | `_cutoff_style(levels, value, color, label) -> (color, label)` | Цвет и подпись кривой отсечки: из совпавшего уровня контуров, иначе прежние (см. `CUTOFF_MATCH_RTOL`). |
-| `_machine_label(cfg) -> str` | Подпись установки для сводки: параметры `R0`/`B0` из `[machine]`, иначе имя из `[tokamak]`, иначе `—`. |
+| `_machine_label(cfg) -> str` | Подпись установки для сводки: параметры `R0`/`B0` из `[machine]`, иначе `—`. |
 | `_geometry_label(cfg) -> str \| None` | Подпись привязки бокса из `[geometry]` (`R_start`/`Z_start`) или `None`, если секции нет. |
 | `miller_boundary(machine, n=361) -> (R, Z)` | Граница плазмы по Миллеру: `R = R0 + a·cos(θ + asin(δ)·sin θ)`, `Z = κ·a·sin θ`. |
 | `draw_geometry(fig, cfg, variant=…, config_label="", with_summary=False, params=None)` | Рисует полоидальное сечение (`R–Z`, м) в готовую `Figure`: граница плазмы, магнитная ось, рамка бокса (в сторону `radial_sign`), метка источника; прочие варианты и конфиг без `[machine]` — заглушки. При `with_summary=True` справа добавляет текстовую сводку. |
@@ -256,11 +256,11 @@ damping_mask, src_profile, src_cos, src_sin`.
 (`draw_config`/`build_figure`) собирает все шесть панелей и сохранён для
 совместимости; вкладки вызывают `draw_config` с подмножеством `panels` и своим
 заголовком (геометрия — отдельно, `draw_geometry`). В сводку идут строки
-«Установка» (параметры `[machine]` или имя `[tokamak]`) и, при наличии секции,
+«Установка» (параметры `[machine]`) и, при наличии секции,
 «Геометрия» (`R_start`/`Z_start`). Поглотитель на схемах рисуется штриховкой,
 либо тепловой картой маски (через `show_absorber_heatmap=True`; в GUI —
 чекбоксом). Рисуется через `prepare()`, поэтому совпадает с параметрами расчёта
-(включая `[machine]` / `[geometry]` / `[tokamak]`); в GUI `prepare()` считается
+(включая `[machine]` / `[geometry]`); в GUI `prepare()` считается
 один раз на все вкладки. Если задан `[meta].title`, заголовок подписывается
 `<prefix>: <title> — <конфиг>` (для общего дашборда — `<title> — <конфиг>`), а в
 текстовую сводку добавляются строки «Имя», «Описание», «Производный»

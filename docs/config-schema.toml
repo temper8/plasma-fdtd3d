@@ -39,9 +39,9 @@ required = [
     "output", "visualization", "compute",
 ]
 
-# Режим связки определяется наличием [machine] (или старой [tokamak]) в
-# собранном конфиге. Жёсткое правило: токaмаковая связка берёт физику из
-# [discharge] и запрещает [physics]; остальные — наоборот.
+# Режим связки определяется наличием [machine] в собранном конфиге. Жёсткое
+# правило: токaмаковая связка берёт физику из [discharge] и запрещает [physics];
+# остальные — наоборот.
 [modes.tokamak]
 requires = ["discharge"]
 forbids = ["physics"]
@@ -158,15 +158,6 @@ name = "toroidal_angle_deg"
 type = "float"
 default = 0.0
 doc = "Заглушка: стартовый тороидальный угол бокса, град (пока не влияет)."
-
-[sections.tokamak]
-doc = "Устаревшая форма привязки физики к установке. Заменена секцией [machine]; поддерживается для совместимости."
-
-[[sections.tokamak.field]]
-name = "machine"
-type = "str"
-required = true
-doc = "Имя файла в configs/machines/<machine>.toml."
 
 [sections.discharge]
 doc = "Параметры разряда (группа discharge/). Разрешена только в токaмаковой связке (есть [machine]) и обязательна там; [physics] в ней запрещена. resolve_physics переносит физические ключи в [physics], ядро читает только [physics]. Профиль ne(rho) требует [machine] + [geometry]. Метаданные (name, Ip) в расчёт не идут."
@@ -340,13 +331,13 @@ doc = "Градиент плотности, м⁻⁴."
 name = "b0"
 type = "float"
 default = 1.8
-doc = "Амплитуда B0_z = b0 / (1 + b0_grad·X), Тл (или из [machine]/[geometry]/[tokamak])."
+doc = "Амплитуда B0_z = b0 / (1 + b0_grad·X), Тл (или из [machine]/[geometry])."
 
 [[sections.physics.field]]
 name = "b0_grad"
 type = "float"
 default = 0.3
-doc = "Градиент магнитного поля, 1/м (или из [machine]/[geometry]/[tokamak])."
+doc = "Градиент магнитного поля, 1/м (или из [machine]/[geometry])."
 
 [[sections.physics.field]]
 name = "nu"

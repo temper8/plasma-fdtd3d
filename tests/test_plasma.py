@@ -115,12 +115,13 @@ class TestPrepare(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare(cfg)
 
-    def test_prepare_with_tokamak(self):
+    def test_prepare_with_machine(self):
         base = config.load_config("nano")
         # убираем b0/b0_grad, чтобы они вывелись из установки
         physics = {k: v for k, v in base["physics"].items()
                    if k not in ("b0", "b0_grad")}
-        cfg = {**base, "physics": physics, "tokamak": {"machine": "t15md"}}
+        cfg = {**base, "physics": physics,
+               "machine": config.load_machine("t15md")}
         params = prepare(cfg)
         self.assertTrue(np.isfinite(params.Oz).all())
         self.assertEqual(params.Nx, base["grid"]["Nx"])

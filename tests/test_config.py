@@ -285,30 +285,19 @@ class TestResolveSource(unittest.TestCase):
 
 
 class TestResolvePhysics(unittest.TestCase):
-    def test_without_tokamak_is_identity(self):
+    def test_without_machine_is_identity(self):
         cfg = config.load_config("nano")
         self.assertEqual(config.resolve_physics(cfg), cfg["physics"])
 
-    def test_machine_derives_b0(self):
-        cfg = {"physics": {}, "tokamak": {"machine": "t15md"}}
-        physics = config.resolve_physics(cfg)
-        machine = config.load_machine("t15md")
-        self.assertAlmostEqual(physics["b0"], machine["B0"])
-        self.assertAlmostEqual(physics["b0_grad"], 1.0 / machine["R0"])
-
     def test_explicit_physics_overrides(self):
-        cfg = {"physics": {"b0": 9.9}, "tokamak": {"machine": "t15md"}}
+        cfg = {"physics": {"b0": 9.9},
+               "machine": {"R0": 1.48, "B0": 2.0}}
         physics = config.resolve_physics(cfg)
         self.assertEqual(physics["b0"], 9.9)
-        self.assertAlmostEqual(physics["b0_grad"],
-                               1.0 / config.load_machine("t15md")["R0"])
-
-    def test_tokamak_without_machine_raises(self):
-        with self.assertRaises(ValueError):
-            config.resolve_physics({"physics": {}, "tokamak": {}})
+        self.assertAlmostEqual(physics["b0_grad"], 1.0 / 1.48)
 
     def test_machine_section_derives_b0(self):
-        """Секция [machine] (вариант B) выводит b0/b0_grad, как [tokamak]."""
+        """Секция [machine] выводит b0/b0_grad из R0 и B0."""
         cfg = {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0}}
         physics = config.resolve_physics(cfg)
         self.assertAlmostEqual(physics["b0"], 2.0)
@@ -463,9 +452,9 @@ class TestModeRule(unittest.TestCase):
     def test_real_configs_obey_mode_rule(self):
         for name in config.available_configs():
             cfg = config.load_config(name)
-            tokamak = "machine" in cfg or "tokamak" in cfg
-            with self.subTest(name=name, tokamak=tokamak):
-                if tokamak:
+            is_tokamak = "machine" in cfg
+            with self.subTest(name=name, tokamak=is_tokamak):
+                if is_tokamak:
                     self.assertIn("discharge", cfg)
                     self.assertNotIn("physics", cfg)
                 else:

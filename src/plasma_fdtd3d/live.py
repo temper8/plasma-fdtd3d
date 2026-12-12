@@ -5,7 +5,8 @@
     pfdtd-live [config]
 
 Показывает центральный срез поля и продвигает расчёт пошагово, без сохранения
-результатов (папка ``output/`` не создаётся). Управление: выбор конфига,
+результатов: поля/анимация не пишутся, единственный создаваемый файл — метрики
+``output/live.log`` (CSV с ротацией). Управление: выбор конфига,
 пуск/пауза, один шаг, сброс, скорость (шагов на кадр), прореживание картинки,
 выбор отображаемой компоненты и живые параметры источника — полоидальный угол
 пучка, ``amplitude_ey``, ``amplitude_ez`` и ``phase_ez_deg``. Угол пересчитывает
@@ -36,6 +37,7 @@ device→host больше не блокируют интерфейс, а кад
 import argparse
 import logging
 import math
+import os
 import sys
 import time
 
@@ -44,6 +46,7 @@ from matplotlib.figure import Figure
 
 from .config import (available_configs, grouped_configs, load_config, meta,
                      select_address, split_address)
+from .output import LiveMetricsWriter
 from .plasma import prepare
 from .simulation import Simulation
 from .sim_worker import SimWorker
@@ -107,6 +110,7 @@ class LiveViewer:
         self._last_frame_time = None
         self._resize_after = None
         self._last_size = None
+        self._metrics = None
 
         self.root = tk.Tk()
         self.root.title("pfdtd-live — расчёт в реальном времени")
@@ -311,6 +315,9 @@ class LiveViewer:
             self._run_var.set(run)
         self.params = params
 
+        if self._metrics is None:
+            self._open_metrics(cfg)
+
         # Сбрасываем поля и метрики: тот же конфиг с нуля
         self.sim = Simulation(self.params, cfg)
         self._vmax = 0.0
@@ -340,6 +347,16 @@ class LiveViewer:
 
         self._build_axes()
         self._rebuild_background()
+
+    def _open_metrics(self, cfg):
+        """Открывает ``output/live.log`` (один раз за сессию вьювера)."""
+        path = os.path.join(cfg["output"].get("dir", "output"), "live.log")
+        self._metrics = LiveMetricsWriter(path)
+        if self._metrics.error is not None:
+            logger.warning("Метрики вьювера недоступны (%s): %s",
+                           path, self._metrics.error)
+        else:
+            logger.info("Метрики вьювера: %s", path)
 
     def _restore_selection(self):
         """Возвращает списки к последнему успешно загруженному конфигу."""
@@ -515,6 +532,13 @@ class LiveViewer:
         self._blit_dynamic()
         self._last_render_ms = (time.perf_counter() - t0) * 1000.0
         self._update_status()
+        if self._metrics is not None:
+            self._metrics.log(
+                config=self.current_config, step=frame.step_index,
+                n_steps=frame.n_steps, fps=self._fps,
+                physics_ms=frame.physics_ms, per_step_ms=frame.per_step_ms,
+                render_ms=self._last_render_ms, component=frame.component,
+                angle_deg=self._angle_scale.get())
 
     def _render_cached(self):
         """Перерисовка последнего кадра (полное разрешение, повторный blit)."""
@@ -586,6 +610,8 @@ class LiveViewer:
         if self._resize_after is not None:
             self.root.after_cancel(self._resize_after)
             self._resize_after = None
+        if self._metrics is not None:
+            self._metrics.close()
         self.worker.stop()
         self.root.destroy()
 
@@ -593,6 +619,8 @@ class LiveViewer:
         try:
             self.root.mainloop()
         finally:
+            if self._metrics is not None:
+                self._metrics.close()
             self.worker.stop()
 
     @staticmethod

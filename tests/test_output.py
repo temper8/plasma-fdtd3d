@@ -61,5 +61,84 @@ class TestMakeRunDir(unittest.TestCase):
             self.assertEqual(os.path.dirname(run_dir), tmp)
 
 
+class TestLiveMetricsWriter(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        # Вложенный путь проверяет и авто-создание родительской папки
+        self.path = os.path.join(self.tmp.name, "output", "live.log")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def _read(path):
+        with open(path, encoding="utf-8") as fh:
+            return fh.read().splitlines()
+
+    def test_writes_header_and_row(self):
+        writer = output.LiveMetricsWriter(self.path, min_interval_s=0.0)
+        writer.log(config="box_2d/x", step=10, n_steps=100, fps=25.0,
+                   physics_ms=3.5, per_step_ms=0.35, render_ms=18.0,
+                   component="|E|", angle_deg=15.0)
+        writer.close()
+        lines = self._read(self.path)
+        self.assertEqual(lines[0], output.LiveMetricsWriter.HEADER)
+        self.assertEqual(len(lines), 2)
+        cols = output.LiveMetricsWriter.COLUMNS
+        row = lines[1].split(",")
+        self.assertEqual(row[cols.index("config")], "box_2d/x")
+        self.assertEqual(row[cols.index("step")], "10")
+        self.assertEqual(row[cols.index("component")], "|E|")
+        self.assertEqual(row[cols.index("angle_deg")], "15.0000")
+        self.assertEqual(row[cols.index("physics_ms")], "3.5000")
+
+    def test_throttles_by_interval(self):
+        writer = output.LiveMetricsWriter(self.path, min_interval_s=100.0)
+        writer.log(step=1)
+        writer.log(step=2)
+        writer.close()
+        self.assertEqual(len(self._read(self.path)), 2)  # шапка + 1 строка
+
+    def test_rotation_by_size(self):
+        writer = output.LiveMetricsWriter(self.path, max_bytes=120,
+                                          backup_count=2, min_interval_s=0.0)
+        for i in range(10):
+            writer.log(step=i, config="c")
+        writer.close()
+        header = output.LiveMetricsWriter.HEADER
+        for suffix in ("", ".1", ".2"):
+            path = self.path + suffix
+            self.assertTrue(os.path.isfile(path), path)
+            self.assertEqual(self._read(path)[0], header)
+        self.assertFalse(os.path.exists(self.path + ".3"))
+
+    def test_rotation_without_backups(self):
+        writer = output.LiveMetricsWriter(self.path, max_bytes=120,
+                                          backup_count=0, min_interval_s=0.0)
+        for i in range(10):
+            writer.log(step=i)
+        writer.close()
+        self.assertFalse(os.path.exists(self.path + ".1"))
+        self.assertEqual(self._read(self.path)[0],
+                         output.LiveMetricsWriter.HEADER)
+
+    def test_appends_across_sessions(self):
+        output.LiveMetricsWriter(self.path, min_interval_s=0.0).close()
+        writer = output.LiveMetricsWriter(self.path, min_interval_s=0.0)
+        writer.log(step=1)
+        writer.close()
+        lines = self._read(self.path)
+        self.assertEqual(sum(l == output.LiveMetricsWriter.HEADER
+                             for l in lines), 1)
+        self.assertEqual(len(lines), 2)
+
+    def test_open_error_is_swallowed(self):
+        # Путь указывает на папку — открыть файл нельзя, но это не падает
+        writer = output.LiveMetricsWriter(self.tmp.name, min_interval_s=0.0)
+        self.assertIsNotNone(writer.error)
+        writer.log(step=1)
+        writer.close()
+
+
 if __name__ == "__main__":
     unittest.main()

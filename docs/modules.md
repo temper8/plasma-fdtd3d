@@ -177,13 +177,14 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 ## `output.py`
 
-Сохранение результатов.
+Сохранение результатов и метрик вьювера.
 
 | Функция | Описание |
 | --- | --- |
 | `make_run_dir(output_root) -> str` | Создаёт `output/<YYYY-MM-DD_HH-MM-SS>/`. |
 | `copy_config(config_path, run_dir) -> str` | Копирует использованный конфиг в `config.toml`. |
 | `save_fields(run_dir, fields, frames, meta, components) -> str` | Пишет `fields.npz` (`np.savez_compressed`) с выбранными компонентами, кадрами и метаданными. `frames` — словарь `{компонента: (n, Nx, Ny)}` или `None`; каждая пишется как `frames_<имя>`, порядок — в `frame_components`. Неизвестная компонента → `ValueError`. |
+| `LiveMetricsWriter(path, …)` | CSV-файл метрик `pfdtd-live` (шапка + строка на кадр, прореживание `min_interval_s`, ротация по `max_bytes` в `<path>.1…N`). Ошибки ввода-вывода оседают в `error` и не роняют вьювер. |
 
 ---
 
@@ -310,6 +311,12 @@ damping_mask, src_profile, src_cos, src_sin`.
 каждый шаг. Физика (`freq`, `b0`, профиль плотности, поглотитель) на ходу не
 меняется — только сменой конфига. В статусной строке — шаг, FPS, время
 физики/рендера и угол. Закрытие окна (`WM_DELETE_WINDOW`) останавливает воркер.
+
+Метрики каждого нарисованного кадра пишутся в `output/live.log` (CSV с шапкой,
+через `output.LiveMetricsWriter`): `time, config, step, n_steps, fps,
+physics_ms, per_step_ms, render_ms, component, angle_deg`. Строки прореживаются
+(~5/с), файл ротируется по размеру (`live.log.1`, `live.log.2`, …). Если файл
+открыть нельзя — вьювер работает без метрик.
 
 Реиспользует рисующие помощники `visualization.py` (`_axes`,
 `_draw_density_contours`, `_beam_axis`).

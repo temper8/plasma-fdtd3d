@@ -7,7 +7,6 @@
 machine = "default"
 geometry = "inboard"
 grid = "2040x1360"
-physics = "plasma"
 source = "omode_85"
 absorber = "strong"
 time = "85ghz"

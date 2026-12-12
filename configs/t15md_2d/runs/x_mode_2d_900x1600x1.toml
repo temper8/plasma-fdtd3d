@@ -8,7 +8,7 @@
 machine = "default"
 geometry = "outboard"
 grid = "900x1600"
-physics = "plasma"
+discharge = "flattop"
 source = "xmode"
 absorber = "strong"
 time = "default"

@@ -14,6 +14,7 @@ dependencies = [
 
 [project.scripts]
 pfdtd = "plasma_fdtd3d.__main__:main"
+pfdtd-schema = "plasma_fdtd3d.config_schema:main"
 pfdtd-viz = "plasma_fdtd3d.configviz:main"
 pfdtd-live = "plasma_fdtd3d.live:main"
 

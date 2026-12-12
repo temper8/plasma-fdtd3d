@@ -13,13 +13,13 @@
 | `CONFIG_DIR` | `Path` к каталогу `configs/` в корне репозитория. |
 | `MACHINE_DIR` | `Path` к каталогу `configs/machines/` (старая библиотека установок). |
 | `RUNS_DIRNAME` | Имя папки прогонов внутри связки (`"runs"`). |
-| `GROUPS` | Допустимые группы `[include]` — имена папок, совпадающие с именами секций TOML. |
+| `GROUPS` | Допустимые группы `[include]` — имена папок, совпадающие с именами секций TOML (из схемы). |
 | `resolve_config_path(name) -> Path` | Адрес `<связка>/<имя>` (или одиночное имя) → путь в `configs/`; папка `runs/` опускается. Абсолютные пути и `..` → `ValueError`, совпадение одиночного имени в разных связках → `ValueError`. |
 | `available_configs() -> list[str]` | Идентификаторы прогонов `<связка>/<имя>` (только `configs/*/runs/*.toml`). |
 | `grouped_configs() -> list[(setup, list[str])]` | Связки и их прогоны для двухуровневого выбора (связка → прогон), отсортированы. |
 | `split_address(address) -> (setup, run)` | Разбирает `<связка>/<прогон>`; для голого имени связка — `None`. |
 | `select_address(address=None) -> (setup, run)` | Стартовая пара для двухуровневого выбора: принимает адрес, голое имя или `None`; неизвестное/неоднозначное имя заменяет первым доступным. |
-| `load_config(name) -> dict` | Читает TOML по адресу; если есть `[include]` — собирает секции групп в один cfg. Если файла нет — `FileNotFoundError`; неизвестная группа, дубль секции, лишняя секция прогона или отсутствие обязательной секции → `ValueError`. |
+| `load_config(name) -> dict` | Читает TOML по адресу; если есть `[include]` — собирает секции групп в один cfg. Если файла нет — `FileNotFoundError`; неизвестная группа, дубль секции, лишняя секция прогона, нарушение режима (`[physics]` в токaмаке или `[discharge]` вне его) или отсутствие обязательной секции → `ValueError`. |
 | `load_machine(name) -> dict` | Читает параметры установки `configs/machines/<name>.toml`. Если файла нет — `FileNotFoundError`. |
 | `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — пустые строки и пустой список `tags`. |
 | `META_TAGS` | Допустимые значения `[meta].tags` (набор меток назначения, см. `docs/config.md`). |
@@ -40,6 +40,34 @@
 from plasma_fdtd3d.config import load_config
 cfg = load_config("box_3d/smoke")
 ```
+
+Константы `GROUPS`, `RUN_SECTIONS`, `REQUIRED_SECTIONS`, `META_TAGS`,
+`FIELD_COMPONENTS` и `CONTOUR_LEVEL_KEYS` выводятся из схемы
+`docs/config-schema.toml` (модуль `config_schema.py`).
+
+---
+
+## `config_schema.py`
+
+Схема формата конфигурации: единый источник допустимых секций, ключей, групп
+`[include]` и словарей. Из неё генерируется справочник `docs/config-schema.md`
+(команда `pfdtd-schema`). Процедурные проверки (конфликт discharge/physics,
+каскад `machine → geometry`, `axis_aspect`, уровни контуров, ширина PML)
+остаются в `config.py` — схема хранит только их имена.
+
+| Объект | Описание |
+| --- | --- |
+| `SCHEMA_NAME`, `SCHEMA_DOC_NAME` | Имена файлов схемы и справочника. |
+| `load_schema() -> dict` | Читает и кэширует `docs/config-schema.toml` (путь ищется от пакета вверх, либо через `PLASMA_FDTD3D_SCHEMA`). |
+| `schema_path() / docs_path() -> Path` | Пути к схеме и к генерируемому справочнику. |
+| `groups() / run_sections() / required_sections() -> tuple[str, ...]` | Значения из `[structure]`. |
+| `enum(name) -> tuple[str, ...]` | Значения из `[enums]`. |
+| `sections() / fields(section) / field(section, key)` | Доступ к описаниям секций и полей. |
+| `render_markdown(schema=None) -> str` | Детерминированный рендер `docs/config-schema.md`. |
+| `main()` | Точка входа `pfdtd-schema`: перезаписывает справочник. |
+
+Согласованность схемы и реальных конфигов/справочника проверяет
+`tests/test_config_schema.py`.
 
 ---
 

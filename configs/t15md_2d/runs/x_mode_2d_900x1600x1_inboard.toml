@@ -1,5 +1,5 @@
 # Заготовка связки t15md_2d: 2D-прогон X-моды, внутренний (высокопольный) бокс.
-# Проверка знака radial_sign: та же сетка и физика, что у x_mode_2d_900x1600x1, но
+# Проверка знака radial_sign: те же сетка и разряд, что у x_mode_2d_900x1600x1, но
 # geometry = "inboard" (radial_sign = +1, R_start = R0 - a = 0.81 м — внутренняя грань
 # на LCFS). Источник оказывается у внутреннего (левого) края бокса.
 # Запуск: uv run pfdtd t15md_2d/x_mode_2d_900x1600x1_inboard
@@ -8,7 +8,7 @@
 machine = "default"
 geometry = "inboard"
 grid = "900x1600"
-physics = "plasma"
+discharge = "flattop"
 source = "xmode"
 absorber = "strong"
 time = "default"

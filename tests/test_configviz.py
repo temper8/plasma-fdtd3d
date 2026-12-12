@@ -408,10 +408,11 @@ class TestTabs(unittest.TestCase):
         self.assertIn("Профиль : ne: таблица", texts)
 
     def test_discharge_conflict_raises(self):
-        for name in ("trt_2d/error_discharge_conflict",
-                     "trt_2d/error_discharge_conflict_analytic"):
-            with self.subTest(name=name), self.assertRaises(ValueError):
-                configviz.build_discharge_figure(config.load_config(name), name)
+        # Собранный вручную гибрид [physics]+[discharge] отвергается.
+        cfg = {"physics": {"ne0": 2e19}, "discharge": {"ne0": 1e19},
+               "__validation__": "конфликт профиля"}
+        with self.assertRaises(ValueError):
+            configviz.build_discharge_figure(cfg, "synthetic")
 
     def test_error_figure(self):
         fig = configviz.draw_error(configviz.Figure(),
@@ -435,8 +436,7 @@ class TestTabs(unittest.TestCase):
         self.assertEqual(tomllib.loads(dumped), cfg)
 
     def test_config_dump_skips_validation(self):
-        name = "trt_2d/error_discharge_conflict"
-        cfg = config.load_config(name)
+        cfg = {"grid": {"Nx": 2}, "__validation__": "текст ошибки"}
         self.assertIn("__validation__", cfg)
         self.assertNotIn("__validation__", configviz.config_dump(cfg))
 

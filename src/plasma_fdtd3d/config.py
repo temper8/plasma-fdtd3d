@@ -4,6 +4,8 @@ import argparse
 import tomllib
 from pathlib import Path
 
+from . import config_schema
+
 # Каталог конфигураций (в корне репозитория; код лежит в src/plasma_fdtd3d/)
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 MACHINE_DIR = CONFIG_DIR / "machines"
@@ -13,18 +15,16 @@ MACHINE_DIR = CONFIG_DIR / "machines"
 RUNS_DIRNAME = "runs"
 
 # Группы, которые может подтянуть [include]: имя папки = имя секции TOML.
-GROUPS = frozenset({
-    "machine", "discharge", "geometry", "grid", "physics", "source", "absorber",
-    "time", "output", "visualization", "compute", "logging",
-})
+# Источник — docs/config-schema.toml (structure.groups); output/ отсутствует,
+# потому что группа output/ не существует, а секция [output] задаётся в прогоне.
+GROUPS = frozenset(config_schema.groups())
 
 # Секции, которые прогонный файл задаёт поверх [include]; переопределять
 # секции групп нельзя (решение 4 в TODO/config-layout-B.md).
-RUN_SECTIONS = ("output", "meta")
+RUN_SECTIONS = config_schema.run_sections()
 
 # Секции, обязательные в собранном конфиге: без них расчёт не запустится.
-REQUIRED_SECTIONS = ("grid", "time", "physics", "source", "absorber",
-                     "output", "visualization", "compute")
+REQUIRED_SECTIONS = config_schema.required_sections()
 
 # Ключи профиля разряда (плотность/температура). Каждая величина должна быть
 # задана ровно в одном месте — либо в [physics], либо в [discharge]; иначе ошибка
@@ -48,7 +48,7 @@ DISCHARGE_TEMPERATURE_KEYS = tuple(
 # Ключи разряда, которые :func:`resolve_physics` переносит в ``[physics]``:
 # профиль (ne/Te) и параметры для ``nu_ei``. Метаданные (``name``, ``Ip``)
 # остаются в ``[discharge]``.
-DISCHARGE_MERGE_KEYS = DISCHARGE_PROFILE_KEYS + ("Zeff", "lnLambda")
+DISCHARGE_MERGE_KEYS = DISCHARGE_PROFILE_KEYS + ("Zeff", "lnLambda", "nu")
 
 
 # Значения необязательной секции [meta] по умолчанию
@@ -57,20 +57,17 @@ META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": "",
 
 # Допустимые значения [meta].tags — назначение конфига для фильтрации/выборок.
 # Тег — это метка, а не переключатель: на расчёт он не влияет.
-META_TAGS = frozenset({
-    "3d", "2d", "plasma", "vacuum", "x-mode", "o-mode",
-    "reference", "control", "regression", "perf", "physics", "oblique",
-})
+META_TAGS = frozenset(config_schema.enum("meta_tags"))
 
 # Поля записи уровня контуров в [visualization].contour_levels
-CONTOUR_LEVEL_KEYS = ("value", "color", "label")
+CONTOUR_LEVEL_KEYS = config_schema.enum("contour_level_keys")
 
 # Значение [visualization].axis_aspect, включающее автоматический масштаб осей
 AXIS_ASPECT_AUTO = (0.0, 0.0)
 
 # Все компоненты поля, доступные для вывода (совпадает с набором полей в
 # simulation.run); используется для валидации [output].plot_components.
-FIELD_COMPONENTS = ("Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz")
+FIELD_COMPONENTS = config_schema.enum("field_components")
 
 
 def _read_toml(path):
@@ -231,7 +228,19 @@ def _assemble_run(path, run_cfg):
                 raise ValueError(f"Секция {section!r} задана дважды ({path})")
             cfg[section] = run_cfg[section]
 
-    missing = [s for s in REQUIRED_SECTIONS if s not in cfg]
+    # Жёсткое правило режима (docs/config-schema.toml, [modes]): токaмаковая
+    # связка (есть [machine]/[tokamak]) берёт физику из [discharge] и запрещает
+    # [physics]; остальные — наоборот. Так исключены молчаливые гибриды.
+    mode_name = "tokamak" if ("machine" in cfg or "tokamak" in cfg) else "slab"
+    mode = config_schema.mode(mode_name)
+    forbidden = [s for s in mode.get("forbids", ()) if s in cfg]
+    if forbidden:
+        raise ValueError(
+            f"Режим {mode_name!r}: секции {forbidden} недопустимы ({path}). "
+            f"{mode.get('message', '')}".rstrip())
+    required = list(REQUIRED_SECTIONS)
+    required += [s for s in mode.get("requires", ()) if s not in required]
+    missing = [s for s in required if s not in cfg]
     if missing:
         raise ValueError(
             f"В собранном конфиге нет секций: {', '.join(missing)} ({path})")

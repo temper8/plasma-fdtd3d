@@ -29,3 +29,4 @@ Te_gamma      = 1.5
 Te_edge_width = 0.05
 
 lnLambda = 15.0
+nu       = 1.0e8   # с^-1, частота столкновений (ручной override)

@@ -151,9 +151,12 @@ class TestConfig(unittest.TestCase):
         self.assertGreater(len(ALL_CONFIGS), 10)
         for name in ALL_CONFIGS:
             cfg = config.load_config(name)
-            for section in ("grid", "time", "physics", "source", "absorber",
+            for section in ("grid", "time", "source", "absorber",
                             "output", "visualization", "compute", "logging"):
                 self.assertIn(section, cfg, f"{name}: нет секции {section}")
+            # Физика: либо [physics] (non-tokamak), либо [discharge] (токaмак).
+            self.assertTrue("physics" in cfg or "discharge" in cfg,
+                            f"{name}: нет ни [physics], ни [discharge]")
 
     def test_missing_config_raises(self):
         with self.assertRaises(FileNotFoundError):
@@ -219,11 +222,17 @@ class TestAddressSelection(unittest.TestCase):
         bundled = [n for n in config.available_configs() if "/" in n]
         self.assertEqual(sum(len(runs) for _, runs in groups), len(bundled))
 
-    def test_error_runs_are_last(self):
+    def test_run_sort_key_puts_error_runs_last(self):
+        # Диагностические error* прогоны сортируются в конец (сейчас их нет,
+        # но правило важно для появления будущих фикстур ошибок).
+        names = ["o_mode_2400x1600", "error_demo", "a_mode"]
+        self.assertEqual(sorted(names, key=config.run_sort_key),
+                         ["a_mode", "o_mode_2400x1600", "error_demo"])
+
+    def test_trt_runs_sorted(self):
         runs = dict(config.grouped_configs())["trt_2d"]
+        self.assertEqual(runs, sorted(runs, key=config.run_sort_key))
         self.assertEqual(runs[0], "o_mode_2400x1600")
-        self.assertTrue(runs[-1].startswith("error"))
-        self.assertFalse(runs[0].startswith("error"))
 
     def test_grouped_configs_has_known_setups(self):
         groups = dict(config.grouped_configs())
@@ -346,8 +355,9 @@ class TestResolvePhysics(unittest.TestCase):
         """t15md_2d привязан к [geometry]; поле выводится, а не задано явно."""
         cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
         self.assertIn("geometry", cfg)
-        self.assertNotIn("b0", cfg["physics"])
-        self.assertNotIn("b0_grad", cfg["physics"])
+        # Токaмаковая связка: физика в [discharge], [physics] запрещена.
+        self.assertIn("discharge", cfg)
+        self.assertNotIn("physics", cfg)
         physics = config.resolve_physics(cfg)
         machine, geometry = cfg["machine"], cfg["geometry"]
         r_start, sign = geometry["R_start"], geometry["radial_sign"]
@@ -447,28 +457,40 @@ class TestResolvePhysics(unittest.TestCase):
         self.assertAlmostEqual(physics["b0_grad"], 1.0 / machine["R0"])
 
 
+class TestModeRule(unittest.TestCase):
+    """Жёсткое правило режима: токaмак — только [discharge], иначе — [physics]."""
+
+    def test_real_configs_obey_mode_rule(self):
+        for name in config.available_configs():
+            cfg = config.load_config(name)
+            tokamak = "machine" in cfg or "tokamak" in cfg
+            with self.subTest(name=name, tokamak=tokamak):
+                if tokamak:
+                    self.assertIn("discharge", cfg)
+                    self.assertNotIn("physics", cfg)
+                else:
+                    self.assertIn("physics", cfg)
+                    self.assertNotIn("discharge", cfg)
+
+    def test_tokamak_bundles_have_nu_from_discharge(self):
+        for name in ("t15md_2d/x_mode_2d_900x1600x1", "trt_2d/o_mode_2400x1600"):
+            with self.subTest(name=name):
+                cfg = config.load_config(name)
+                physics = config.resolve_physics(cfg)
+                self.assertEqual(physics["nu"], cfg["discharge"]["nu"])
+
+    def test_groups_without_physics_for_tokamak(self):
+        # В токaмаковых связках группа physics больше не используется.
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        self.assertNotIn("physics", cfg)
+
+
 class TestDischargeConflict(unittest.TestCase):
-    """Профиль разряда в [physics] и [discharge] одновременно — ошибка."""
+    """Профиль разряда в [physics] и [discharge] одновременно — ошибка.
 
-    RUNS = (
-        ("trt_2d/error_discharge_conflict",
-         "configs/trt_2d/discharge/flattop.toml"),
-        ("trt_2d/error_discharge_conflict_analytic",
-         "configs/trt_2d/discharge/flattop_analytic.toml"),
-    )
-
-    def test_conflicting_runs_raise(self):
-        for run, discharge_path in self.RUNS:
-            with self.subTest(run=run):
-                cfg = config.load_config(run)
-                self.assertIn("__validation__", cfg)
-                with self.assertRaises(ValueError) as ctx:
-                    config.resolve_physics(cfg)
-                message = str(ctx.exception)
-                self.assertIn("ne_rho", message)
-                self.assertIn("configs/trt_2d/physics/plasma_ne.toml", message)
-                self.assertIn(discharge_path, message)
-                self.assertIn("оставьте профиль только в одной секции", message)
+    Запасной путь для конфигов, собранных вручную: в собранных связках жёсткое
+    правило режима не допускает самого гибрида [machine] + [physics] + [discharge].
+    """
 
     def test_overlap_raises(self):
         cfg = {"physics": {"ne0": 1e19}, "discharge": {"ne0": 2e19}}
@@ -503,7 +525,7 @@ class TestDischargeMerge(unittest.TestCase):
 
     def test_run_gets_profile_from_discharge(self):
         cfg = config.load_config(self.RUN)
-        self.assertNotIn("ne_rho", cfg["physics"])  # в physics его больше нет
+        self.assertNotIn("physics", cfg)  # у токaмака [physics] запрещена
         self.assertIn("ne_rho", cfg["discharge"])
         physics = config.resolve_physics(cfg)
         self.assertEqual(physics["ne_rho"], cfg["discharge"]["ne_rho"])

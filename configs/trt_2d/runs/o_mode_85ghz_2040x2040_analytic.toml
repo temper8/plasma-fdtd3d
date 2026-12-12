@@ -9,7 +9,6 @@
 machine = "default"
 geometry = "outboard"
 grid = "2040x2040"
-physics = "plasma"
 source = "omode_85"
 absorber = "strong"
 time = "85ghz"

@@ -7,6 +7,37 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Добавлено
+
+- Слой разряда `[discharge]` (этап C): профиль `ne(rho)`, `nu` и другие
+  разрядные параметры вынесены из `[physics]`; связки `t15md_2d`/`trt_2d`
+  переведены на `[discharge]`.
+- Аналитический профиль `ne(rho)` считается в солвере; прогон
+  `trt_2d/o_mode_85ghz_2040x2040_analytic`.
+- Авторитетная схема конфига `docs/config-schema.toml` (и генерируемый
+  `docs/config-schema.md`), команда `pfdtd-schema`; константы `config.py`
+  выводятся из схемы.
+- Жёсткое правило режимов: связка-токамак (`[machine]`) требует `[discharge]` и
+  запрещает `[physics]`; прочие — наоборот.
+- `pfdtd-live`: расчёт в отдельном потоке (`SimWorker`), главный поток Tk только
+  блитит кадр; метрики кадров в `output/live.log` (CSV, ~5 строк/с, ротация
+  5 МБ × 3).
+
+### Изменено
+
+- Удалена устаревшая секция `[tokamak]`; привязка к установке — `[machine]` +
+  `[geometry]`.
+- `[source].freq` и `[grid].cells_per_wavelength` перенесены из старых мест.
+- Имена прогонов `trt_2d` сокращены (`omode` → `omode_100`).
+- `configviz`: отрисовка слоя `[discharge]`.
+
+### Исправлено
+
+- Профиль разряда, заданный одновременно в `[physics]` и `[discharge]`, — теперь
+  ошибка с подсказкой.
+
 ## [0.2.2] - 2026-12-08
 
 ### Добавлено
@@ -84,7 +115,8 @@
 `update_EJ_kernel`, мягкий источник наклонного гауссова пучка, квадратичный
 поглощающий слой, сохранение результатов, визуализация и живой просмотр.
 
-[Unreleased]: https://github.com/temper8/plasma-fdtd3d/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/temper8/plasma-fdtd3d/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/temper8/plasma-fdtd3d/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/temper8/plasma-fdtd3d/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/temper8/plasma-fdtd3d/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/temper8/plasma-fdtd3d/compare/v0.1.0...v0.2.0

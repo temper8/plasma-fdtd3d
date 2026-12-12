@@ -1,0 +1,37 @@
+# Разряд ФТ-2 — baseline: плоская вершина, аналитический профиль ne(rho).
+# Токaмаковая связка: [physics] запрещена, физика берётся только отсюда.
+# resolve_physics переносит ключи discharge в [physics], ядро читает [physics].
+# Поток: machine + geometry + discharge --(resolve_physics)--> [physics]
+#
+# Установка ФТ-2 (ФТИ им. А. Ф. Иоффе): R0 = 0.55 м, a = 0.08 м, B0 = 2.2 Тл.
+# Профиль ne взят из блока [dens] кода ФТ-2 (тип PARAB):
+#     ne(rho) = (ne0 - nel)·(1 - (rho/al)^pne1)^pne2 + nel,  0 <= rho <= al.
+# При al = 1 (лимитер на LCFS) это аналитическая форма проекта с
+# ne_alpha = pde1, ne_gamma = pde2. Перевод единиц: 1e12 см^-3 = 1e18 м^-3.
+# Te нужен только для nu(Te); Ip — метаданные (в модели нет B_pol).
+# ВНИМАНИЕ: baseline-числа, уточнять по данным разряда.
+
+[discharge]
+name = "ФТ-2, плоская вершина (baseline)"
+
+# --- параметры разряда ---
+Ip   = 0.035    # МА; метаданные (нет B_pol), задел под этап D
+Zeff = 2.0
+
+# --- профиль ne: аналитика (из [dens]: de0, del, pde1, pde2) ---
+#     ne(rho) = ne_edge + (ne0 - ne_edge)·(1 - rho^ne_alpha)^ne_gamma ---
+ne0           = 2.0e19    # м^-3, ось   (de0 = 20.0·1e12 см^-3)
+ne_edge       = 7.65e17   # м^-3, LCFS  (del = 0.765·1e12 см^-3)
+ne_alpha      = 2.0       # pne1 (pde1)
+ne_gamma      = 1.0       # pne2 (pde2)
+ne_edge_width = 0.05
+
+# --- профиль Te (только для nu) ---
+Te0           = 500.0    # эВ, ось
+Te_edge       = 30.0     # эВ, LCFS
+Te_alpha      = 1.0
+Te_gamma      = 1.5
+Te_edge_width = 0.05
+
+lnLambda = 15.0
+nu       = 1.0e8   # с^-1, частота столкновений (ручной override)

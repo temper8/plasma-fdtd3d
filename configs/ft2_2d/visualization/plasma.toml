@@ -1,0 +1,14 @@
+# Набор изолиний плотности для аналитического профиля (ne0 = 2e19, ne_edge = 7.65e17).
+# Отсечки O- и X-мод считаются автоматически (configviz) для частоты прогона;
+# при 60 ГГц ne_O ≈ 4.47e19 — выше оси, не достигается.
+[visualization]
+vmin = 0.0
+vmax = 0.0
+axis_aspect = [2, 1]
+contour_levels = [
+    { value = 2.5e18, color = "#7570b3", label = "" },
+    { value = 5.0e18, color = "#66a61e", label = "" },
+    { value = 1.0e19, color = "#e6ab02", label = "" },
+    { value = 1.5e19, color = "#1b9e77", label = "" },
+    { value = 2.0e19, color = "#d95f02", label = "ось (ne0)" },
+]

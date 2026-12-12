@@ -6,6 +6,7 @@ import tomllib
 import unittest
 
 import matplotlib
+import numpy as np
 
 # Неинтерактивный бэкенд фиксируется здесь явно (как и в `test_visualization`):
 # сам файл тестов «без GUI», а бэкенд по умолчанию на Windows — TkAgg, и
@@ -300,6 +301,33 @@ class TestGeometryPanel(unittest.TestCase):
         texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
         self.assertIn("граница плазмы", labels)
         self.assertIn("Конфигурация : " + label, texts)
+
+
+class TestProfilesMidplane(unittest.TestCase):
+    """Профиль ne(x) на вкладке «Профили» берётся по оси пучка (y = 0), не по кромке.
+
+    Регрессия: раньше использовался срез ``ne[:, 0, 0]`` (нижняя кромка
+    ``y = -Ly/2``). Для полносеченческого бокса это давало «ноль везде, кроме
+    полочки в центре».
+    """
+
+    def _cfg_params(self):
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        return cfg, configviz.prepare(cfg)
+
+    def test_field_data_uses_midplane(self):
+        cfg, params = self._cfg_params()
+        d = configviz._field_data(cfg, params=params)
+        mid = params.ne[:, params.Ny // 2, params.Nz // 2]
+        np.testing.assert_array_equal(d.ne, mid)
+        # на краевом боксе кромка y = -Ly/2 даёт заметно меньшее ne
+        self.assertGreater(d.ne.max(), params.ne[:, 0, 0].max())
+
+    def test_summary_max_ne_uses_midplane(self):
+        cfg, params = self._cfg_params()
+        text = configviz._summary_text(cfg, params, "t15md_2d/x_mode_2d_900x1600x1")
+        mid_max = params.ne[:, params.Ny // 2, params.Nz // 2].max()
+        self.assertIn(f"Max ne       : {mid_max / 1e19:.2f} e19", text)
 
 
 class TestCliArgs(unittest.TestCase):

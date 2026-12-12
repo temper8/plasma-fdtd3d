@@ -219,7 +219,8 @@ def _summary_text(cfg, params, config_label):
     lam0 = C / params.freq
     pml = _pml_width(cfg)
     px, py, pz = pml
-    ne = params.ne[:, 0, 0]
+    # Профиль вдоль оси пучка (y = 0, z = 0), а не по кромке бокса.
+    ne = params.ne[:, params.Ny // 2, params.Nz // 2]
     x = np.arange(Nx) * dx
     B0x = physics["b0"] / (1.0 + physics["b0_grad"] * x)
     neR0, neL0 = x_mode_cutoff_densities(params.freq, B0x[0])
@@ -363,7 +364,8 @@ def _field_data(cfg, params=None):
     x = np.arange(params.Nx) * dx
     y = (np.arange(params.Ny) - params.Ny / 2.0) * dx
     z = (np.arange(params.Nz) - params.Nz / 2.0) * dx
-    ne = params.ne[:, 0, 0]
+    # Профиль вдоль оси пучка (y = 0, z = 0), а не по кромке бокса.
+    ne = params.ne[:, params.Ny // 2, params.Nz // 2]
     B0x = physics["b0"] / (1.0 + physics["b0_grad"] * x)
     neO = o_mode_cutoff_density(params.freq)
     neR, neL = x_mode_cutoff_densities(params.freq, B0x)

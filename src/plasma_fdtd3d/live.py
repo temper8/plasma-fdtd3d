@@ -5,12 +5,19 @@
     pfdtd-live [config]
 
 Показывает центральный срез поля и продвигает расчёт пошагово, без сохранения
-результатов (папка ``output/`` не создаётся). Управление: выбор конфига,
+результатов: поля/анимация не пишутся, единственный создаваемый файл — метрики
+``output/live.log`` (CSV с ротацией). Управление: выбор конфига,
 пуск/пауза, один шаг, сброс, скорость (шагов на кадр), прореживание картинки,
 выбор отображаемой компоненты и живые параметры источника — полоидальный угол
 пучка, ``amplitude_ey``, ``amplitude_ez`` и ``phase_ez_deg``. Угол пересчитывает
 поперечную фазу источника на лету (:meth:`Simulation.set_source_angle`),
 остальные читаются ядром на каждом шаге.
+
+Расчёт идёт в отдельном потоке (:class:`~plasma_fdtd3d.sim_worker.SimWorker`):
+он шагает :class:`Simulation`, забирает центральный срез и публикует кадры, а
+главный поток Tk только блитит последний кадр. Поэтому ``sync()`` и перенос
+device→host больше не блокируют интерфейс, а кадры не копятся (очередь размера 1
+вытесняет старый кадр).
 
 Отзывчивость интерфейса:
 
@@ -20,8 +27,6 @@
   рисуется с ``interpolation="nearest"`` и без ``constrained_layout``;
 * цветовая шкала пересчитывается не каждый кадр, а лишь при заметном росте
   максимума поля (:data:`CLIM_GROWTH`);
-* шаг продвигается порциями, и между порциями управление возвращается
-  Tk (``root.after``), поэтому слайдеры и кнопки не «залипают»;
 * угол применяется по отпусканию слайдера, а не на каждое движение.
 
 Физика (``freq``, ``b0``, профиль плотности, поглотитель) на ходу не меняется:
@@ -32,6 +37,7 @@
 import argparse
 import logging
 import math
+import os
 import sys
 import time
 
@@ -40,8 +46,10 @@ from matplotlib.figure import Figure
 
 from .config import (available_configs, grouped_configs, load_config, meta,
                      select_address, split_address)
+from .output import LiveMetricsWriter
 from .plasma import prepare
 from .simulation import Simulation
+from .sim_worker import SimWorker
 from .visualization import (_axes, _beam_axis, _draw_density_contours,
                             BEAM_ARROW_ALPHA, BEAM_ARROW_COLOR, BEAM_ARROW_HALFY,
                             BEAM_ARROW_SCALE, BEAM_ARROW_STYLE, BEAM_ARROW_XMAX)
@@ -56,11 +64,8 @@ ANGLE_LIMIT_DEG = 45.0
 AMPLITUDE_MAX = 2.0
 PHASE_LIMIT_DEG = 180.0
 
-# Целевой темп отрисовки, кадров/с (расчёт подстраивается шагами на кадр)
-TARGET_FPS = 30.0
-# Бюджет физики на один тик: больше шагов за раз не запускаем, чтобы управление
-# успевало обрабатывать события (слайдер — потолок, бюджет — ограничитель)
-STEP_BUDGET_MS = 40.0
+# Период опроса очереди кадров рабочего потока в главном потоке, мс
+POLL_MS = 10
 
 # Авто-прореживание: сторона отображаемой картинки не больше стольких пикселей
 MAX_RENDER_PX = 600
@@ -86,7 +91,8 @@ class LiveViewer:
         self.cfg = None
         self.current_config = None
         self.running = False
-        self._after_id = None
+        self.worker = SimWorker()
+        self._poll_id = None
         self._pending_angle = None
         self._vmax = 0.0
         self._clim_vmax = None
@@ -94,15 +100,17 @@ class LiveViewer:
         self._bg = None
         self._image = None
         self._arrow = None
+        self._arrow_theta = None
         self._colorbar = None
         self._contours = None
         self._legend = None
         self._fps = 0.0
-        self._last_step_ms = 0.0
         self._last_render_ms = 0.0
-        self._per_step_ms = 0.0
+        self._last_frame = None
+        self._last_frame_time = None
         self._resize_after = None
         self._last_size = None
+        self._metrics = None
 
         self.root = tk.Tk()
         self.root.title("pfdtd-live — расчёт в реальном времени")
@@ -121,6 +129,10 @@ class LiveViewer:
         self._status.pack(side=tk.BOTTOM, fill=tk.X)
 
         self.root.bind("<Configure>", self._on_configure)
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+        self.worker.start()
+        self._poll_id = self.root.after(POLL_MS, self._poll_frames)
 
         setup0, run0 = select_address(self._start_config)
         if setup0:
@@ -170,12 +182,12 @@ class LiveViewer:
 
         self._full_res_var = tk.BooleanVar(value=False)
         tk.Checkbutton(row, text="Полное разрешение", variable=self._full_res_var,
-                       command=self.render).pack(side=tk.LEFT, padx=8)
+                       command=self._render_cached).pack(side=tk.LEFT, padx=8)
 
         # Бесконечный прогон (только на текущую сессию вьювера)
         self._unlimited_var = tk.BooleanVar(value=False)
         tk.Checkbutton(row, text="Бесконечно (до ⏹)", variable=self._unlimited_var,
-                       command=self._update_status).pack(side=tk.LEFT, padx=8)
+                       command=self._on_unlimited).pack(side=tk.LEFT, padx=8)
 
         # Слайдеры: скорость и параметры источника
         sliders = tk.Frame(bar)
@@ -229,17 +241,10 @@ class LiveViewer:
     def _steps_per_tick(self):
         return self._slider_to_steps(self._speed_scale.get())
 
-    def _steps_for_tick(self):
-        """Шагов на тик: потолок со слайдера, ограниченный бюджетом времени."""
-        if self._per_step_ms <= 0.0:
-            return 1          # первый тик — только замер времени шага
-        n = min(self._steps_per_tick(),
-                max(1, int(STEP_BUDGET_MS / self._per_step_ms)))
-        return max(1, n)
-
     def _on_speed(self, value):
-        self._speed_label.config(
-            text=f"Скорость, шагов/кадр: {self._slider_to_steps(value)}")
+        steps = self._slider_to_steps(value)
+        self._speed_label.config(text=f"Скорость, шагов/кадр: {steps}")
+        self.worker.set_speed(steps)
 
     # --- Живые параметры источника ----------------------------------------
     def _on_angle(self, value):
@@ -261,12 +266,10 @@ class LiveViewer:
     def _apply_pending_angle(self):
         if self.sim is None or self._pending_angle is None:
             return
-        self.sim.set_source_angle(poloidal_deg=self._pending_angle)
+        # Пересчёт фазы пучка — только в рабочем потоке; стрелка обновится,
+        # когда придёт кадр с новым углом.
+        self.worker.set_angle(self._pending_angle)
         self._pending_angle = None
-        self._update_arrow()
-        if not self.running:
-            # На паузе сразу показываем новое направление пучка
-            self._blit_dynamic()
 
     # --- Загрузка и пересборка --------------------------------------------
     def _runs_of(self, setup):
@@ -284,9 +287,7 @@ class LiveViewer:
 
     def load_config(self, name):
         self.running = False
-        if self._after_id is not None:
-            self.root.after_cancel(self._after_id)
-            self._after_id = None
+        self.worker.set_running(False)
         try:
             cfg = load_config(name)
         except FileNotFoundError as exc:
@@ -295,6 +296,16 @@ class LiveViewer:
         if self.gpu is not None:
             cfg.setdefault("compute", {})["device"] = self.gpu
 
+        # Считаем физику ДО смены состояния: конфликтный конфиг (например,
+        # профиль разряда и в [physics], и в [discharge]) не должен ломать
+        # текущий прогон и выделение в списках.
+        try:
+            params = prepare(cfg)
+        except ValueError as exc:
+            self._messagebox.showerror("Ошибка конфигурации", str(exc))
+            self._restore_selection()
+            return
+
         self.cfg = cfg
         self.current_config = name
         setup, run = split_address(name)
@@ -302,7 +313,10 @@ class LiveViewer:
             self._setup_var.set(setup)
             self._run_combo.configure(values=self._runs_of(setup))
             self._run_var.set(run)
-        self.params = prepare(cfg)
+        self.params = params
+
+        if self._metrics is None:
+            self._open_metrics(cfg)
 
         # Сбрасываем поля и метрики: тот же конфиг с нуля
         self.sim = Simulation(self.params, cfg)
@@ -310,9 +324,10 @@ class LiveViewer:
         self._clim_vmax = None
         self._bg = None
         self._fps = 0.0
-        self._last_step_ms = 0.0
         self._last_render_ms = 0.0
-        self._per_step_ms = 0.0
+        self._last_frame = None
+        self._last_frame_time = None
+        self._arrow_theta = None
         self._auto_stride = max(
             1, math.ceil(max(self.params.Nx, self.params.Ny) / MAX_RENDER_PX))
 
@@ -324,8 +339,34 @@ class LiveViewer:
         self._phase_scale.set(source.get("phase_ez_deg", 0.0))
         self._pending_angle = None
 
+        # Передаём расчёт и живые настройки рабочему потоку
+        self.worker.set_sim(self.sim)
+        self.worker.set_component(self._component_var.get())
+        self.worker.set_speed(self._steps_per_tick())
+        self.worker.set_unlimited(self._unlimited_var.get())
+
         self._build_axes()
-        self.render()
+        self._rebuild_background()
+
+    def _open_metrics(self, cfg):
+        """Открывает ``output/live.log`` (один раз за сессию вьювера)."""
+        path = os.path.join(cfg["output"].get("dir", "output"), "live.log")
+        self._metrics = LiveMetricsWriter(path)
+        if self._metrics.error is not None:
+            logger.warning("Метрики вьювера недоступны (%s): %s",
+                           path, self._metrics.error)
+        else:
+            logger.info("Метрики вьювера: %s", path)
+
+    def _restore_selection(self):
+        """Возвращает списки к последнему успешно загруженному конфигу."""
+        if self.current_config is None:
+            return
+        setup, run = split_address(self.current_config)
+        if setup is not None:
+            self._setup_var.set(setup)
+            self._run_combo.configure(values=self._runs_of(setup))
+            self._run_var.set(run)
 
     def reset(self):
         if self.current_config:
@@ -380,8 +421,10 @@ class LiveViewer:
             self._arrow.remove()
             self._arrow = None
         extent = self._extent
+        theta = math.degrees(self.sim.params.theta_p)
+        self._arrow_theta = theta
         sx = self.params.src_x * self.params.dx * 100.0
-        ex, ey = _beam_axis(sx, math.degrees(self.sim.params.theta_p),
+        ex, ey = _beam_axis(sx, theta,
                             extent[1] * BEAM_ARROW_XMAX,
                             extent[3] * BEAM_ARROW_HALFY)
         self._arrow = self._ax.annotate(
@@ -393,13 +436,6 @@ class LiveViewer:
         self._arrow.set_animated(True)
 
     # --- Отрисовка и цикл --------------------------------------------------
-    def _slice(self):
-        """Срез выбранной компоненты на CPU (без накопления)."""
-        component = self._component_var.get()
-        if component == "|E|":
-            return self.sim.frame_magnitude()
-        return self.sim.frame(component)
-
     def _rebuild_background(self):
         """Полный кадр и снимок статичного слоя (оси, контуры, colorbar)."""
         if self._image is None:
@@ -427,12 +463,50 @@ class LiveViewer:
             self._ax.draw_artist(self._legend)
         self._canvas.blit(self._ax.bbox)
 
-    def render(self):
-        if self.sim is None or self._image is None:
+    def _poll_frames(self):
+        """Опрос очереди кадров рабочего потока (в главном потоке)."""
+        self._poll_id = None
+        frame = None
+        while True:
+            item = self.worker.poll()
+            if item is None:
+                break
+            frame = item          # берём самый свежий, промежуточные пропускаем
+        if frame is not None:
+            now = time.perf_counter()
+            if self._last_frame_time is not None:
+                dt = now - self._last_frame_time
+                if dt > 0:
+                    self._fps = 0.7 * self._fps + 0.3 * (1.0 / dt)
+            self._last_frame_time = now
+            self._handle_frame(frame)
+        self._poll_id = self.root.after(POLL_MS, self._poll_frames)
+
+    def _handle_frame(self, frame):
+        if frame.error:
+            self._fail_ui(frame.error)
             return
-        data = self._slice()
+        self._render_from(frame)
+        if (not self._unlimited_var.get() and frame.n_steps
+                and frame.step_index >= frame.n_steps):
+            self.running = False
+            self._run_btn.config(text="▶")
+
+    def _fail_ui(self, message):
+        self.running = False
+        self._fps = 0.0
+        self._run_btn.config(text="▶")
+        self._messagebox.showerror("Ошибка расчёта", message)
+        self._update_status()
+
+    def _render_from(self, frame):
+        """Рисует готовый кадр (срез уже посчитан рабочим потоком)."""
+        if self._image is None or frame.data is None:
+            return
+        t0 = time.perf_counter()
+        self._last_frame = frame
         stride = 1 if self._full_res_var.get() else self._auto_stride
-        shown = data[::stride, ::stride]
+        shown = frame.data[::stride, ::stride]
 
         peak = float(np.abs(shown).max())
         if peak > self._vmax:
@@ -444,101 +518,78 @@ class LiveViewer:
         if need_full:
             self._clim_vmax = self._vmax
         vmax = self._clim_vmax if self._clim_vmax and self._clim_vmax > 0 else 1.0
-        component = self._component_var.get()
-        clim = (0.0, vmax) if component == "|E|" else (-vmax, vmax)
+        clim = (0.0, vmax) if frame.component == "|E|" else (-vmax, vmax)
         self._image.set_clim(*clim)
         self._image.set_data(shown.T)
+
+        # Стрелка пучка обновляется, если угол изменился в рабочем потоке
+        theta = math.degrees(self.sim.params.theta_p)
+        if self._arrow_theta is None or abs(theta - self._arrow_theta) > 1e-6:
+            self._update_arrow()
 
         if need_full:
             self._rebuild_background()
         self._blit_dynamic()
+        self._last_render_ms = (time.perf_counter() - t0) * 1000.0
         self._update_status()
+        if self._metrics is not None:
+            self._metrics.log(
+                config=self.current_config, step=frame.step_index,
+                n_steps=frame.n_steps, fps=self._fps,
+                physics_ms=frame.physics_ms, per_step_ms=frame.per_step_ms,
+                render_ms=self._last_render_ms, component=frame.component,
+                angle_deg=self._angle_scale.get())
+
+    def _render_cached(self):
+        """Перерисовка последнего кадра (полное разрешение, повторный blit)."""
+        if self._last_frame is not None and self._last_frame.data is not None:
+            self._render_from(self._last_frame)
 
     def _update_status(self):
-        steps = self.sim.step_index if self.sim else 0
+        frame = self._last_frame
+        steps = frame.step_index if frame else 0
         if self.sim is not None and self._unlimited_var.get():
             total = "∞"
+        elif frame is not None:
+            total = frame.n_steps
         else:
             total = self.sim.n_steps if self.sim else 0
+        physics = frame.physics_ms if frame else 0.0
+        per_step = frame.per_step_ms if frame else 0.0
         angle = self._angle_scale.get()
         stride = 1 if self._full_res_var.get() else self._auto_stride
         self._status.config(
             text=f"шаг {steps}/{total} | {self._fps:.1f} fps | "
-                 f"физика {self._last_step_ms:.1f} мс/тик "
-                 f"({self._per_step_ms:.1f} мс/шаг) | "
+                 f"физика {physics:.1f} мс/тик "
+                 f"({per_step:.1f} мс/шаг) | "
                  f"рендер {self._last_render_ms:.1f} мс | "
                  f"θ_p = {angle:+.0f}° | ×{stride} | {self.current_config}")
-
-    def _tick(self):
-        self._after_id = None
-        self._apply_pending_angle()
-
-        t0 = time.perf_counter()
-        unlimited = self._unlimited_var.get()
-        n_used = 0
-        if self.sim is not None and (unlimited or self.sim.step_index < self.sim.n_steps):
-            n = self._steps_for_tick()
-            if not unlimited:
-                n = min(n, self.sim.n_steps - self.sim.step_index)
-            self.sim.step(n)
-            self.sim.sync()
-            n_used = n
-        t1 = time.perf_counter()
-        self.render()
-        t2 = time.perf_counter()
-
-        self._last_step_ms = (t1 - t0) * 1000.0
-        self._last_render_ms = (t2 - t1) * 1000.0
-        if n_used:
-            self._per_step_ms = self._last_step_ms / n_used
-        dt = t2 - t0
-        if dt > 0:
-            self._fps = 0.7 * self._fps + 0.3 * (1.0 / dt)
-
-        if (self.sim is not None and not unlimited
-                and self.sim.step_index >= self.sim.n_steps):
-            self.running = False
-            self._run_btn.config(text="▶")
-            self._update_status()
-            return
-
-        if self.running:
-            delay = max(1, int(1000.0 / TARGET_FPS - dt * 1000.0))
-            self._after_id = self.root.after(delay, self._tick)
 
     def toggle_run(self):
         self.running = not self.running
         self._run_btn.config(text="⏸" if self.running else "▶")
-        if self.running and self._after_id is None:
-            self._tick()
+        if self.running:
+            self._apply_pending_angle()
+            self._last_frame_time = None
+        self._fps = 0.0
+        self.worker.set_running(self.running)
 
     def step_once(self):
         if self.running:
             return
         self._apply_pending_angle()
-        t0 = time.perf_counter()
-        unlimited = self._unlimited_var.get()
-        n_used = 0
-        if self.sim is not None and (unlimited or self.sim.step_index < self.sim.n_steps):
-            n = self._steps_for_tick()
-            if not unlimited:
-                n = min(n, self.sim.n_steps - self.sim.step_index)
-            self.sim.step(n)
-            self.sim.sync()
-            n_used = n
-        t1 = time.perf_counter()
         self._fps = 0.0
-        self.render()
-        self._last_step_ms = (t1 - t0) * 1000.0
-        self._last_render_ms = (time.perf_counter() - t1) * 1000.0
-        if n_used:
-            self._per_step_ms = self._last_step_ms / n_used
-        self._update_status()
+        self.worker.request_step()
 
     def _on_component(self, _event=None):
         self._clim_vmax = None
         self._update_title()
-        self.render()
+        # Новый срез посчитает рабочий поток и опубликует кадр (даже на паузе)
+        self.worker.set_component(self._component_var.get())
+
+    def _on_unlimited(self):
+        self.worker.set_unlimited(self._unlimited_var.get())
+        self._update_status()
 
     def _on_configure(self, event):
         # Холст изменил размер → сохранённый фон (blit) больше не годится
@@ -552,8 +603,25 @@ class LiveViewer:
             self.root.after_cancel(self._resize_after)
         self._resize_after = self.root.after(150, self._rebuild_background)
 
+    def _on_close(self):
+        if self._poll_id is not None:
+            self.root.after_cancel(self._poll_id)
+            self._poll_id = None
+        if self._resize_after is not None:
+            self.root.after_cancel(self._resize_after)
+            self._resize_after = None
+        if self._metrics is not None:
+            self._metrics.close()
+        self.worker.stop()
+        self.root.destroy()
+
     def run(self):
-        self.root.mainloop()
+        try:
+            self.root.mainloop()
+        finally:
+            if self._metrics is not None:
+                self._metrics.close()
+            self.worker.stop()
 
     @staticmethod
     def _available_configs():

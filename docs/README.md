@@ -8,7 +8,10 @@
 
 - [Архитектура](architecture.md) — структура пакета, поток данных, соглашения.
 - [Модули](modules.md) — назначение и API каждого модуля.
-- [Конфигурация](config.md) — справочник всех ключей TOML.
+- [Конфигурация](config.md) — устройство TOML-конфигов: связки, группы `[include]`,
+  режимы, просмотр параметров.
+- [Справочник ключей](config-schema.md) — таблицы всех секций и ключей (типы,
+  значения по умолчанию). Генерируется из [`config-schema.toml`](config-schema.toml).
 - [Система координат](coordinates.md) — машинные (`R`, `Z`, `φ`) и боксовые
   (`x`, `y`, `z`) координаты, привязка бокса и перевод профилей `ne`/`B`.
 - [Численная схема](numerics.md) — сетка Йи, ядра, коэффициенты, PML, источник.
@@ -31,6 +34,7 @@
 | --- | --- |
 | [`src/plasma_fdtd3d/__main__.py`](../src/plasma_fdtd3d/__main__.py) | точка входа `pfdtd [config]` |
 | [`src/plasma_fdtd3d/config.py`](../src/plasma_fdtd3d/config.py) | загрузка TOML и CLI |
+| [`src/plasma_fdtd3d/config_schema.py`](../src/plasma_fdtd3d/config_schema.py) | схема конфига и генератор `pfdtd-schema` |
 | [`src/plasma_fdtd3d/log.py`](../src/plasma_fdtd3d/log.py) | настройка логирования |
 | [`src/plasma_fdtd3d/kernels.py`](../src/plasma_fdtd3d/kernels.py) | ядра Numba CUDA MLIR |
 | [`src/plasma_fdtd3d/plasma.py`](../src/plasma_fdtd3d/plasma.py) | профили и безразмерные коэффициенты (CPU, FP64) |

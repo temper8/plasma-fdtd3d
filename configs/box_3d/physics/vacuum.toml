@@ -1,8 +1,6 @@
 # Вакуум 3D base-семейства: density_gradient = 0 -> ne == 0, J == 0.
 # b0, b0_grad, nu инертны и оставлены как в плазме.
 [physics]
-freq = 60.0e9
-cells_per_wavelength = 20.0
 density_x_start = 0.015
 density_gradient = 0.0
 b0 = 1.8

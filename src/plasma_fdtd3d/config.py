@@ -4,6 +4,8 @@ import argparse
 import tomllib
 from pathlib import Path
 
+from . import config_schema
+
 # Каталог конфигураций (в корне репозитория; код лежит в src/plasma_fdtd3d/)
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 MACHINE_DIR = CONFIG_DIR / "machines"
@@ -13,18 +15,40 @@ MACHINE_DIR = CONFIG_DIR / "machines"
 RUNS_DIRNAME = "runs"
 
 # Группы, которые может подтянуть [include]: имя папки = имя секции TOML.
-GROUPS = frozenset({
-    "machine", "discharge", "geometry", "grid", "physics", "source", "absorber",
-    "time", "output", "visualization", "compute", "logging",
-})
+# Источник — docs/config-schema.toml (structure.groups); output/ отсутствует,
+# потому что группа output/ не существует, а секция [output] задаётся в прогоне.
+GROUPS = frozenset(config_schema.groups())
 
 # Секции, которые прогонный файл задаёт поверх [include]; переопределять
 # секции групп нельзя (решение 4 в TODO/config-layout-B.md).
-RUN_SECTIONS = ("output", "meta")
+RUN_SECTIONS = config_schema.run_sections()
 
 # Секции, обязательные в собранном конфиге: без них расчёт не запустится.
-REQUIRED_SECTIONS = ("grid", "time", "physics", "source", "absorber",
-                     "output", "visualization", "compute")
+REQUIRED_SECTIONS = config_schema.required_sections()
+
+# Ключи профиля разряда (плотность/температура). Каждая величина должна быть
+# задана ровно в одном месте — либо в [physics], либо в [discharge]; иначе ошибка
+# (см. check_discharge_conflicts).
+DISCHARGE_PROFILE_KEYS = (
+    # плотность: таблица / аналитика / линейная (physics)
+    "ne_rho", "ne_values", "ne0", "ne_edge", "ne_alpha", "ne_gamma",
+    "ne_edge_width", "density_x_start", "density_gradient",
+    # температура
+    "Te0", "Te_edge", "Te_alpha", "Te_gamma", "Te_edge_width",
+)
+
+# Профиль — одна физическая величина с одним хозяином. Проверяем по величине,
+# а не по имени ключа: таблица (``ne_rho``/``ne_values``) и аналитика (``ne0``/…)
+# задают одну и ту же плотность.
+DISCHARGE_DENSITY_KEYS = tuple(
+    k for k in DISCHARGE_PROFILE_KEYS if k.startswith(("ne", "density")))
+DISCHARGE_TEMPERATURE_KEYS = tuple(
+    k for k in DISCHARGE_PROFILE_KEYS if k.startswith("Te"))
+
+# Ключи разряда, которые :func:`resolve_physics` переносит в ``[physics]``:
+# профиль (ne/Te) и параметры для ``nu_ei``. Метаданные (``name``, ``Ip``)
+# остаются в ``[discharge]``.
+DISCHARGE_MERGE_KEYS = DISCHARGE_PROFILE_KEYS + ("Zeff", "lnLambda", "nu")
 
 
 # Значения необязательной секции [meta] по умолчанию
@@ -33,20 +57,17 @@ META_DEFAULTS = {"name": "", "title": "", "description": "", "derived_from": "",
 
 # Допустимые значения [meta].tags — назначение конфига для фильтрации/выборок.
 # Тег — это метка, а не переключатель: на расчёт он не влияет.
-META_TAGS = frozenset({
-    "3d", "2d", "plasma", "vacuum", "x-mode", "o-mode",
-    "reference", "control", "regression", "perf", "physics", "oblique",
-})
+META_TAGS = frozenset(config_schema.enum("meta_tags"))
 
 # Поля записи уровня контуров в [visualization].contour_levels
-CONTOUR_LEVEL_KEYS = ("value", "color", "label")
+CONTOUR_LEVEL_KEYS = config_schema.enum("contour_level_keys")
 
 # Значение [visualization].axis_aspect, включающее автоматический масштаб осей
 AXIS_ASPECT_AUTO = (0.0, 0.0)
 
 # Все компоненты поля, доступные для вывода (совпадает с набором полей в
 # simulation.run); используется для валидации [output].plot_components.
-FIELD_COMPONENTS = ("Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz")
+FIELD_COMPONENTS = config_schema.enum("field_components")
 
 
 def _read_toml(path):
@@ -95,16 +116,27 @@ def resolve_config_path(name):
     return CONFIG_DIR / f"{run_name}.toml"
 
 
+def run_sort_key(name):
+    """Ключ сортировки прогонов: обычные раньше, диагностические ``error*`` — в конце.
+
+    Принимает как полный адрес ``<связка>/<прогон>``, так и голое имя прогона;
+    внутри группы имена остаются по алфавиту. Так первый прогон связки — рабочий,
+    а фикстуры ошибок (``error_*``) не открываются по умолчанию.
+    """
+    return (name.split("/")[-1].startswith("error"), name)
+
+
 def available_configs():
     """Идентификаторы доступных прогонов — ``<setup>/<имя>`` (относительно configs/).
 
     Групповые файлы и ``machine.toml`` прогонами не считаются: в список попадают
     только ``configs/*/runs/*.toml`` (и плоские файлы в корне ``configs/``).
+    Диагностические ``error*`` — в конце списка (:func:`run_sort_key`).
     """
     names = [f"{p.parent.parent.name}/{p.stem}"
              for p in CONFIG_DIR.glob(f"*/{RUNS_DIRNAME}/*.toml")]
     names += [p.stem for p in CONFIG_DIR.glob("*.toml")]
-    return sorted(names)
+    return sorted(names, key=run_sort_key)
 
 
 def grouped_configs():
@@ -171,6 +203,7 @@ def _assemble_run(path, run_cfg):
         raise ValueError(f"[include] должен быть таблицей: {path}")
 
     cfg = {}
+    sources = {}  # секция -> файл-источник (для подробных сообщений)
     for group, variant in include.items():
         if group not in GROUPS:
             raise ValueError(f"Неизвестная группа [include]: {group!r} ({path})")
@@ -183,6 +216,7 @@ def _assemble_run(path, run_cfg):
             if section in cfg:
                 raise ValueError(f"Секция {section!r} задана дважды (группа {group!r})")
             cfg[section] = data
+            sources[section] = group_path.relative_to(CONFIG_DIR.parent).as_posix()
 
     extra = sorted(set(run_cfg) - {"include"} - set(RUN_SECTIONS))
     if extra:
@@ -194,10 +228,28 @@ def _assemble_run(path, run_cfg):
                 raise ValueError(f"Секция {section!r} задана дважды ({path})")
             cfg[section] = run_cfg[section]
 
-    missing = [s for s in REQUIRED_SECTIONS if s not in cfg]
+    # Жёсткое правило режима (docs/config-schema.toml, [modes]): токaмаковая
+    # связка (есть [machine]) берёт физику из [discharge] и запрещает
+    # [physics]; остальные — наоборот. Так исключены молчаливые гибриды.
+    mode_name = "tokamak" if "machine" in cfg else "slab"
+    mode = config_schema.mode(mode_name)
+    forbidden = [s for s in mode.get("forbids", ()) if s in cfg]
+    if forbidden:
+        raise ValueError(
+            f"Режим {mode_name!r}: секции {forbidden} недопустимы ({path}). "
+            f"{mode.get('message', '')}".rstrip())
+    required = list(REQUIRED_SECTIONS)
+    required += [s for s in mode.get("requires", ()) if s not in required]
+    missing = [s for s in required if s not in cfg]
     if missing:
         raise ValueError(
             f"В собранном конфиге нет секций: {', '.join(missing)} ({path})")
+    # Семантические конфликты профиля проверяем здесь (знаем файлы-источники)
+    # и кладём готовый текст в служебный ключ. Он не dict, поэтому config_dump
+    # его пропускает, а resolve_physics бросает как ValueError.
+    message = _discharge_conflict_message(cfg, sources)
+    if message:
+        cfg["__validation__"] = message
     return cfg
 
 
@@ -341,14 +393,75 @@ def plot_components(cfg):
     return normalize_plot_components(out["plot_components"])
 
 
+def _discharge_conflict_message(cfg, sources=None):
+    """Текст ошибки двойного задания профиля или ``None``, если конфликта нет.
+
+    Плотность/``Te`` — одно физическое поле, у него должен быть один хозяин.
+    Две копии (например, при миграции профиля в ``[discharge]``) — ошибка
+    автора конфига, а не повод молча выбирать главного. Сравниваются **величины**
+    (плотность и температура), а не имена ключей: таблица ``ne_rho``/``ne_values``
+    и аналитика ``ne0``/… задают одну и ту же плотность. Числовые скаляры
+    (``nu``, ``Zeff``, ``lnLambda``) пока не входят.
+
+    ``sources`` — карта ``{секция: путь}`` из :func:`_assemble_run`; если она
+    передана, в текст попадают конкретные файлы-источники.
+    """
+    discharge, physics = cfg.get("discharge"), cfg.get("physics")
+    if not discharge or not physics:
+        return None
+    groups = []
+    for label, keys in (("плотность", DISCHARGE_DENSITY_KEYS),
+                        ("температура", DISCHARGE_TEMPERATURE_KEYS)):
+        in_physics = [k for k in keys if k in physics]
+        in_discharge = [k for k in keys if k in discharge]
+        if in_physics and in_discharge:
+            groups.append((label, in_physics, in_discharge))
+    if not groups:
+        return None
+    lines = ["Профиль разряда задан дважды — и в [physics], и в [discharge].", "",
+             "Совпадающие величины:"]
+    for label, in_physics, in_discharge in groups:
+        lines.append(f"  • {label}:")
+        lines.append(f"      [physics]   — {', '.join(in_physics)}")
+        lines.append(f"      [discharge] — {', '.join(in_discharge)}")
+    if sources:
+        lines.append("")
+        lines.append("Источники:")
+        if "physics" in sources:
+            lines.append(f"  • [physics]   ← {sources['physics']}")
+        if "discharge" in sources:
+            lines.append(f"  • [discharge] ← {sources['discharge']}")
+    lines += [
+        "",
+        "Плотность (ne_*, density_*) и температура (Te_*) должны быть ровно в одном",
+        "месте: иначе неясно, какой профиль брать в расчёт.",
+        "",
+        "Как исправить — оставьте профиль только в одной секции:",
+        "  • оставить в [physics]   — уберите ключи из discharge/<вариант>.toml;",
+        "  • оставить в [discharge] — уберите ключи из physics/<вариант>.toml.",
+    ]
+    return "\n".join(lines)
+
+
+def check_discharge_conflicts(cfg):
+    """Ошибка, если профиль разряда задан и в ``[physics]``, и в ``[discharge]``.
+
+    Запасной путь для конфигов, собранных вручную (без ``__validation__``):
+    текст без файлов-источников. Собранные прогоны бросают подробное сообщение
+    из ``resolve_physics`` (см. :func:`_discharge_conflict_message`).
+    """
+    message = _discharge_conflict_message(cfg)
+    if message:
+        raise ValueError(message)
+
+
 def resolve_physics(cfg):
     """Возвращает низкоуровневые параметры ``[physics]`` с учётом установки.
 
-    Установка берётся из секции ``[machine]`` (вариант B: группа ``machine/``)
-    или, для совместимости, из старой ``[tokamak].machine`` (файл в
-    ``configs/machines/``). Без установки возвращает ``[physics]`` без
-    изменений. Иначе из параметров установки выводятся ``b0`` и ``b0_grad``,
-    а явно заданные ключи ``[physics]`` их переопределяют.
+    Установка берётся из секции ``[machine]`` (группа ``machine/``). Без
+    установки возвращает ``[physics]`` без изменений. Иначе из параметров
+    установки выводятся ``b0`` и ``b0_grad``, а явно заданные ключи
+    ``[physics]`` их переопределяют.
 
     Необязательная секция ``[geometry]`` привязывает бокс к машинным
     координатам: ``R_start`` задаёт большой радиус точки ``x = 0``, а
@@ -366,15 +479,21 @@ def resolve_physics(cfg):
     (этап B); ядро по-прежнему читает только ``[physics]``. Явные ключи
     ``[physics]`` перекрывают выведенные.
     """
+    validation = cfg.get("__validation__")
+    if validation:
+        raise ValueError(validation)
+    check_discharge_conflicts(cfg)
     physics = dict(cfg.get("physics", {}))
+    discharge = cfg.get("discharge")
+    if discharge:
+        # Профиль разряда — единый источник: переносим его физические ключи в
+        # physics, чтобы ядро по-прежнему читало только [physics]. Явные ключи
+        # [physics] важнее; пересечение профиля отвергнуто выше.
+        for key in DISCHARGE_MERGE_KEYS:
+            if key in discharge:
+                physics.setdefault(key, discharge[key])
     geometry = cfg.get("geometry")
     machine = cfg.get("machine")
-    if machine is None:
-        tokamak = cfg.get("tokamak")
-        if tokamak is not None:
-            if "machine" not in tokamak:
-                raise ValueError("Секция [tokamak] должна содержать ключ 'machine'")
-            machine = load_machine(tokamak["machine"])
     if machine is None:
         if geometry is not None:
             raise ValueError("Секция [geometry] требует секции [machine]")
@@ -406,6 +525,23 @@ def resolve_physics(cfg):
         derived["Z_start"] = geometry.get("Z_start", 0.0)
         derived["poloidal_tilt_deg"] = geometry.get("poloidal_tilt_deg", 0.0)
     return {**derived, **physics}
+
+
+def resolve_source(cfg):
+    """Возвращает ``[source]`` с гарантированным ключом ``freq``.
+
+    Частота зондирования живёт в ``[source]`` (частота — свойство излучённой
+    волны, а не плазмы; ``[physics]`` остаётся плазме и её численным
+    параметрам). Ключ обязателен: без него не вывести ``lambda0``, ``dx`` и
+    ``omega0``. Обратной совместимости со старым местом (``[physics].freq``)
+    нет — все конфиги репозитория мигрированы.
+    """
+    source = dict(cfg.get("source", {}))
+    if "freq" not in source:
+        raise ValueError(
+            "В [source] обязателен ключ 'freq' (частота зондирования, Гц). "
+            "Раньше он лежал в [physics] — перенесите его в [source].")
+    return source
 
 
 def parse_args(argv=None):

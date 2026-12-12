@@ -2,8 +2,6 @@
 # b0, b0_grad, nu инертны (входят в коэффициенты только через плотность)
 # и оставлены как в плазме; density_x_start - исторический 0.015.
 [physics]
-freq = 60.0e9
-cells_per_wavelength = 20.0
 density_x_start = 0.015
 density_gradient = 0.0
 b0 = 2.0

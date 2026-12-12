@@ -1,5 +1,6 @@
 # Стандартный 3D-бокс: 7.5 x 5.0 x 5.0 см.
 [grid]
+cells_per_wavelength = 20.0   # dx = lambda0 / cells_per_wavelength
 Nx = 300
 Ny = 200
 Nz = 200

@@ -151,9 +151,12 @@ class TestConfig(unittest.TestCase):
         self.assertGreater(len(ALL_CONFIGS), 10)
         for name in ALL_CONFIGS:
             cfg = config.load_config(name)
-            for section in ("grid", "time", "physics", "source", "absorber",
+            for section in ("grid", "time", "source", "absorber",
                             "output", "visualization", "compute", "logging"):
                 self.assertIn(section, cfg, f"{name}: нет секции {section}")
+            # Физика: либо [physics] (non-tokamak), либо [discharge] (токaмак).
+            self.assertTrue("physics" in cfg or "discharge" in cfg,
+                            f"{name}: нет ни [physics], ни [discharge]")
 
     def test_missing_config_raises(self):
         with self.assertRaises(FileNotFoundError):
@@ -210,11 +213,26 @@ class TestAddressSelection(unittest.TestCase):
         self.assertEqual(setups, sorted(setups))
         for setup, runs in groups:
             self.assertTrue(runs)
-            self.assertEqual(runs, sorted(runs))
+            self.assertEqual(runs, sorted(runs, key=config.run_sort_key))
+            # диагностические прогоны error* — в самом конце списка
+            self.assertEqual([r.startswith("error") for r in runs],
+                             sorted(r.startswith("error") for r in runs))
             for run in runs:
                 self.assertIn(f"{setup}/{run}", config.available_configs())
         bundled = [n for n in config.available_configs() if "/" in n]
         self.assertEqual(sum(len(runs) for _, runs in groups), len(bundled))
+
+    def test_run_sort_key_puts_error_runs_last(self):
+        # Диагностические error* прогоны сортируются в конец (сейчас их нет,
+        # но правило важно для появления будущих фикстур ошибок).
+        names = ["o_mode_2400x1600", "error_demo", "a_mode"]
+        self.assertEqual(sorted(names, key=config.run_sort_key),
+                         ["a_mode", "o_mode_2400x1600", "error_demo"])
+
+    def test_trt_runs_sorted(self):
+        runs = dict(config.grouped_configs())["trt_2d"]
+        self.assertEqual(runs, sorted(runs, key=config.run_sort_key))
+        self.assertEqual(runs[0], "o_mode_2400x1600")
 
     def test_grouped_configs_has_known_setups(self):
         groups = dict(config.grouped_configs())
@@ -247,31 +265,39 @@ class TestAddressSelection(unittest.TestCase):
         self.assertEqual(config.select_address("__nope__/__nope__"), expected)
 
 
+class TestResolveSource(unittest.TestCase):
+    """Частота зондирования живёт в ``[source]`` (переехала из ``[physics]``)."""
+
+    def test_returns_source_with_freq(self):
+        source = config.resolve_source(
+            {"source": {"freq": 1e11, "ramp_steps": 10}})
+        self.assertEqual(source["freq"], 1e11)
+        self.assertEqual(source["ramp_steps"], 10)
+
+    def test_missing_freq_raises(self):
+        with self.assertRaises(ValueError):
+            config.resolve_source({"source": {"ramp_steps": 10}})
+
+    def test_freq_in_physics_is_not_used(self):
+        # Обратной совместимости нет: старое место не подхватывается.
+        with self.assertRaises(ValueError):
+            config.resolve_source({"physics": {"freq": 1e11}, "source": {}})
+
+
 class TestResolvePhysics(unittest.TestCase):
-    def test_without_tokamak_is_identity(self):
+    def test_without_machine_is_identity(self):
         cfg = config.load_config("nano")
         self.assertEqual(config.resolve_physics(cfg), cfg["physics"])
 
-    def test_machine_derives_b0(self):
-        cfg = {"physics": {}, "tokamak": {"machine": "t15md"}}
-        physics = config.resolve_physics(cfg)
-        machine = config.load_machine("t15md")
-        self.assertAlmostEqual(physics["b0"], machine["B0"])
-        self.assertAlmostEqual(physics["b0_grad"], 1.0 / machine["R0"])
-
     def test_explicit_physics_overrides(self):
-        cfg = {"physics": {"b0": 9.9}, "tokamak": {"machine": "t15md"}}
+        cfg = {"physics": {"b0": 9.9},
+               "machine": {"R0": 1.48, "B0": 2.0}}
         physics = config.resolve_physics(cfg)
         self.assertEqual(physics["b0"], 9.9)
-        self.assertAlmostEqual(physics["b0_grad"],
-                               1.0 / config.load_machine("t15md")["R0"])
-
-    def test_tokamak_without_machine_raises(self):
-        with self.assertRaises(ValueError):
-            config.resolve_physics({"physics": {}, "tokamak": {}})
+        self.assertAlmostEqual(physics["b0_grad"], 1.0 / 1.48)
 
     def test_machine_section_derives_b0(self):
-        """Секция [machine] (вариант B) выводит b0/b0_grad, как [tokamak]."""
+        """Секция [machine] выводит b0/b0_grad из R0 и B0."""
         cfg = {"physics": {}, "machine": {"R0": 1.48, "B0": 2.0}}
         physics = config.resolve_physics(cfg)
         self.assertAlmostEqual(physics["b0"], 2.0)
@@ -318,8 +344,9 @@ class TestResolvePhysics(unittest.TestCase):
         """t15md_2d привязан к [geometry]; поле выводится, а не задано явно."""
         cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
         self.assertIn("geometry", cfg)
-        self.assertNotIn("b0", cfg["physics"])
-        self.assertNotIn("b0_grad", cfg["physics"])
+        # Токaмаковая связка: физика в [discharge], [physics] запрещена.
+        self.assertIn("discharge", cfg)
+        self.assertNotIn("physics", cfg)
         physics = config.resolve_physics(cfg)
         machine, geometry = cfg["machine"], cfg["geometry"]
         r_start, sign = geometry["R_start"], geometry["radial_sign"]
@@ -419,6 +446,95 @@ class TestResolvePhysics(unittest.TestCase):
         self.assertAlmostEqual(physics["b0_grad"], 1.0 / machine["R0"])
 
 
+class TestModeRule(unittest.TestCase):
+    """Жёсткое правило режима: токaмак — только [discharge], иначе — [physics]."""
+
+    def test_real_configs_obey_mode_rule(self):
+        for name in config.available_configs():
+            cfg = config.load_config(name)
+            is_tokamak = "machine" in cfg
+            with self.subTest(name=name, tokamak=is_tokamak):
+                if is_tokamak:
+                    self.assertIn("discharge", cfg)
+                    self.assertNotIn("physics", cfg)
+                else:
+                    self.assertIn("physics", cfg)
+                    self.assertNotIn("discharge", cfg)
+
+    def test_tokamak_bundles_have_nu_from_discharge(self):
+        for name in ("t15md_2d/x_mode_2d_900x1600x1", "trt_2d/o_mode_2400x1600"):
+            with self.subTest(name=name):
+                cfg = config.load_config(name)
+                physics = config.resolve_physics(cfg)
+                self.assertEqual(physics["nu"], cfg["discharge"]["nu"])
+
+    def test_groups_without_physics_for_tokamak(self):
+        # В токaмаковых связках группа physics больше не используется.
+        cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
+        self.assertNotIn("physics", cfg)
+
+
+class TestDischargeConflict(unittest.TestCase):
+    """Профиль разряда в [physics] и [discharge] одновременно — ошибка.
+
+    Запасной путь для конфигов, собранных вручную: в собранных связках жёсткое
+    правило режима не допускает самого гибрида [machine] + [physics] + [discharge].
+    """
+
+    def test_overlap_raises(self):
+        cfg = {"physics": {"ne0": 1e19}, "discharge": {"ne0": 2e19}}
+        with self.assertRaises(ValueError):
+            config.check_discharge_conflicts(cfg)
+
+    def test_table_vs_analytic_raises(self):
+        # разные имена ключей, но одна величина (плотность) — тоже конфликт
+        cfg = {"physics": {"ne_rho": [0.0, 1.0], "ne_values": [1e20, 1e19]},
+               "discharge": {"ne0": 2e20, "ne_edge": 3e19}}
+        with self.assertRaises(ValueError):
+            config.check_discharge_conflicts(cfg)
+
+    def test_different_quantities_pass(self):
+        # плотность в [physics], температура в [discharge] — разные величины
+        cfg = {"physics": {"ne_rho": [0.0, 1.0], "ne_values": [1e20, 1e19]},
+               "discharge": {"Te0": 1e3, "Te_edge": 50.0}}
+        config.check_discharge_conflicts(cfg)  # не должно бросать
+
+    def test_no_overlap_passes(self):
+        cfg = {"physics": {"nu": 1e8}, "discharge": {"ne0": 2e19}}
+        config.check_discharge_conflicts(cfg)  # не должно бросать
+
+    def test_without_discharge_passes(self):
+        config.check_discharge_conflicts({"physics": {"ne_rho": [0.0, 1.0]}})
+
+
+class TestDischargeMerge(unittest.TestCase):
+    """Профиль разряда переносится из [discharge] в [physics] (этап C)."""
+
+    RUN = "trt_2d/o_mode_2400x1600"
+
+    def test_run_gets_profile_from_discharge(self):
+        cfg = config.load_config(self.RUN)
+        self.assertNotIn("physics", cfg)  # у токaмака [physics] запрещена
+        self.assertIn("ne_rho", cfg["discharge"])
+        physics = config.resolve_physics(cfg)
+        self.assertEqual(physics["ne_rho"], cfg["discharge"]["ne_rho"])
+        self.assertEqual(physics["ne_values"], cfg["discharge"]["ne_values"])
+
+    def test_metadata_not_merged(self):
+        cfg = config.load_config(self.RUN)
+        physics = config.resolve_physics(cfg)
+        self.assertNotIn("name", physics)
+        self.assertNotIn("Ip", physics)
+
+    def test_explicit_physics_wins(self):
+        cfg = {"physics": {"ne0": 1.0e19},
+               "discharge": {"Zeff": 2.0, "lnLambda": 10.0}}
+        physics = config.resolve_physics(cfg)
+        self.assertEqual(physics["ne0"], 1.0e19)
+        self.assertEqual(physics["Zeff"], 2.0)
+        self.assertEqual(physics["lnLambda"], 10.0)
+
+
 class TestVacuumConfig(unittest.TestCase):
     """Контрольные прогоны без плазмы: ne == 0 и та же геометрия, что у базы."""
 
@@ -498,7 +614,7 @@ class TestVacuum2DConfig(unittest.TestCase):
                 cfg = config.load_config(name)
                 params = prepare(cfg)
                 w0 = cfg["source"]["waist_lambda"] * \
-                    cfg["physics"]["cells_per_wavelength"] * params.dx
+                    cfg["grid"]["cells_per_wavelength"] * params.dx
                 drift = (params.Nx * params.dx - params.src_x * params.dx) * \
                     np.tan(np.radians(cfg["source"]["poloidal_angle_deg"]))
                 usable_half = (params.Ny / 2 - cfg["absorber"]["pml_width"][1]) \

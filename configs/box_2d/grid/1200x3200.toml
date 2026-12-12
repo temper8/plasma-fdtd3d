@@ -1,5 +1,6 @@
 # Большой 2D-бокс: 30.0 x 80.0 см (запас по x и y для проверки близости PML).
 [grid]
+cells_per_wavelength = 20.0   # dx = lambda0 / cells_per_wavelength
 Nx = 1200
 Ny = 3200
 Nz = 1

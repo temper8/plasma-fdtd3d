@@ -1,5 +1,6 @@
 # X-мода, пучок вдоль X: источник возбуждает Ey.
 [source]
+freq = 60.0e9                 # частота зондирования, Гц
 offset_from_pml = 5         # src_x = pml_width[0] + offset
 waist_lambda = 2.0          # перетяжка пучка w0 = waist_lambda * lambda0
 amplitude_ey = 0.05         # амплитуда Ey (X-мода)

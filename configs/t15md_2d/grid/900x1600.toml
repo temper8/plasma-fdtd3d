@@ -1,5 +1,6 @@
 # Основной 2D-бокс: 22.5 x 40.0 см.
 [grid]
+cells_per_wavelength = 20.0   # dx = lambda0 / cells_per_wavelength
 Nx = 900
 Ny = 1600
 Nz = 1        # один слой: честное 2D, ось Z периодическая

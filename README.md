@@ -63,7 +63,7 @@ uv run pfdtd box_3d/base
 uv run pfdtd box_2d/x_mode_2d_900x1600x1
 
 # связка ТРТ: O-мода 85 ГГц, внешний бокс, таблица ne(rho)
-uv run pfdtd trt_2d/o_mode_2d_85ghz_2040x2040x1
+uv run pfdtd trt_2d/o_mode_85ghz_2040x2040
 
 uv run pfdtd box_3d/smoke --gpu 1   # второе CUDA-устройство
 ```

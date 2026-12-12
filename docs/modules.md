@@ -13,18 +13,18 @@
 | `CONFIG_DIR` | `Path` к каталогу `configs/` в корне репозитория. |
 | `MACHINE_DIR` | `Path` к каталогу `configs/machines/` (старая библиотека установок). |
 | `RUNS_DIRNAME` | Имя папки прогонов внутри связки (`"runs"`). |
-| `GROUPS` | Допустимые группы `[include]` — имена папок, совпадающие с именами секций TOML. |
+| `GROUPS` | Допустимые группы `[include]` — имена папок, совпадающие с именами секций TOML (из схемы). |
 | `resolve_config_path(name) -> Path` | Адрес `<связка>/<имя>` (или одиночное имя) → путь в `configs/`; папка `runs/` опускается. Абсолютные пути и `..` → `ValueError`, совпадение одиночного имени в разных связках → `ValueError`. |
 | `available_configs() -> list[str]` | Идентификаторы прогонов `<связка>/<имя>` (только `configs/*/runs/*.toml`). |
 | `grouped_configs() -> list[(setup, list[str])]` | Связки и их прогоны для двухуровневого выбора (связка → прогон), отсортированы. |
 | `split_address(address) -> (setup, run)` | Разбирает `<связка>/<прогон>`; для голого имени связка — `None`. |
 | `select_address(address=None) -> (setup, run)` | Стартовая пара для двухуровневого выбора: принимает адрес, голое имя или `None`; неизвестное/неоднозначное имя заменяет первым доступным. |
-| `load_config(name) -> dict` | Читает TOML по адресу; если есть `[include]` — собирает секции групп в один cfg. Если файла нет — `FileNotFoundError`; неизвестная группа, дубль секции, лишняя секция прогона или отсутствие обязательной секции → `ValueError`. |
+| `load_config(name) -> dict` | Читает TOML по адресу; если есть `[include]` — собирает секции групп в один cfg. Если файла нет — `FileNotFoundError`; неизвестная группа, дубль секции, лишняя секция прогона, нарушение режима (`[physics]` в токaмаке или `[discharge]` вне его) или отсутствие обязательной секции → `ValueError`. |
 | `load_machine(name) -> dict` | Читает параметры установки `configs/machines/<name>.toml`. Если файла нет — `FileNotFoundError`. |
 | `META_DEFAULTS` | Значения необязательной секции `[meta]` по умолчанию — пустые строки и пустой список `tags`. |
 | `META_TAGS` | Допустимые значения `[meta].tags` (набор меток назначения, см. `docs/config.md`). |
 | `meta(cfg) -> dict` | Секция `[meta]` с заполненными значениями по умолчанию; конфиг без неё даёт пустые `name`/`title`/`description`/`derived_from` и пустой `tags`. |
-| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]` (вариант B) или старая `[tokamak].machine`. Без установки — как есть; с установкой — добавляет `b0`, `b0_grad` (`b0 = B0`, `b0_grad = 1/R0`; с `[geometry]` якорь — `R_start` и знак `radial_sign`: `R = R_start + radial_sign·x`, `b0 = B0·R0/R_start`, `b0_grad = radial_sign/R_start`), явные ключи `[physics]` переопределяют. `[geometry]` без `[machine]`, `R_start ≤ 0`, нечисловой `R_start` или `radial_sign ∉ {-1, +1}` → `ValueError`; пустая `[tokamak]` → `ValueError`. |
+| `resolve_physics(cfg) -> dict` | Возвращает `[physics]` с учётом установки: секция `[machine]`. Без установки — как есть; с установкой — добавляет `b0`, `b0_grad` (`b0 = B0`, `b0_grad = 1/R0`; с `[geometry]` якорь — `R_start` и знак `radial_sign`: `R = R_start + radial_sign·x`, `b0 = B0·R0/R_start`, `b0_grad = radial_sign/R_start`), явные ключи `[physics]` переопределяют. `[geometry]` без `[machine]`, `R_start ≤ 0`, нечисловой `R_start` или `radial_sign ∉ {-1, +1}` → `ValueError`. |
 | `normalize_contour_levels(raw) -> list[dict]` | Приводит `contour_levels` к записям `{value, color, label}`; старый список чисел тоже принимается. Неизвестный ключ записи или отсутствие `value` → `ValueError`. |
 | `contour_levels(cfg) -> list[dict]` | Уровни контуров из `[visualization]` (см. `normalize_contour_levels`); читают `visualization.py` и `configviz.py`. |
 | `normalize_axis_aspect(raw) -> tuple[float, float]` | Приводит `axis_aspect` к паре `(x, y)`; `(0, 0)` — авто, частичный ноль и отрицательные значения → `ValueError`. |
@@ -40,6 +40,34 @@
 from plasma_fdtd3d.config import load_config
 cfg = load_config("box_3d/smoke")
 ```
+
+Константы `GROUPS`, `RUN_SECTIONS`, `REQUIRED_SECTIONS`, `META_TAGS`,
+`FIELD_COMPONENTS` и `CONTOUR_LEVEL_KEYS` выводятся из схемы
+`docs/config-schema.toml` (модуль `config_schema.py`).
+
+---
+
+## `config_schema.py`
+
+Схема формата конфигурации: единый источник допустимых секций, ключей, групп
+`[include]` и словарей. Из неё генерируется справочник `docs/config-schema.md`
+(команда `pfdtd-schema`). Процедурные проверки (конфликт discharge/physics,
+каскад `machine → geometry`, `axis_aspect`, уровни контуров, ширина PML)
+остаются в `config.py` — схема хранит только их имена.
+
+| Объект | Описание |
+| --- | --- |
+| `SCHEMA_NAME`, `SCHEMA_DOC_NAME` | Имена файлов схемы и справочника. |
+| `load_schema() -> dict` | Читает и кэширует `docs/config-schema.toml` (путь ищется от пакета вверх, либо через `PLASMA_FDTD3D_SCHEMA`). |
+| `schema_path() / docs_path() -> Path` | Пути к схеме и к генерируемому справочнику. |
+| `groups() / run_sections() / required_sections() -> tuple[str, ...]` | Значения из `[structure]`. |
+| `enum(name) -> tuple[str, ...]` | Значения из `[enums]`. |
+| `sections() / fields(section) / field(section, key)` | Доступ к описаниям секций и полей. |
+| `render_markdown(schema=None) -> str` | Детерминированный рендер `docs/config-schema.md`. |
+| `main()` | Точка входа `pfdtd-schema`: перезаписывает справочник. |
+
+Согласованность схемы и реальных конфигов/справочника проверяет
+`tests/test_config_schema.py`.
 
 ---
 
@@ -149,13 +177,14 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 ## `output.py`
 
-Сохранение результатов.
+Сохранение результатов и метрик вьювера.
 
 | Функция | Описание |
 | --- | --- |
 | `make_run_dir(output_root) -> str` | Создаёт `output/<YYYY-MM-DD_HH-MM-SS>/`. |
 | `copy_config(config_path, run_dir) -> str` | Копирует использованный конфиг в `config.toml`. |
 | `save_fields(run_dir, fields, frames, meta, components) -> str` | Пишет `fields.npz` (`np.savez_compressed`) с выбранными компонентами, кадрами и метаданными. `frames` — словарь `{компонента: (n, Nx, Ny)}` или `None`; каждая пишется как `frames_<имя>`, порядок — в `frame_components`. Неизвестная компонента → `ValueError`. |
+| `LiveMetricsWriter(path, …)` | CSV-файл метрик `pfdtd-live` (шапка + строка на кадр, прореживание `min_interval_s`, ротация по `max_bytes` в `<path>.1…N`). Ошибки ввода-вывода оседают в `error` и не роняют вьювер. |
 
 ---
 
@@ -206,7 +235,7 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `CUTOFF_MATCH_RTOL` | Относительный допуск (1 %) сопоставления уровня контуров с плотностью отсечки. |
 | `GEOMETRY_VARIANTS` | Кортеж вариантов панели «Геометрия»; первый («Плазма») реализован, остальные — заглушки. |
 | `_cutoff_style(levels, value, color, label) -> (color, label)` | Цвет и подпись кривой отсечки: из совпавшего уровня контуров, иначе прежние (см. `CUTOFF_MATCH_RTOL`). |
-| `_machine_label(cfg) -> str` | Подпись установки для сводки: параметры `R0`/`B0` из `[machine]`, иначе имя из `[tokamak]`, иначе `—`. |
+| `_machine_label(cfg) -> str` | Подпись установки для сводки: параметры `R0`/`B0` из `[machine]`, иначе `—`. |
 | `_geometry_label(cfg) -> str \| None` | Подпись привязки бокса из `[geometry]` (`R_start`/`Z_start`) или `None`, если секции нет. |
 | `miller_boundary(machine, n=361) -> (R, Z)` | Граница плазмы по Миллеру: `R = R0 + a·cos(θ + asin(δ)·sin θ)`, `Z = κ·a·sin θ`. |
 | `draw_geometry(fig, cfg, variant=…, config_label="", with_summary=False, params=None)` | Рисует полоидальное сечение (`R–Z`, м) в готовую `Figure`: граница плазмы, магнитная ось, рамка бокса (в сторону `radial_sign`), метка источника; прочие варианты и конфиг без `[machine]` — заглушки. При `with_summary=True` справа добавляет текстовую сводку. |
@@ -215,11 +244,11 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `_field_data(cfg, params=None) -> namespace` | Общие для панелей массивы и скаляры (`params`, `physics`, `dx`, `x/y/z`, `ne`, `B0x`, отсечки); `prepare()` вызывается, если `params` не передан. |
 | `_panel_box_xz/_panel_box_xy/_panel_ne/_panel_b0/_panel_source/_panel_summary` | Отрисовка одной панели в готовые оси (единая подпись `(ax, cfg, d, config_label, show_absorber_heatmap)`). |
 | `draw_config(fig, cfg, config_label="", show_absorber_heatmap=False, panels=None, cols=3, suptitle=None, params=None)` | Рисует выбранные панели в готовую `Figure`; по умолчанию все шесть в сетке 2×3 (прежний дашборд). |
-| `draw_profiles/draw_source/draw_schematics/draw_summary(fig, cfg, config_label="", …, params=None)` | Вкладки по физике: профили (`ne`, `B0_z`), источник, схемы (бокс X–Z, X–Y и источник, с поглотителем), сводка. |
+| `draw_profiles/draw_source/draw_schematics/draw_summary/draw_discharge(fig, cfg, config_label="", …, params=None)` | Вкладки по физике: профили (`ne`, `B0_z`), источник, схемы (бокс X–Z, X–Y и источник, с поглотителем), сводка, разряд. |
 | `build_figure(cfg, config_label="", show_absorber_heatmap=False) -> Figure` | Общая фигура 2×3 без GUI (для тестов/сохранения PNG). |
-| `build_profiles_figure/build_source_figure/build_schematics_figure/build_summary_figure(cfg, …) -> Figure` | Фигуры вкладок без GUI (для тестов/сохранения PNG). |
+| `build_profiles_figure/build_source_figure/build_schematics_figure/build_summary_figure/build_discharge_figure(cfg, …) -> Figure` | Фигуры вкладок без GUI (для тестов/сохранения PNG). |
 | `config_dump(cfg) -> str` | Собранный конфиг (после `[include]`) текстом TOML; `_toml_value` сериализует скаляры, массивы и инлайн-таблицы. |
-| `ConfigViewer(name)` | Приложение Tkinter: два списка выбора конфига (модель → прогон), кнопка «Обновить», чекбокс «Поглотитель тепловой картой», вкладки «Профили», «Схемы» (с источником), «Геометрия» (со сводкой и списком вариантов), «Разряд» (заглушка) и «Конфиг» (текст TOML), встроенные фигуры и панели навигации. |
+| `ConfigViewer(name)` | Приложение Tkinter: два списка выбора конфига (модель → прогон), кнопка «Обновить», чекбокс «Поглотитель тепловой картой», вкладки «Профили», «Схемы» (с источником), «Геометрия» (со сводкой и списком вариантов), «Разряд» (профили `ne`/`Te`/`ν_ei`) и «Конфиг» (текст TOML), встроенные фигуры и панели навигации. |
 | `main(argv=None)` | Точка входа `pfdtd-viz [config]`. |
 
 Панели сгруппированы по вкладкам по физике: «Профили» (профили `ne(x)` и
@@ -228,17 +257,18 @@ damping_mask, src_profile, src_cos, src_sin`.
 (`draw_config`/`build_figure`) собирает все шесть панелей и сохранён для
 совместимости; вкладки вызывают `draw_config` с подмножеством `panels` и своим
 заголовком (геометрия — отдельно, `draw_geometry`). В сводку идут строки
-«Установка» (параметры `[machine]` или имя `[tokamak]`) и, при наличии секции,
+«Установка» (параметры `[machine]`) и, при наличии секции,
 «Геометрия» (`R_start`/`Z_start`). Поглотитель на схемах рисуется штриховкой,
 либо тепловой картой маски (через `show_absorber_heatmap=True`; в GUI —
 чекбоксом). Рисуется через `prepare()`, поэтому совпадает с параметрами расчёта
-(включая `[machine]` / `[geometry]` / `[tokamak]`); в GUI `prepare()` считается
+(включая `[machine]` / `[geometry]`); в GUI `prepare()` считается
 один раз на все вкладки. Если задан `[meta].title`, заголовок подписывается
 `<prefix>: <title> — <конфиг>` (для общего дашборда — `<title> — <конфиг>`), а в
 текстовую сводку добавляются строки «Имя», «Описание», «Производный»
 (`derived_from`) и «Метки» (`tags`); без `[meta]` вывод прежний. Вкладка
 «Конфиг» показывает `config_dump(cfg)` — все секции после сборки `[include]`;
-вкладка «Разряд» — заглушка под параметры разряда (этап C).
+вкладка «Разряд» рисует профили `ne(ρ)`, `Te(ρ)` и `ν_ei(ρ)` из `[discharge]`
+(отсечки O-/X-мод, сводка параметров разряда), а без `[discharge]` — заглушку.
 
 Вкладка «Геометрия» показывает полоидальное сечение установки в метрах: граница
 плазмы (`miller_boundary` по `R0`/`a`/`kappa`/`delta` из `[machine]`), магнитная
@@ -268,21 +298,49 @@ damping_mask, src_profile, src_cos, src_sin`.
 | `LiveViewer.run()` | `Tk.mainloop()`. |
 | `main(argv=None)` | Точка входа `pfdtd-live [config] [--gpu N]`. |
 
-Продвижение — пошагово `Simulation.step()`, кадры — через `Simulation.frame()`
-или `frame_magnitude()` (для `|E|`), без накопления. Число шагов на тик —
-логарифмический слайдер, ограниченный бюджетом времени (`STEP_BUDGET_MS`); после
-первого полного кадра обновляется только область осей (blitting), поэтому
-статичные контуры, легенда и подписи не перерисовываются, а по умолчанию
-картинка авто-прореживается до `MAX_RENDER_PX` по стороне. Отрисовка идёт в
-главном потоке через `root.after` (без потоков); цветовая шкала пересчитывается
-при заметном росте максимума (`CLIM_GROWTH`). Угол применяется по отпусканию
-слайдера (`set_source_angle`), амплитуды и `phase_ez_deg` ядро читает каждый
-шаг. Физика (`freq`, `b0`, профиль плотности, поглотитель) на ходу не
+Продвижение расчёта идёт в отдельном потоке (`sim_worker.SimWorker`): воркер
+шагает `Simulation`, забирает срез (`frame`/`frame_magnitude`) и публикует кадры,
+а главный поток Tk только блитит последний кадр (опрос очереди — `root.after`,
+период `POLL_MS`). Число шагов на кадр — логарифмический слайдер, ограниченный
+бюджетом времени (`STEP_BUDGET_MS` в воркере); после первого полного кадра
+обновляется только область осей (blitting), поэтому статичные контуры, легенда и
+подписи не перерисовываются, а по умолчанию картинка авто-прореживается до
+`MAX_RENDER_PX` по стороне. Цветовая шкала пересчитывается при заметном росте
+максимума (`CLIM_GROWTH`). Угол применяется по отпусканию слайдера (команда
+`set_angle`, пересчёт фазы — в воркере), амплитуды и `phase_ez_deg` ядро читает
+каждый шаг. Физика (`freq`, `b0`, профиль плотности, поглотитель) на ходу не
 меняется — только сменой конфига. В статусной строке — шаг, FPS, время
-физики/рендера и угол.
+физики/рендера и угол. Закрытие окна (`WM_DELETE_WINDOW`) останавливает воркер.
+
+Метрики каждого нарисованного кадра пишутся в `output/live.log` (CSV с шапкой,
+через `output.LiveMetricsWriter`): `time, config, step, n_steps, fps,
+physics_ms, per_step_ms, render_ms, component, angle_deg`. Строки прореживаются
+(~5/с), файл ротируется по размеру (`live.log.1`, `live.log.2`, …). Если файл
+открыть нельзя — вьювер работает без метрик.
 
 Реиспользует рисующие помощники `visualization.py` (`_axes`,
 `_draw_density_contours`, `_beam_axis`).
+
+---
+
+## `sim_worker.py`
+
+Рабочий поток вьювера: продвигает `Simulation` и публикует кадры, **не завися**
+от Tkinter и matplotlib. Общение с главным потоком — только через очереди:
+команды (`set_running`, `request_step`, `set_speed`, `set_component`,
+`set_angle`, `set_unlimited`, `set_sim`) и готовые кадры (`poll`). Очередь
+кадров размера 1 — при отставании главного потока старый кадр вытесняется новым,
+поэтому задержка не накапливается. CUDA-устройство привязывается к потоку
+лениво (`cp.cuda.Device(...).use()` + `cuda.select_device`) — CuPy/numba хранят
+текущее устройство в потоке. Используется вьювером `live.py`.
+
+| Объект | Описание |
+| --- | --- |
+| `SimWorker(sim=None, …)` | Поток-производитель: владеет `Simulation`, шагает и публикует кадры. |
+| `SimWorker.start()` / `stop()` | Запуск (идемпотентно) и корректное завершение с `join`. |
+| `SimWorker.poll()` | Неблокирующе забирает последний кадр (`Frame`) или `None`. |
+| `SimWorker.steps_for_tick()` | Шагов за батч: потолок слайдера, ограниченный бюджетом `STEP_BUDGET_MS`. |
+| `Frame` | Кадр: `data`, `component`, `step_index`, `n_steps`, `physics_ms`, `per_step_ms`, `error`. |
 
 ---
 

@@ -1,0 +1,535 @@
+# Схема формата конфигурации plasma_fdtd3d — единый источник для валидации
+# и справочника docs/config-schema.md.
+#
+# Файл читает config.config_schema.load_schema(); из него выводятся допустимые
+# группы [include], run-секции, обязательные секции, словари тегов/компонент
+# и таблицы справочника. Общее описание устройства конфигурации — в
+# docs/config.md.
+#
+# Поля записи:
+#   name      — имя ключа (обязательно);
+#   type      — тип значения (справочно; семантику проверяют валидаторы);
+#   default   — значение по умолчанию из документации (пока не подставляется);
+#   required  — обязательность ключа (по умолчанию false);
+#   enum      — имя словаря из [enums], ограничивающего значения;
+#   validator — имя процедурной проверки, реализованной в config.py;
+#   doc       — описание ключа для справочника (русский).
+
+[about]
+version = 1
+title = "Формат конфигурации plasma_fdtd3d"
+note = """
+Секции собираются в один cfg по карте [include] прогонного файла (ключ —
+имя группы, значение — вариант внутри неё), плюс run-секции прямо в прогоне.
+Имена групп — в structure.groups; обязательные секции — в structure.required.
+"""
+
+[structure]
+# Допустимые ключи [include]: имя папки-группы в связке.
+groups = [
+    "machine", "discharge", "geometry", "grid", "physics", "source",
+    "absorber", "time", "visualization", "compute", "logging",
+]
+# Секции, которые прогонный файл задаёт поверх [include].
+run_sections = ["output", "meta"]
+# Секции, обязательные в любом собранном конфиге. physics/discharge сюда не
+# входят: их добавляет режим (см. [modes]).
+required = [
+    "grid", "time", "source", "absorber",
+    "output", "visualization", "compute",
+]
+
+# Режим связки определяется наличием [machine] в собранном конфиге. Жёсткое
+# правило: токaмаковая связка берёт физику из [discharge] и запрещает [physics];
+# остальные — наоборот.
+[modes.tokamak]
+requires = ["discharge"]
+forbids = ["physics"]
+message = "[physics] запрещена для токaмаковой связки: параметры плазмы идут в [discharge]."
+
+[modes.slab]
+requires = ["physics"]
+forbids = ["discharge"]
+message = "[discharge] допустима только в токaмаковой связке (есть [machine]); здесь используйте [physics]."
+
+[enums]
+meta_tags = [
+    "3d", "2d", "plasma", "vacuum", "x-mode", "o-mode",
+    "reference", "control", "regression", "perf", "physics", "oblique",
+]
+field_components = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+contour_level_keys = ["value", "color", "label"]
+logging_levels = ["DEBUG", "INFO", "WARNING", "ERROR"]
+
+# ---------------------------------------------------------------------------
+# Метаданные и слои установки
+# ---------------------------------------------------------------------------
+
+[sections.meta]
+doc = "Метаданные расчёта. Не влияют на расчёт: их читают лог, заголовки графиков и дашборд configviz. Копия конфига в output/<timestamp>/config.toml сохраняет секцию целиком."
+
+[[sections.meta.field]]
+name = "name"
+type = "str"
+default = ""
+doc = "Человекочитаемое имя конфига (в сводке configviz и в логе)."
+
+[[sections.meta.field]]
+name = "title"
+type = "str"
+default = ""
+doc = "Заголовок расчёта: идёт в заголовки анимации и финального PNG, в шапку дашборда и в лог."
+
+[[sections.meta.field]]
+name = "description"
+type = "str"
+default = ""
+doc = "Свободное описание конфига, можно многострочным \"\"\"…\"\"\". Только документация: в лог не выводится."
+
+[[sections.meta.field]]
+name = "derived_from"
+type = "str"
+default = ""
+doc = "Имя конфига-базы, от которого этот отличается. Проверяется тестом test_derived_configs_differ_as_documented."
+
+[[sections.meta.field]]
+name = "tags"
+type = "list[str]"
+default = []
+enum = "meta_tags"
+doc = "Метки назначения конфига. На расчёт не влияют; неизвестный тег — ошибка."
+
+[sections.machine]
+doc = "Параметры установки (группа machine/). resolve_physics выводит b0 = B0 и b0_grad = 1/R0, а [geometry] пересчитывает якорь поля. Без [geometry] это b0 = B0, b0_grad = 1/R0."
+
+[[sections.machine.field]]
+name = "R0"
+type = "float"
+doc = "Большой радиус, м."
+
+[[sections.machine.field]]
+name = "a"
+type = "float"
+doc = "Малый радиус, м."
+
+[[sections.machine.field]]
+name = "B0"
+type = "float"
+doc = "Тороидальное поле на R0, Тл."
+
+[[sections.machine.field]]
+name = "kappa"
+type = "float"
+doc = "Вытянутость (элонгация) — форма сечения по Миллеру."
+
+[[sections.machine.field]]
+name = "delta"
+type = "float"
+doc = "Треугольность — форма сечения по Миллеру."
+
+[sections.geometry]
+doc = "Привязка бокса к машинным координатам (этап A). Требует [machine]. Оси фиксированы: x → R, y → Z; поле B(R) = B0·R0/R."
+
+[[sections.geometry.field]]
+name = "R_start"
+type = "float"
+doc = "Большой радиус начала бокса (x = 0), м; должен быть > 0. Якорь поля: b0 = B0·R0/R_start, b0_grad = radial_sign/R_start."
+
+[[sections.geometry.field]]
+name = "Z_start"
+type = "float"
+default = 0.0
+doc = "Смещение по оси Z, м (резерв под профили этапа B)."
+
+[[sections.geometry.field]]
+name = "radial_sign"
+type = "int"
+default = 1
+doc = "Направление оси x: +1 — наружу (к росту R), -1 — внутрь (к оси). R = R_start + radial_sign·x."
+
+[[sections.geometry.field]]
+name = "poloidal_tilt_deg"
+type = "float"
+default = 0.0
+doc = "Заглушка: наклон осей бокса в плоскости R–Z, град (пока не влияет)."
+
+[[sections.geometry.field]]
+name = "toroidal_angle_deg"
+type = "float"
+default = 0.0
+doc = "Заглушка: стартовый тороидальный угол бокса, град (пока не влияет)."
+
+[sections.discharge]
+doc = "Параметры разряда (группа discharge/). Разрешена только в токaмаковой связке (есть [machine]) и обязательна там; [physics] в ней запрещена. resolve_physics переносит физические ключи в [physics], ядро читает только [physics]. Профиль ne(rho) требует [machine] + [geometry]. Метаданные (name, Ip) в расчёт не идут."
+
+[[sections.discharge.field]]
+name = "name"
+type = "str"
+default = ""
+doc = "Человекочитаемое имя разряда — метаданные."
+
+[[sections.discharge.field]]
+name = "Ip"
+type = "float"
+doc = "Ток плазмы, А — метаданные (в модели нет полоидального поля)."
+
+[[sections.discharge.field]]
+name = "ne_rho"
+type = "list[float]"
+validator = "discharge_profile"
+doc = "Узлы метки потока rho ∈ [0, 1] (0 — ось, 1 — LCFS), строго возрастают. Таблица приоритетнее аналитики ne0/…"
+
+[[sections.discharge.field]]
+name = "ne_values"
+type = "list[float]"
+validator = "discharge_profile"
+doc = "Плотность ne, м⁻³, в узлах ne_rho (та же длина, ≥ 2)."
+
+[[sections.discharge.field]]
+name = "ne0"
+type = "float"
+validator = "discharge_profile"
+doc = "ne на оси (аналитический профиль ne(ρ) = ne_edge + (ne0 − ne_edge)·(1 − ρ^α)^γ)."
+
+[[sections.discharge.field]]
+name = "ne_edge"
+type = "float"
+default = 0.0
+doc = "ne на LCFS (аналитический профиль)."
+
+[[sections.discharge.field]]
+name = "ne_alpha"
+type = "float"
+default = 1.0
+doc = "Показатель α формы ne(ρ)."
+
+[[sections.discharge.field]]
+name = "ne_gamma"
+type = "float"
+default = 1.0
+doc = "Показатель γ формы ne(ρ)."
+
+[[sections.discharge.field]]
+name = "ne_edge_width"
+type = "float"
+doc = "tanh-край у LCFS (зарезервирован, пока не применяется)."
+
+[[sections.discharge.field]]
+name = "Te0"
+type = "float"
+doc = "Te на оси, эВ (нужна для nu_ei)."
+
+[[sections.discharge.field]]
+name = "Te_edge"
+type = "float"
+default = 0.0
+doc = "Te на LCFS, эВ."
+
+[[sections.discharge.field]]
+name = "Te_alpha"
+type = "float"
+default = 1.0
+doc = "Показатель α формы Te(ρ)."
+
+[[sections.discharge.field]]
+name = "Te_gamma"
+type = "float"
+default = 1.0
+doc = "Показатель γ формы Te(ρ)."
+
+[[sections.discharge.field]]
+name = "Te_edge_width"
+type = "float"
+doc = "tanh-край Te (зарезервирован)."
+
+[[sections.discharge.field]]
+name = "Zeff"
+type = "float"
+default = 1.0
+doc = "Эффективный заряд для nu_ei."
+
+[[sections.discharge.field]]
+name = "lnLambda"
+type = "float"
+default = 15.0
+doc = "Кулоновский логарифм для nu_ei."
+
+[[sections.discharge.field]]
+name = "nu"
+type = "float"
+default = 1.0e8
+doc = "Частота столкновений, с⁻¹. Ключ разряда; явный [physics].nu его перекрывает."
+
+# ---------------------------------------------------------------------------
+# Секции расчёта
+# ---------------------------------------------------------------------------
+
+[sections.grid]
+doc = "Сетка и шаг по длине волны."
+
+[[sections.grid.field]]
+name = "Nx"
+type = "int"
+default = 300
+required = true
+doc = "Размер бокса по X, ячеек (направление вглубь плазмы)."
+
+[[sections.grid.field]]
+name = "Ny"
+type = "int"
+default = 200
+required = true
+doc = "Размер бокса по Y, ячеек."
+
+[[sections.grid.field]]
+name = "Nz"
+type = "int"
+default = 200
+required = true
+doc = "Размер бокса по Z, ячеек (вдоль B0)."
+
+[[sections.grid.field]]
+name = "cells_per_wavelength"
+type = "float"
+default = 20.0
+required = true
+doc = "Ячеек на длину волны; dx = λ0 / cells_per_wavelength."
+
+[sections.time]
+doc = "Временная сетка."
+
+[[sections.time.field]]
+name = "n_steps"
+type = "int"
+default = 900
+required = true
+doc = "Число временных шагов."
+
+[[sections.time.field]]
+name = "courant"
+type = "float"
+default = 0.5
+required = true
+doc = "Число Куранта S; dt = S·dx/c."
+
+[sections.physics]
+doc = "Параметры плазмы. Обязательна в non-tokamak связках и запрещена в токaмаковых (там физика идёт в [discharge]). Частота зондирования — в [source], шаг сетки — в [grid]. Плотность задаётся линейно: ne(x) = max(0, (x − density_x_start)·density_gradient)."
+
+[[sections.physics.field]]
+name = "density_x_start"
+type = "float"
+default = 0.015
+doc = "Начало роста плотности ne(x), м."
+
+[[sections.physics.field]]
+name = "density_gradient"
+type = "float"
+default = 1.5e21
+doc = "Градиент плотности, м⁻⁴."
+
+[[sections.physics.field]]
+name = "b0"
+type = "float"
+default = 1.8
+doc = "Амплитуда B0_z = b0 / (1 + b0_grad·X), Тл (или из [machine]/[geometry])."
+
+[[sections.physics.field]]
+name = "b0_grad"
+type = "float"
+default = 0.3
+doc = "Градиент магнитного поля, 1/м (или из [machine]/[geometry])."
+
+[[sections.physics.field]]
+name = "nu"
+type = "float"
+default = 1.0e8
+doc = "Частота столкновений, с⁻¹; ручной override (иначе берётся из [discharge])."
+
+[sections.source]
+doc = "Источник зондирующей волны."
+
+[[sections.source.field]]
+name = "freq"
+type = "float"
+default = 60.0e9
+required = true
+doc = "Частота зондирования, Гц: λ0 = c/freq, dx = λ0/cells_per_wavelength, ω0 = 2π·freq."
+
+[[sections.source.field]]
+name = "offset_from_pml"
+type = "int"
+default = 5
+doc = "Позиция источника src_x = pml_width[0] + offset_from_pml."
+
+[[sections.source.field]]
+name = "waist_lambda"
+type = "float"
+default = 2.0
+doc = "Перетяжка пучка w0 = waist_lambda·λ0."
+
+[[sections.source.field]]
+name = "amplitude_ey"
+type = "float"
+default = 0.05
+doc = "Амплитуда компоненты Ey (X-мода при B0 ∥ Z)."
+
+[[sections.source.field]]
+name = "amplitude_ez"
+type = "float"
+default = 0.0
+doc = "Амплитуда компоненты Ez (O-мода, E ∥ B0). > 0 примешивает O-моду."
+
+[[sections.source.field]]
+name = "phase_ez_deg"
+type = "float"
+default = 0.0
+doc = "Сдвиг фазы Ez относительно Ey, градусы. При равных амплитудах и ±90° — круговая поляризация."
+
+[[sections.source.field]]
+name = "ramp_steps"
+type = "int"
+default = 60
+doc = "Длительность плавного включения (ramp-up), шагов."
+
+[[sections.source.field]]
+name = "poloidal_angle_deg"
+type = "float"
+default = 0.0
+doc = "Входной полоидальный угол пучка (наклон фронта в плоскости X–Y), градусы. >0 — к +y; |θ| < 90°."
+
+[[sections.source.field]]
+name = "toroidal_angle_deg"
+type = "float"
+default = 0.0
+doc = "Тороидальный угол пучка (наклон фронта в плоскости X–Z), градусы. >0 — к +z; |θ| < 90°."
+
+[sections.absorber]
+doc = "Поглощающий слой на границах (CPML-заменитель)."
+
+[[sections.absorber.field]]
+name = "pml_width"
+type = "int | [int, int, int]"
+default = 20
+validator = "pml_width"
+doc = "Толщина слоя, ячеек: число — одинаково по осям, список [px, py, pz] — по осям (0 = периодическая ось)."
+
+[[sections.absorber.field]]
+name = "damping"
+type = "float"
+default = 0.015
+doc = "Коэффициент квадратичного затухания. В 2D-семействах усилен до 0.3; реперы слабого поглощения — 0.015."
+
+[sections.output]
+doc = "Вывод результатов. Секция задаётся прямо в прогонном файле (группы output/ нет)."
+
+[[sections.output.field]]
+name = "dir"
+type = "str"
+default = "output"
+doc = "Корневая папка результатов."
+
+[[sections.output.field]]
+name = "frame_every"
+type = "int"
+default = 5
+doc = "Сохранять кадр анимации каждые N шагов."
+
+[[sections.output.field]]
+name = "fps"
+type = "int"
+default = 30
+doc = "Частота кадров MP4."
+
+[[sections.output.field]]
+name = "save_fields"
+type = "list[str]"
+default = ["Ex", "Ey", "Ez", "Bx", "By", "Bz", "Jx", "Jy", "Jz"]
+enum = "field_components"
+doc = "Компоненты для fields.npz; [] — не сохранять поля."
+
+[[sections.output.field]]
+name = "save_frames"
+type = "bool"
+default = true
+doc = "Сохранять кадры центрального среза в fields.npz."
+
+[[sections.output.field]]
+name = "plot_components"
+type = "list[str]"
+required = true
+enum = "field_components"
+validator = "plot_components"
+doc = "Компоненты для анимации и финальных PNG: на каждую — свой файл. Обязателен: пустой список или отсутствие ключа — ошибка."
+
+[[sections.output.field]]
+name = "save_animation"
+type = "bool"
+default = true
+doc = "Сохранять анимацию <component>_animation.mp4 для каждой компоненты."
+
+[[sections.output.field]]
+name = "show_plot"
+type = "bool"
+default = false
+doc = "Открывать окно Matplotlib в конце."
+
+[sections.visualization]
+doc = "Цветовая шкала, масштаб осей и контуры плотности графиков."
+
+[[sections.visualization.field]]
+name = "vmin"
+type = "float"
+default = 0.0
+doc = "Нижняя граница цветовой шкалы поля; 0 — авто (симметрично, ±R)."
+
+[[sections.visualization.field]]
+name = "vmax"
+type = "float"
+default = 0.0
+doc = "Верхняя граница цветовой шкалы поля; 0 — авто (симметрично, ±R)."
+
+[[sections.visualization.field]]
+name = "axis_aspect"
+type = "[float, float]"
+default = [0.0, 0.0]
+validator = "axis_aspect_pair"
+doc = "Масштабы осей [x, y]: в matplotlib aspect = y/x. [1, 1] — равные, [2, 1] — X вдвое шире, [0, 0] — авто."
+
+[[sections.visualization.field]]
+name = "contour_levels"
+type = "list[table]"
+default = []
+validator = "contour_levels"
+record = "contour_level"
+doc = "Уровни контуров плотности. Запись { value (м⁻³, обязательна), color (hex), label }; для совместимости принимается список чисел."
+
+[sections.compute]
+doc = "Параметры CUDA-расчёта."
+
+[[sections.compute.field]]
+name = "threads_per_block"
+type = "list[int]"
+default = [8, 8, 8]
+doc = "Число ячеек на блок CUDA в порядке CUDA-осей: Z (быстрая), Y, X."
+
+[[sections.compute.field]]
+name = "device"
+type = "int"
+default = 0
+doc = "Индекс CUDA-устройства. Необязателен: обычный способ — флаг CLI --gpu."
+
+[sections.logging]
+doc = "Логирование. Секция необязательна: без неё используются значения по умолчанию."
+
+[[sections.logging.field]]
+name = "level"
+type = "str"
+default = "INFO"
+enum = "logging_levels"
+doc = "Уровень логирования."
+
+[[sections.logging.field]]
+name = "file"
+type = "bool"
+default = true
+doc = "Писать лог в output/<timestamp>/run.log."

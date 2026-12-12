@@ -168,15 +168,11 @@ class TestCutoffStyle(unittest.TestCase):
 
 
 class TestMachineGeometryLabels(unittest.TestCase):
-    """Сводка читает новые секции [machine]/[geometry], а не только [tokamak]."""
+    """Сводка читает секции [machine]/[geometry]."""
 
     def test_machine_label_from_section(self):
         cfg = {"machine": {"R0": 1.48, "B0": 2.0}}
         self.assertEqual(configviz._machine_label(cfg), "R0=1.48 м, B0=2 Тл")
-
-    def test_machine_label_from_legacy_tokamak(self):
-        cfg = {"tokamak": {"machine": "t15md"}}
-        self.assertEqual(configviz._machine_label(cfg), "t15md")
 
     def test_machine_label_absent(self):
         self.assertEqual(configviz._machine_label({}), "—")
@@ -229,8 +225,8 @@ class TestGeometryPanel(unittest.TestCase):
         self.assertEqual(len(boxes), 1)
         box = boxes[0]
         machine, geometry = cfg["machine"], cfg["geometry"]
-        physics = config.resolve_physics(cfg)
-        dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
+        dx = (2.99792458e8 / cfg["source"]["freq"]) / \
+            cfg["grid"]["cells_per_wavelength"]
         Lx = cfg["grid"]["Nx"] * dx
         # radial_sign = -1: x = 0 на внешней грани, бокс уходит внутрь; внешняя грань — на LCFS.
         self.assertEqual(geometry["radial_sign"], -1)
@@ -268,8 +264,8 @@ class TestGeometryPanel(unittest.TestCase):
         star = stars[0]
         self.assertEqual(star.get_marker(), "*")
         self.assertEqual(star.get_color(), "gold")
-        physics = config.resolve_physics(cfg)
-        dx = (2.99792458e8 / physics["freq"]) / physics["cells_per_wavelength"]
+        dx = (2.99792458e8 / cfg["source"]["freq"]) / \
+            cfg["grid"]["cells_per_wavelength"]
         src_x = configviz._pml_width(cfg)[0] + cfg["source"]["offset_from_pml"]
         r_start, sign = cfg["geometry"]["R_start"], cfg["geometry"]["radial_sign"]
         self.assertAlmostEqual(star.get_xdata()[0], r_start + sign * src_x * dx)
@@ -396,12 +392,49 @@ class TestTabs(unittest.TestCase):
         texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
         self.assertIn("Конфигурация : nano", texts)
 
+    def test_discharge_tab(self):
+        name = "trt_2d/o_mode_2400x1600"
+        cfg = config.load_config(name)
+        fig = configviz.build_discharge_figure(cfg, name)
+        self.addCleanup(fig.clear)
+        titles = [ax.get_title() for ax in fig.axes]
+        self.assertIn("Плотность ne(ρ)", titles)
+        self.assertIn("Te(ρ) и ν_ei(ρ)", titles)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Профиль : ne: таблица", texts)
+
+    def test_discharge_conflict_raises(self):
+        # Собранный вручную гибрид [physics]+[discharge] отвергается.
+        cfg = {"physics": {"ne0": 2e19}, "discharge": {"ne0": 1e19},
+               "__validation__": "конфликт профиля"}
+        with self.assertRaises(ValueError):
+            configviz.build_discharge_figure(cfg, "synthetic")
+
+    def test_error_figure(self):
+        fig = configviz.draw_error(configviz.Figure(),
+                                   "Профиль задан дважды: ne_rho", "demo")
+        self.addCleanup(fig.clear)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Профиль задан дважды", texts)
+
+    def test_discharge_tab_without_section_is_stub(self):
+        name = "box_2d/x_mode_2d_900x1600x1"
+        fig = configviz.build_discharge_figure(config.load_config(name), name)
+        self.addCleanup(fig.clear)
+        texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)
+        self.assertIn("Разряд не задан", texts)
+
     def test_config_dump_roundtrip(self):
         cfg = config.load_config("t15md_2d/x_mode_2d_900x1600x1")
         dumped = configviz.config_dump(cfg)
         self.assertIn("[machine]", dumped)
         self.assertIn("[geometry]", dumped)
         self.assertEqual(tomllib.loads(dumped), cfg)
+
+    def test_config_dump_skips_validation(self):
+        cfg = {"grid": {"Nx": 2}, "__validation__": "текст ошибки"}
+        self.assertIn("__validation__", cfg)
+        self.assertNotIn("__validation__", configviz.config_dump(cfg))
 
     def test_config_dump_escapes_strings(self):
         cfg = {"meta": {"title": 'a "b" c'}, "grid": {"Nx": 2}}

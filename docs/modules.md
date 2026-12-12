@@ -315,6 +315,28 @@ damping_mask, src_profile, src_cos, src_sin`.
 
 ---
 
+## `sim_worker.py`
+
+Рабочий поток вьювера: продвигает `Simulation` и публикует кадры, **не завися**
+от Tkinter и matplotlib. Общение с главным потоком — только через очереди:
+команды (`set_running`, `request_step`, `set_speed`, `set_component`,
+`set_angle`, `set_unlimited`, `set_sim`) и готовые кадры (`poll`). Очередь
+кадров размера 1 — при отставании главного потока старый кадр вытесняется новым,
+поэтому задержка не накапливается. CUDA-устройство привязывается к потоку
+лениво (`cp.cuda.Device(...).use()` + `cuda.select_device`) — CuPy/numba хранят
+текущее устройство в потоке. Модуль пока не подключён к `live.py` (этап
+перевода вьювера на поток — `TODO/live-threading.md`).
+
+| Объект | Описание |
+| --- | --- |
+| `SimWorker(sim=None, …)` | Поток-производитель: владеет `Simulation`, шагает и публикует кадры. |
+| `SimWorker.start()` / `stop()` | Запуск (идемпотентно) и корректное завершение с `join`. |
+| `SimWorker.poll()` | Неблокирующе забирает последний кадр (`Frame`) или `None`. |
+| `SimWorker.steps_for_tick()` | Шагов за батч: потолок слайдера, ограниченный бюджетом `STEP_BUDGET_MS`. |
+| `Frame` | Кадр: `data`, `component`, `step_index`, `n_steps`, `physics_ms`, `per_step_ms`, `error`. |
+
+---
+
 ## `__main__.py`
 
 Точка входа `pfdtd [config]`. Функция `main(argv=None)`

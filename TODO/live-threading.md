@@ -88,12 +88,17 @@ Frame(data: np.ndarray,        # (Nx,Ny) float32, центральный сре�
 
 ## Шаги реализации
 
-- [ ] **1. `_SimWorker` без Tk.** Выделить класс, не зависящий от Tk/matplotlib:
-      владеет `sim`, `cmd_q`, `frame_q`, `_stop`. Методы `start()`, `stop()`,
-      `_loop()`, `_drain_commands()`, `_steps_for_tick()`, `_publish()`.
-      Логика `_tick`/`step_once` переезжает сюда. Тестируется без дисплея.
-- [ ] **2. Протокол очередей.** `Frame`-dataclass, `cmd_q`/`frame_q`, выброс
-      старого кадра при `Full`, `cmd_q.get(timeout=…)` для сна без busy-loop.
+- [x] **1. `SimWorker` без Tk.** Выделен класс в новом модуле
+      `src/plasma_fdtd3d/sim_worker.py` (не зависит от Tkinter/matplotlib):
+      владеет `sim`, `cmd_q`, `frame_q` (maxsize=1), `_stop`. Методы `start()`,
+      `stop()`, `_loop()`, `_drain_commands()`, `steps_for_tick()`, `_publish()`,
+      `_next_batch()`, `_compute()`, `_fail()`. CUDA-устройство привязывается к
+      потоку лениво (`_bind_device`); фейковый sim без `device_index` →
+      привязка пропускается, CuPy не импортируется.
+- [x] **2. Протокол очередей.** `Frame`-dataclass; команды
+      `run/step/speed/component/unlimited/angle/sim/stop`; выброс старого кадра
+      при `Full`; простой через `stop.wait(...)`. Тесты —
+      `tests/test_sim_worker.py` (15 тестов, без GPU/дисплея).
 - [ ] **3. Переключить `live.py`.** `toggle_run` ставит `running` воркера
       командой (а не `after`); `render` распадается на `_slice` (воркер) и
       `_render_from(msg)` (Tk: `set_data`/`set_clim`/`blit`/`_update_status`);

@@ -58,6 +58,17 @@ CUDA_VISIBLE_DEVICES=1 uv run python plasma_scratch/e7_steady.py   # втора�
 | `ft2_viz_check.py` | `configviz` без GUI: профиль и «Сводка» берут разрез по оси пучка (не по нижней кромке), профили `[discharge]` `ne/Te/nu_ei(rho)` |
 | `ft2_step_bench.py` | пропускная способность `SimWorker`: рабочий поток не медленнее прямого шага; сравнение опроса ~60 fps и busy-poll |
 
+## Аналитика кодовой базы
+
+Не относится к решателю: считает объём и структуру самого репозитория. Нужна
+только стандартная библиотека Python — пакет, GPU и внешние зависимости не
+требуются. Сопровождает отчёт
+[`../reports/2026-12-15-codebase-stats.md`](../reports/2026-12-15-codebase-stats.md).
+
+| скрипт | что считает |
+| --- | --- |
+| `code_stats.py` | строки Python по областям (`src`/`tests`/`plasma_scratch`), `def`/`class`, тест-функции по файлам, TOML-конфиги по каталогам, объём Markdown, статистика git; Markdown или `--json` |
+
 
 Известные ограничения замеров (сформулированы в
 [`../docs/history/leak-floor-mechanism.md`](../docs/history/leak-floor-mechanism.md)): единственный рабочий канал

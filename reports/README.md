@@ -45,3 +45,4 @@
 | отчёт | статус | тема |
 | --- | --- | --- |
 | [`2026-12-13-ft2-bundle-review.md`](2026-12-13-ft2-bundle-review.md) | actual | ревью сборки `ft2_2d` (тесты, прогоны, `configviz`, `SimWorker`) |
+| [`2026-12-15-codebase-stats.md`](2026-12-15-codebase-stats.md) | actual | аналитика кодовой базы: объём, тесты, конфиги, документация, git |

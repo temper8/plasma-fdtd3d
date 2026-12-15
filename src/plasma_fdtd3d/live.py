@@ -8,7 +8,8 @@
 результатов: поля/анимация не пишутся, единственный создаваемый файл — метрики
 ``output/live.log`` (CSV с ротацией). Управление: выбор конфига,
 пуск/пауза, один шаг, сброс, скорость (шагов на кадр), прореживание картинки,
-выбор отображаемой компоненты и живые параметры источника — полоидальный угол
+выбор отображаемой компоненты, стиль оформления графиков (matplotlib) и живые
+параметры источника — полоидальный угол
 пучка, ``amplitude_ey``, ``amplitude_ez`` и ``phase_ez_deg``. Угол пересчитывает
 поперечную фазу источника на лету (:meth:`Simulation.set_source_angle`),
 остальные читаются ядром на каждом шаге.
@@ -42,6 +43,8 @@ import sys
 import time
 
 import numpy as np
+from matplotlib import rcParams
+from matplotlib import style as mpl_style
 from matplotlib.figure import Figure
 
 from .config import (available_configs, grouped_configs, load_config, meta,
@@ -58,6 +61,10 @@ logger = logging.getLogger("plasma_fdtd3d")
 
 # Отображаемые величины: |E| по умолчанию, иначе одна компонента поля
 DISPLAY_COMPONENTS = ("|E|", "Ey", "Ez", "Ex")
+
+# Стиль оформления графиков: default плюс все встроенные стили matplotlib
+STYLE_DEFAULT = "default"
+STYLE_NAMES = (STYLE_DEFAULT,) + tuple(mpl_style.available)
 
 # Пределы и шаг слайдеров источника
 ANGLE_LIMIT_DEG = 45.0
@@ -117,6 +124,10 @@ class LiveViewer:
 
         self._start_config = config_name
         self._build_controls(ttk)
+
+        # Оформление графиков вьювера — стиль matplotlib (по умолчанию default).
+        # Только для live: configviz и сохраняемые PNG не затрагиваются.
+        mpl_style.use(STYLE_DEFAULT)
 
         self._fig = Figure(figsize=(9.0, 5.0), constrained_layout=False)
         self._ax = self._fig.add_subplot(111)
@@ -217,6 +228,17 @@ class LiveViewer:
         self._phase_scale = self._slider(
             sliders, "φ_ez, °", -PHASE_LIMIT_DEG, PHASE_LIMIT_DEG, 0.0, 5.0,
             self._on_phase)
+
+        # Стиль оформления графиков (matplotlib): применяется на лету
+        style_cell = tk.Frame(sliders)
+        style_cell.pack(side=tk.RIGHT, padx=6)
+        tk.Label(style_cell, text="Стиль").pack(side=tk.TOP)
+        self._style_var = tk.StringVar(value=STYLE_DEFAULT)
+        self._style_combo = ttk.Combobox(
+            style_cell, textvariable=self._style_var, state="readonly",
+            width=26, values=STYLE_NAMES)
+        self._style_combo.pack(side=tk.TOP)
+        self._style_combo.bind("<<ComboboxSelected>>", self._on_style)
 
     def _slider(self, parent, label, lo, hi, init, resolution, command):
         tk = self._tk
@@ -590,6 +612,22 @@ class LiveViewer:
     def _on_unlimited(self):
         self.worker.set_unlimited(self._unlimited_var.get())
         self._update_status()
+
+    def _on_style(self, _event=None):
+        """Смена стиля matplotlib: применяется сразу к текущей фигуре."""
+        name = self._style_var.get()
+        try:
+            mpl_style.use(name)
+        except OSError as exc:
+            self._messagebox.showerror("Ошибка стиля", str(exc))
+            return
+        # Часть rcParams (фон фигуры, оси, шрифты) читается при создании
+        # фигуры/осей, поэтому пересобираем фигуру целиком.
+        self._fig.set_facecolor(rcParams["figure.facecolor"])
+        if self.params is not None:
+            self._build_axes()
+            self._rebuild_background()
+            self._render_cached()
 
     def _on_configure(self, event):
         # Холст изменил размер → сохранённый фон (blit) больше не годится

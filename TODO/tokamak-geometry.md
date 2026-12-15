@@ -206,7 +206,7 @@ default-поведение (режим `slab`, как сейчас) — **поб
 - [`README.md`](README.md) — сводка открытых задач; пункты «Слой „разряд“» и
   «Загрузка профилей плотности и `B0` из файлов» в «Идеях на будущее».
 - [`tags.md`](tags.md) — инлайн полей `b0`/`b0_grad` и снятие `[tokamak]` 2026-12-05.
-- [`config-layout-B.md`](config-layout-B.md) — раскладка связок, `[include]`,
+- [`../docs/history/config-layout-B.md`](../docs/history/config-layout-B.md) — раскладка связок, `[include]`,
   группа `machine/`.
 - [`../docs/coordinates.md`](../docs/coordinates.md) — системы координат и привязка
   бокса.

@@ -20,7 +20,7 @@ RUNS_DIRNAME = "runs"
 GROUPS = frozenset(config_schema.groups())
 
 # Секции, которые прогонный файл задаёт поверх [include]; переопределять
-# секции групп нельзя (решение 4 в TODO/config-layout-B.md).
+# секции групп нельзя (решение 4 в docs/history/config-layout-B.md).
 RUN_SECTIONS = config_schema.run_sections()
 
 # Секции, обязательные в собранном конфиге: без них расчёт не запустится.

@@ -20,5 +20,8 @@
 | Входной угол наклона пучка (2026-12-03) | [beam-angle.md](beam-angle.md) |
 | Природа фона в запрещённой зоне X-моды: переходный процесс + ошибка округления `float32` (2026-12-06) | [leak-floor-mechanism.md](leak-floor-mechanism.md) |
 | Настройка квадратичного поглотителя: −69 и −90 дБ (2026-12-06) | [absorber-tuning.md](absorber-tuning.md) |
+| Раскладка конфигов, вариант B: файлы-группы и `[include]` (2026-12-07) | [config-layout-B.md](config-layout-B.md) |
+| Вьювер `pfdtd-live`: физика в отдельном потоке (2026-12-08) | [live-threading.md](live-threading.md) |
+| Метрики вьювера в `output/live.log` (2026-12-13) | [live-metrics.md](live-metrics.md) |
 
 Детальный разбор кодогенерации `numba-cuda-mlir` — в [mlir-perf.md](mlir-perf.md).

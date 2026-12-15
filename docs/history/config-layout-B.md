@@ -1,7 +1,8 @@
 # Раскладка конфигов, вариант B: файлы-группы и `[include]`
 
-Статус: **резолвер `[include]` реализован 2026-12-07, ветка `config-layout-B`.**
-Зонтичная задача — [`config-layout.md`](config-layout.md).
+Статус: **резолвер `[include]` реализован 2026-12-07 и влит в `main`** (коммит
+`73979f8`; отдельной ветки `config-layout-B` больше нет).
+Зонтичная задача — [`config-layout.md`](../../TODO/config-layout.md).
 
 ## Идея
 
@@ -107,7 +108,7 @@ derived_from = "x_mode_900x1600"
 и `discharge` (разряд **внутри** связки). Ссылки — как у всех групп:
 `[include] machine = "..."`, `discharge = "..."`. Секция `[tokamak]` уходит;
 `resolve_physics` читает `cfg["machine"]`/`cfg["discharge"]`. Слои — в
-[`tokamak-geometry.md`](tokamak-geometry.md), раздел «Слои параметров».
+[`tokamak-geometry.md`](../../TODO/tokamak-geometry.md), раздел «Слои параметров».
 
 Форма файла установки — группа `machine/`, единственный вариант
 `machine/default.toml` с секцией `[machine]` (заготовки переведены 2026-12-07).
@@ -211,7 +212,7 @@ cfg — для полной воспроизводимости нужен TOML-�
 
 ## Связано с
 
-- [`config-layout.md`](config-layout.md) — зонтичная задача и состав папок.
-- [`tokamak-geometry.md`](tokamak-geometry.md) — рост к машинным координатам,
-  форме сечения и разряду.
-- [`../docs/config.md`](../docs/config.md) — текущее описание конфигов.
+- [`config-layout.md`](../../TODO/config-layout.md) — зонтичная задача и состав папок.
+- [`tokamak-geometry.md`](../../TODO/tokamak-geometry.md) — рост к машинным
+  координатам, форме сечения и разряду.
+- [`../config.md`](../config.md) — текущее описание конфигов.

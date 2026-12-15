@@ -2,9 +2,8 @@
 
 Статус: **реализовано и проверено** (все шаги). Ветка `live-render-thread`
 (от `8fa4878`).
-Зонтичная запись — раздел «Вьювер: физика в отдельном потоке» в
-[`README.md`](README.md). Код: `src/plasma_fdtd3d/live.py`,
-[`docs/modules.md`](../docs/modules.md).
+Индекс архива — [`README.md`](README.md). Код: `src/plasma_fdtd3d/live.py`,
+[`docs/modules.md`](../modules.md).
 
 ## Зачем
 
@@ -137,7 +136,7 @@ Frame(data: np.ndarray,        # (Nx,Ny) float32, центральный сре�
         физика 39 мс/тик (per_step 11.7 → ~3 шага/батч), render med 84 мс.
       Кадры ограничены временем рендера (главный поток), а не шагом; физика
       перекрывается с рендером, UI не залипает.
-- [x] **10. Документация.** Обновлён [`docs/modules.md`](../docs/modules.md)
+- [x] **10. Документация.** Обновлён [`docs/modules.md`](../modules.md)
       (секции `live.py`/`sim_worker.py`), снят пункт из открытых в
       `TODO/README.md`.
 

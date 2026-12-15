@@ -11,6 +11,7 @@
 
 | Дата | Веха | Файл |
 | --- | --- | --- |
+| 2026-12-02 | Начало проекта — первый коммит `f8febc7` (Initial commit) | — |
 | 2026-12-02 | Инженерный каркас: TOML-конфиг, CLI, модульный пакет, вывод полей и анимации, логирование, `configviz`, smoke-тесты | [engineering-skeleton.md](engineering-skeleton.md) |
 | 2026-12-02 | Регресс производительности `numba-cuda` → `numba-cuda-mlir` — принят как цена перехода | [cuda-performance.md](cuda-performance.md) |
 | 2026-12-02 | Устойчивость схемы E-J: найдено и исправлено | [ej-stability.md](ej-stability.md) |

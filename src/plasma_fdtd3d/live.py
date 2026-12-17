@@ -8,7 +8,8 @@
 результатов: поля/анимация не пишутся, единственный создаваемый файл — метрики
 ``output/live.log`` (CSV с ротацией). Управление: выбор конфига,
 пуск/пауза, один шаг, сброс, скорость (шагов на кадр), прореживание картинки,
-выбор отображаемой компоненты, стиль оформления графиков (matplotlib) и живые
+выбор отображаемой компоненты, стиль оформления графиков (matplotlib),
+стандартная панель навигации (zoom/pan/Home/Back/Forward/сохранение) и живые
 параметры источника — полоидальный угол
 пучка, ``amplitude_ey``, ``amplitude_ez`` и ``phase_ez_deg``. Угол пересчитывает
 поперечную фазу источника на лету (:meth:`Simulation.set_source_angle`),
@@ -132,12 +133,21 @@ class LiveViewer:
         self._fig = Figure(figsize=(9.0, 5.0), constrained_layout=False)
         self._ax = self._fig.add_subplot(111)
 
-        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+        from matplotlib.backends.backend_tkagg import (FigureCanvasTkAgg,
+                                                       NavigationToolbar2Tk)
         self._canvas = FigureCanvasTkAgg(self._fig, master=self.root)
         self._canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         self._status = tk.Label(self.root, text="", anchor="w", font=("Consolas", 9))
         self._status.pack(side=tk.BOTTOM, fill=tk.X)
+
+        # Стандартная панель навигации matplotlib под холстом и над статусом:
+        # zoom/pan/Home/Back/Forward/Subplots/ Save. Её полные перерисовки
+        # (draw_event) пересобирают сохранённый фон для blitting.
+        self._toolbar = NavigationToolbar2Tk(self._canvas, self.root)
+
+        # Полная перерисовка холста (навигация, resize) обновляет снимок фона
+        self._canvas.mpl_connect("draw_event", self._on_canvas_draw)
 
         self.root.bind("<Configure>", self._on_configure)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -408,6 +418,12 @@ class LiveViewer:
         self._ax = ax
         ax.set_xlabel("X (см) — направление вглубь плазмы")
         ax.set_ylabel("Y (см)")
+        # Смена пределов осей (zoom/pan/Home/Back) делает снимок фона
+        # недействительным — следующий кадр пересоберёт его полностью.
+        ax.callbacks.connect("xlim_changed", self._on_axes_limits)
+        ax.callbacks.connect("ylim_changed", self._on_axes_limits)
+        # Новая фигура — старые пределы в истории навигации недействительны
+        self._toolbar.update()
 
         extent, contour_x, contour_y = _axes(self.params)
         self._extent = extent
@@ -458,6 +474,16 @@ class LiveViewer:
         self._arrow.set_animated(True)
 
     # --- Отрисовка и цикл --------------------------------------------------
+    def _on_axes_limits(self, _ax):
+        """Пределы осей изменились (навигация) — снимок фона устарел."""
+        self._bg = None
+
+    def _on_canvas_draw(self, event):
+        """После любой полной перерисовки обновляет снимок фона для blit."""
+        if event.canvas is not self._canvas or self._image is None:
+            return
+        self._bg = self._canvas.copy_from_bbox(self._ax.bbox)
+
     def _rebuild_background(self):
         """Полный кадр и снимок статичного слоя (оси, контуры, colorbar)."""
         if self._image is None:
@@ -549,7 +575,7 @@ class LiveViewer:
         if self._arrow_theta is None or abs(theta - self._arrow_theta) > 1e-6:
             self._update_arrow()
 
-        if need_full:
+        if need_full or self._bg is None:
             self._rebuild_background()
         self._blit_dynamic()
         self._last_render_ms = (time.perf_counter() - t0) * 1000.0
